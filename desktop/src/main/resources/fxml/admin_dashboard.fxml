@@ -1,0 +1,280 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.geometry.Insets?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
+
+<BorderPane xmlns:fx="http://javafx.com/fxml"
+            fx:id="shellRoot"
+            fx:controller="com.medstore.controller.AdminDashboardController"
+            styleClass="root-pane">
+
+    <!-- ══════════════════════════════════════════════════════════
+         TOP NAVBAR
+         ══════════════════════════════════════════════════════════ -->
+    <top>
+        <HBox styleClass="topbar, shell-topbar" alignment="CENTER_LEFT" spacing="12">
+
+            <Label fx:id="pageTitle" text="Dashboard" styleClass="shell-title" minWidth="120"/>
+
+            <Button fx:id="searchButton" onAction="#openPalette" styleClass="shell-search"
+                    text="Search screens or medicines…" prefWidth="340" minWidth="44"
+                    maxWidth="Infinity" HBox.hgrow="SOMETIMES">
+                <graphic><FontIcon iconLiteral="mdi2m-magnify"/></graphic>
+                <tooltip><Tooltip text="Ctrl+K — go to any screen or look up a medicine.&#10;F1 Billing · F2 Inventory · F3 Reports (from any screen)&#10;F5 Refresh · F6 Cash Flow · F7 Salesmen · F8 Settings (on the dashboard)"/></tooltip>
+            </Button>
+            <Label text="Ctrl+K" styleClass="kbd" minWidth="-Infinity"/>
+
+            <Region HBox.hgrow="ALWAYS" minWidth="8"/>
+
+            <Label fx:id="branchLabel" styleClass="topbar-badge" minWidth="-Infinity">
+                <graphic><FontIcon iconLiteral="mdi2s-storefront-outline"/></graphic>
+            </Label>
+            <ComboBox fx:id="viewBranchCombo" prefWidth="210" visible="false" managed="false"
+                      promptText="Viewing branch…"/>
+
+            <!-- Expiry alerts: opens Inventory -->
+            <StackPane minWidth="-Infinity">
+                <Button styleClass="topbar-icon-btn" onAction="#openInventory" userData="inventory.fxml">
+                    <graphic><FontIcon iconLiteral="mdi2b-bell-outline"/></graphic>
+                    <tooltip><Tooltip text="Medicines expiring within 60 days — click to open Inventory"/></tooltip>
+                </Button>
+                <Label fx:id="expiringSoonLabel" text="0"
+                       styleClass="notif-badge" mouseTransparent="true"
+                       StackPane.alignment="TOP_RIGHT"/>
+            </StackPane>
+
+            <Separator styleClass="prefh-28" orientation="VERTICAL"/>
+
+            <HBox styleClass="user-chip" alignment="CENTER_LEFT" spacing="8" minWidth="-Infinity">
+                <Label styleClass="user-avatar"><graphic><FontIcon iconLiteral="mdi2a-account-circle-outline"/></graphic></Label>
+                <VBox spacing="0" alignment="CENTER_LEFT">
+                    <Label fx:id="welcomeLabel" styleClass="user-name" minWidth="-Infinity"/>
+                    <Label fx:id="roleLabel" styleClass="user-role" minWidth="-Infinity"/>
+                </VBox>
+            </HBox>
+            <Button text="Logout" onAction="#handleLogout" styleClass="btn-logout-top"><graphic><FontIcon iconLiteral="mdi2p-power"/></graphic></Button>
+        </HBox>
+    </top>
+
+    <!-- ══════════════════════════════════════════════════════════
+         SIDEBAR
+         ══════════════════════════════════════════════════════════ -->
+    <left>
+        <ScrollPane styleClass="bg-sidebar, vp-sidebar, bd-transparent" fitToWidth="true" hbarPolicy="NEVER" vbarPolicy="AS_NEEDED"
+                    prefWidth="210">
+        <VBox fx:id="sidebarNav" styleClass="sidebar" prefWidth="210" spacing="2">
+
+            <HBox styleClass="sidebar-brand" alignment="CENTER_LEFT" spacing="10">
+                <Label styleClass="sidebar-brand-icon"><graphic><FontIcon iconLiteral="mdi2m-medical-bag"/></graphic></Label>
+                <VBox spacing="0">
+                    <Label text="Darshan Medical" styleClass="sidebar-brand-name"/>
+                    <Label text="MedStore Pro" styleClass="sidebar-logo-sub"/>
+                </VBox>
+            </HBox>
+
+
+            <Label text="MAIN MENU" styleClass="sidebar-section"/>
+            <Button fx:id="homeButton" text="Dashboard" onAction="#showDashboard" styleClass="sidebar-btn" maxWidth="Infinity"><graphic><FontIcon iconLiteral="mdi2v-view-dashboard-outline"/></graphic></Button>
+            <Button text="POS Billing"   onAction="#openBilling"    styleClass="sidebar-btn" userData="billing.fxml" maxWidth="Infinity"><graphic><FontIcon iconLiteral="mdi2r-receipt"/></graphic></Button>
+            <Button text="Inventory"      onAction="#openInventory"  styleClass="sidebar-btn" userData="inventory.fxml" maxWidth="Infinity"><graphic><FontIcon iconLiteral="mdi2p-pill"/></graphic></Button>
+            <Button text="Bill Lookup"    onAction="#openBillLookup" styleClass="sidebar-btn" userData="bill_lookup.fxml" maxWidth="Infinity"><graphic><FontIcon iconLiteral="mdi2c-clipboard-text-outline"/></graphic></Button>
+
+            <Separator styleClass="sidebar-divider"/>
+
+            <Label text="TRANSACTIONS" styleClass="sidebar-section"/>
+            <Button text="Purchase"        onAction="#openPurchase"       styleClass="sidebar-btn" userData="purchase.fxml" maxWidth="Infinity"><graphic><FontIcon iconLiteral="mdi2p-package-variant-closed"/></graphic></Button>
+            <Button text="Udhar (Credit)"  onAction="#openUdhar"          styleClass="sidebar-btn" userData="udhar.fxml" maxWidth="Infinity"><graphic><FontIcon iconLiteral="mdi2n-notebook-outline"/></graphic></Button>
+            <Button text="Supplier Return"  onAction="#openSupplierReturn" styleClass="sidebar-btn" userData="supplier_return_sup.fxml" maxWidth="Infinity"><graphic><FontIcon iconLiteral="mdi2r-refresh"/></graphic></Button>
+
+            <Separator styleClass="sidebar-divider"/>
+
+            <Label text="MASTER DATA" styleClass="sidebar-section"/>
+            <Button text="Suppliers"        onAction="#openSuppliers"  styleClass="sidebar-btn" userData="supplier.fxml" maxWidth="Infinity"><graphic><FontIcon iconLiteral="mdi2f-factory"/></graphic></Button>
+            <Button text="Companies"         onAction="#openCompanies"  styleClass="sidebar-btn" userData="company.fxml" maxWidth="Infinity"><graphic><FontIcon iconLiteral="mdi2o-office-building-outline"/></graphic></Button>
+            <Button text="Staff &amp; Users"   onAction="#openSalesmen"   styleClass="sidebar-btn" userData="salesman.fxml" maxWidth="Infinity"><graphic><FontIcon iconLiteral="mdi2a-account-group-outline"/></graphic></Button>
+
+            <Separator styleClass="sidebar-divider"/>
+
+            <Label text="ANALYTICS" styleClass="sidebar-section"/>
+            <Button text="Reports"              onAction="#openReports"           styleClass="sidebar-btn" userData="reports.fxml" maxWidth="Infinity"><graphic><FontIcon iconLiteral="mdi2c-chart-bar"/></graphic></Button>
+            <Button text="Cash Flow"             onAction="#openCashFlow"          styleClass="sidebar-btn" userData="cashflow.fxml" maxWidth="Infinity"><graphic><FontIcon iconLiteral="mdi2c-cash-multiple"/></graphic></Button>
+            <Button text="Purchase Analytics"    onAction="#openPurchaseAnalytics" styleClass="sidebar-btn" userData="purchase_analytics.fxml" maxWidth="Infinity"><graphic><FontIcon iconLiteral="mdi2p-package-variant-closed"/></graphic></Button>
+            <Button text="Smart Orders"          onAction="#openSmartOrders"       styleClass="sidebar-btn" userData="smart_order.fxml" maxWidth="Infinity"><graphic><FontIcon iconLiteral="mdi2c-cart-outline"/></graphic></Button>
+
+            <Separator styleClass="sidebar-divider"/>
+
+            <Label text="HOSPITAL SUPPLY" styleClass="sidebar-section"/>
+            <Button text="Hospital Customers"  onAction="#openHospitalCustomers" styleClass="sidebar-btn" userData="hospital_customers.fxml" maxWidth="Infinity"><graphic><FontIcon iconLiteral="mdi2h-hospital-building"/></graphic></Button>
+            <Button text="Create Invoice"       onAction="#openHospitalBilling"   styleClass="sidebar-btn" userData="hospital_billing.fxml" maxWidth="Infinity"><graphic><FontIcon iconLiteral="mdi2f-file-document-outline"/></graphic></Button>
+            <Button text="Invoices &amp; Payments" onAction="#openHospitalInvoices"  styleClass="sidebar-btn" userData="hospital_invoices.fxml" maxWidth="Infinity"><graphic><FontIcon iconLiteral="mdi2c-cash-multiple"/></graphic></Button>
+            <Button text="Quotation"            onAction="#openQuotation"         styleClass="sidebar-btn" userData="quotation.fxml" maxWidth="Infinity"><graphic><FontIcon iconLiteral="mdi2f-file-document-edit-outline"/></graphic></Button>
+
+            <Separator styleClass="sidebar-divider"/>
+
+            <Label text="SYSTEM" styleClass="sidebar-section"/>
+            <Button text="Counter Closing"   onAction="#openCounterClosing" styleClass="sidebar-btn" userData="counter_closing.fxml" maxWidth="Infinity"><graphic><FontIcon iconLiteral="mdi2l-lock-outline"/></graphic></Button>
+            <Button text="Stock Transfers"    onAction="#openTransfers"          styleClass="sidebar-btn" userData="transfers.fxml" maxWidth="Infinity"><graphic><FontIcon iconLiteral="mdi2t-truck-outline"/></graphic></Button>
+            <Button text="Controlled Register" onAction="#openControlledRegister" styleClass="sidebar-btn" userData="controlled_register.fxml" maxWidth="Infinity"><graphic><FontIcon iconLiteral="mdi2p-prescription"/></graphic></Button>
+            <Button text="Audit Log"          onAction="#openAuditLog"           styleClass="sidebar-btn" userData="audit_log.fxml" maxWidth="Infinity"><graphic><FontIcon iconLiteral="mdi2s-script-text-outline"/></graphic></Button>
+            <Button fx:id="branchesBtn" text="Branches" onAction="#openBranches" styleClass="sidebar-btn" userData="branches.fxml" maxWidth="Infinity"
+                    visible="false" managed="false"><graphic><FontIcon iconLiteral="mdi2s-storefront-outline"/></graphic></Button>
+            <Button text="Settings"          onAction="#openSettings"   styleClass="sidebar-btn" userData="settings.fxml" maxWidth="Infinity"><graphic><FontIcon iconLiteral="mdi2c-cog-outline"/></graphic></Button>
+
+            <Label styleClass="text-sm, fg-sidebar-fainter, pad-4-0-10-12" fx:id="versionLabel" text="MedStore Pro"/>
+            <Label styleClass="text-sm, fg-sidebar-fainter, pad-0-0-10-12" text="Software created by Lucky"/>
+        </VBox>
+        </ScrollPane>
+    </left>
+
+    <!-- ══════════════════════════════════════════════════════════
+         MAIN CONTENT
+         ══════════════════════════════════════════════════════════ -->
+    <center>
+        <ScrollPane fitToWidth="true" hbarPolicy="NEVER" styleClass="page-scroll, bg-app, scroll-bg-app, bd-transparent">
+            <VBox styleClass="bg-app, pad-20-24-24-24" spacing="16">
+
+                <!-- ── Page header ── -->
+                <HBox alignment="CENTER_LEFT" spacing="12">
+                    <VBox spacing="2">
+                        <Label fx:id="greetingLabel" text="Dashboard" styleClass="page-title"/>
+                        <Label fx:id="dateLabel" styleClass="page-sub"/>
+                    </VBox>
+                    <Region HBox.hgrow="ALWAYS"/>
+                    <Label fx:id="updatedLabel" styleClass="muted"/>
+                    <Button onAction="#refreshDashboard" styleClass="btn-icon">
+                        <graphic><FontIcon iconLiteral="mdi2r-refresh"/></graphic>
+                        <tooltip><Tooltip text="Refresh (F5)"/></tooltip>
+                    </Button>
+                </HBox>
+
+                <!-- ── KPI row: value, label, change vs yesterday ── -->
+                <HBox fx:id="kpiRow" spacing="16">
+                    <VBox fx:id="todayCard" styleClass="kpi" spacing="6" HBox.hgrow="ALWAYS" maxWidth="Infinity" minWidth="0">
+                        <HBox alignment="CENTER_LEFT" spacing="10">
+                            <StackPane styleClass="kpi-icon-box"><FontIcon iconLiteral="mdi2c-cash" styleClass="kpi-icon"/></StackPane>
+                            <Label text="Today's sales" styleClass="kpi-label"/>
+                        </HBox>
+                        <Label fx:id="todaySalesLabel" text="Rs. 0" styleClass="kpi-value"/>
+                        <Label fx:id="todayDeltaLabel" styleClass="kpi-delta"/>
+                    </VBox>
+                    <VBox fx:id="billsCard" styleClass="kpi" spacing="6" HBox.hgrow="ALWAYS" maxWidth="Infinity" minWidth="0">
+                        <HBox alignment="CENTER_LEFT" spacing="10">
+                            <StackPane styleClass="kpi-icon-box"><FontIcon iconLiteral="mdi2r-receipt" styleClass="kpi-icon"/></StackPane>
+                            <Label text="Bills today" styleClass="kpi-label"/>
+                        </HBox>
+                        <Label fx:id="todayBillsLabel" text="0" styleClass="kpi-value"/>
+                        <Label fx:id="billsDeltaLabel" styleClass="kpi-delta"/>
+                    </VBox>
+                    <VBox fx:id="cashCard" styleClass="kpi, kpi-click" spacing="6" HBox.hgrow="ALWAYS" maxWidth="Infinity" minWidth="0"
+                          onMouseClicked="#openCashFlow">
+                        <HBox alignment="CENTER_LEFT" spacing="10">
+                            <StackPane styleClass="kpi-icon-box"><FontIcon iconLiteral="mdi2b-bank-outline" styleClass="kpi-icon"/></StackPane>
+                            <Label text="Cash balance" styleClass="kpi-label"/>
+                        </HBox>
+                        <Label fx:id="cashBalanceLabel" text="Rs. 0" styleClass="kpi-value"/>
+                        <Label text="From the cash flow book" styleClass="kpi-delta"/>
+                    </VBox>
+                    <VBox fx:id="monthCard" styleClass="kpi" spacing="6" HBox.hgrow="ALWAYS" maxWidth="Infinity" minWidth="0">
+                        <HBox alignment="CENTER_LEFT" spacing="10">
+                            <StackPane styleClass="kpi-icon-box"><FontIcon iconLiteral="mdi2c-calendar-month-outline" styleClass="kpi-icon"/></StackPane>
+                            <Label text="Month sales" styleClass="kpi-label"/>
+                        </HBox>
+                        <Label fx:id="monthSalesLabel" text="Rs. 0" styleClass="kpi-value"/>
+                        <Label fx:id="monthDeltaLabel" styleClass="kpi-delta"/>
+                    </VBox>
+                </HBox>
+
+                <!-- ── Alerts: click to open the list already filtered ── -->
+                <HBox fx:id="alertRow" spacing="16">
+                    <HBox fx:id="lowStockCard" styleClass="alert-card, alert-warn" spacing="12" alignment="CENTER_LEFT"
+                          HBox.hgrow="ALWAYS" maxWidth="Infinity" minWidth="0" onMouseClicked="#openLowStock">
+                        <FontIcon iconLiteral="mdi2a-alert-outline"/>
+                        <VBox spacing="0" HBox.hgrow="ALWAYS" minWidth="0">
+                            <Label fx:id="lowStockLabel" text="0" styleClass="alert-count"/>
+                            <Label text="Low stock" styleClass="alert-text"/>
+                            <Label text="At or below minimum · open list" styleClass="alert-hint"/>
+                        </VBox>
+                    </HBox>
+                    <HBox fx:id="expiryCard" styleClass="alert-card, alert-danger" spacing="12" alignment="CENTER_LEFT"
+                          HBox.hgrow="ALWAYS" maxWidth="Infinity" minWidth="0" onMouseClicked="#openExpiring">
+                        <FontIcon iconLiteral="mdi2a-alarm"/>
+                        <VBox spacing="0" HBox.hgrow="ALWAYS" minWidth="0">
+                            <Label fx:id="expirySoonCardLabel" text="0" styleClass="alert-count"/>
+                            <Label text="Expiring in 60 days" styleClass="alert-text"/>
+                            <Label fx:id="expiredHintLabel" text="Open list" styleClass="alert-hint"/>
+                        </VBox>
+                    </HBox>
+                    <HBox fx:id="udharCard" styleClass="alert-card, alert-info" spacing="12" alignment="CENTER_LEFT"
+                          HBox.hgrow="ALWAYS" maxWidth="Infinity" minWidth="0" onMouseClicked="#openUdhar">
+                        <FontIcon iconLiteral="mdi2n-notebook-outline"/>
+                        <VBox spacing="0" HBox.hgrow="ALWAYS" minWidth="0">
+                            <Label fx:id="udharCountLabel" text="0" styleClass="alert-count"/>
+                            <Label text="Udhar customers owe" styleClass="alert-text"/>
+                            <Label fx:id="udharAmountLabel" text="Rs. 0" styleClass="alert-hint"/>
+                        </VBox>
+                    </HBox>
+                    <HBox fx:id="hospitalCard" styleClass="alert-card, alert-info" spacing="12" alignment="CENTER_LEFT"
+                          HBox.hgrow="ALWAYS" maxWidth="Infinity" minWidth="0" onMouseClicked="#openHospitalInvoices">
+                        <FontIcon iconLiteral="mdi2h-hospital-building"/>
+                        <VBox spacing="0" HBox.hgrow="ALWAYS" minWidth="0">
+                            <Label fx:id="hospitalDuesLabel" text="Rs. 0" styleClass="alert-count"/>
+                            <Label text="Hospitals owe" styleClass="alert-text"/>
+                            <Label fx:id="hospitalDetailLabel" styleClass="alert-hint"/>
+                        </VBox>
+                    </HBox>
+                </HBox>
+
+                <!-- ── Sales trend (full width, fixed height so it stays above the fold), then lists ── -->
+                <VBox spacing="16">
+                    <VBox fx:id="trendPanel" styleClass="panel" spacing="8" minWidth="0" minHeight="220" prefHeight="230" maxHeight="230">
+                        <HBox alignment="CENTER_LEFT" spacing="8">
+                            <VBox spacing="0">
+                                <Label text="Sales — last 7 days" styleClass="section-head"/>
+                                <Label fx:id="weekTotalLabel" styleClass="muted"/>
+                            </VBox>
+                            <Region HBox.hgrow="ALWAYS"/>
+                            <Button text="Full report" onAction="#openReports" userData="reports.fxml" styleClass="btn-link">
+                                <graphic><FontIcon iconLiteral="mdi2a-arrow-right"/></graphic></Button>
+                        </HBox>
+                        <StackPane fx:id="chartHolder" VBox.vgrow="ALWAYS" minHeight="150"/>
+                    </VBox>
+
+                    <HBox spacing="16">
+                        <VBox fx:id="topPanel" styleClass="panel" spacing="4" HBox.hgrow="ALWAYS" minWidth="0">
+                            <Label text="Top selling today" styleClass="section-head"/>
+                            <VBox fx:id="topSellingBox" spacing="0"/>
+                        </VBox>
+                        <VBox fx:id="counterPanel" styleClass="panel" spacing="4" HBox.hgrow="ALWAYS" minWidth="0">
+                            <HBox fx:id="counterHeader" alignment="CENTER_LEFT">
+                                <Label text="Counter activity" styleClass="section-head"/>
+                                <Region HBox.hgrow="ALWAYS"/>
+                                <Button text="View all" onAction="#openCounterClosing" userData="counter_closing.fxml" styleClass="btn-link">
+                                    <graphic><FontIcon iconLiteral="mdi2a-arrow-right"/></graphic></Button>
+                            </HBox>
+                            <VBox fx:id="counterBox" spacing="0"/>
+                        </VBox>
+                    </HBox>
+                </VBox>
+
+                <!-- ── Quick actions: white tiles, one icon colour ── -->
+                <HBox fx:id="tileRow" spacing="16">
+                    <Button text="POS Billing   F1" onAction="#openBilling" userData="billing.fxml" styleClass="tile"
+                            HBox.hgrow="ALWAYS" maxWidth="Infinity" minWidth="0"><graphic><FontIcon iconLiteral="mdi2r-receipt"/></graphic></Button>
+                    <Button text="Purchase" onAction="#openPurchase" userData="purchase.fxml" styleClass="tile"
+                            HBox.hgrow="ALWAYS" maxWidth="Infinity" minWidth="0"><graphic><FontIcon iconLiteral="mdi2p-package-variant-closed"/></graphic></Button>
+                    <Button text="Inventory   F2" onAction="#openInventory" userData="inventory.fxml" styleClass="tile"
+                            HBox.hgrow="ALWAYS" maxWidth="Infinity" minWidth="0"><graphic><FontIcon iconLiteral="mdi2p-pill"/></graphic></Button>
+                    <Button text="Reports   F3" onAction="#openReports" userData="reports.fxml" styleClass="tile"
+                            HBox.hgrow="ALWAYS" maxWidth="Infinity" minWidth="0"><graphic><FontIcon iconLiteral="mdi2c-chart-bar"/></graphic></Button>
+                </HBox>
+
+
+                <!-- Hidden node used to find the scene for keyboard shortcuts -->
+                <StackPane fx:id="contentArea" managed="false" visible="false"/>
+
+            </VBox>
+        </ScrollPane>
+    </center>
+
+</BorderPane>

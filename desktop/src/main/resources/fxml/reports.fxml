@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.geometry.Insets?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
+
+<BorderPane xmlns:fx="http://javafx.com/fxml"
+            fx:controller="com.medstore.controller.ReportsController"
+            styleClass="root-pane">
+    <top>
+        <VBox styleClass="screen-header-purple" spacing="10">
+            <HBox alignment="CENTER_LEFT" spacing="14">
+                <Label styleClass="screen-header-icon, text-xl"><graphic><FontIcon iconLiteral="mdi2c-chart-bar"/></graphic></Label>
+                <VBox spacing="2">
+                    <Label text="Reports" styleClass="screen-header-title"/>
+                    <Label text="Sales, stock and financial reports" styleClass="screen-header-sub"/>
+                </VBox>
+            </HBox>
+            <HBox styleClass="pad-0-0-4-0" alignment="CENTER_LEFT" spacing="10">
+                <ComboBox fx:id="reportTypeCombo" prefWidth="240" styleClass="combo-box"/>
+                <Label text="From:" styleClass="form-label"/>
+                <DatePicker fx:id="fromDatePicker" prefWidth="140"/>
+                <Label text="To:" styleClass="form-label"/>
+                <DatePicker fx:id="toDatePicker"   prefWidth="140"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Button text="▶  Run Report"   onAction="#handleRunReport"   styleClass="btn-run"/>
+                <Button text="Print"       onAction="#handlePrint"       styleClass="btn-secondary"><graphic><FontIcon iconLiteral="mdi2p-printer"/></graphic></Button>
+                <Button text="Export Excel" onAction="#handleExportExcel" styleClass="btn-secondary"><graphic><FontIcon iconLiteral="mdi2d-download"/></graphic></Button>
+            </HBox>
+        </VBox>
+    </top>
+    <center>
+        <VBox spacing="8">
+            <VBox.margin><Insets top="10" right="12" bottom="8" left="12"/></VBox.margin>
+            <TableView fx:id="reportTable" VBox.vgrow="ALWAYS" styleClass="data-table">
+                <placeholder>
+                    <Label styleClass="text-muted, text-md" text="Select a report type and date range, then click ▶ Run Report"
+                          />
+                </placeholder>
+            </TableView>
+            <Label fx:id="statusLabel" styleClass="status-label"/>
+        </VBox>
+    </center>
+</BorderPane>

@@ -1,0 +1,228 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.geometry.Insets?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
+
+<BorderPane xmlns:fx="http://javafx.com/fxml"
+            fx:controller="com.medstore.controller.UdharController"
+            styleClass="root-pane">
+
+    <!-- ── HEADER ── -->
+    <top>
+        <HBox styleClass="screen-header-blue" alignment="CENTER_LEFT" spacing="14">
+            <Label styleClass="screen-header-icon, text-xl"><graphic><FontIcon iconLiteral="mdi2n-notebook-outline"/></graphic></Label>
+            <VBox spacing="2">
+                <Label text="Udhar (Credit) Ledger" styleClass="screen-header-title"/>
+                <Label text="Track outstanding customer balances and collect payments"
+                       styleClass="screen-header-sub"/>
+            </VBox>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Label styleClass="bold, text-md, header-stat-danger" fx:id="totalOutstandingLabel" text="Total Outstanding: Rs. 0.00"
+                   />
+            <Button text="Send Reminders" onAction="#handleSendReminders" styleClass="btn-whatsapp"><graphic><FontIcon iconLiteral="mdi2c-cellphone"/></graphic></Button>
+            <Button text="Refresh" onAction="#handleRefresh" styleClass="btn-secondary"><graphic><FontIcon iconLiteral="mdi2r-refresh"/></graphic></Button>
+        </HBox>
+    </top>
+
+    <!-- ── SUMMARY CARDS ── -->
+    <bottom>
+        <VBox>
+            <HBox styleClass="pad-10-14-10-14, bg-primary-soft, bd-border, bw-1-0-0-0" spacing="12">
+                <!-- Total Outstanding -->
+                <VBox styleClass="bg-surface, pad-10-16-10-16, bgr-8, bd-danger, bw-1, bdr-8" alignment="CENTER" spacing="3" HBox.hgrow="ALWAYS">
+                    <Label styleClass="text-sm, text-muted" text="Total Udhar Given"><graphic><FontIcon iconLiteral="mdi2c-cash-multiple"/></graphic></Label>
+                    <Label styleClass="text-xl, bold, text-danger" fx:id="summaryTotalLabel" text="Rs. 0.00"
+                          />
+                </VBox>
+                <!-- Customers with Dues -->
+                <VBox styleClass="bg-surface, pad-10-16-10-16, bgr-8, bd-warning, bw-1, bdr-8" alignment="CENTER" spacing="3" HBox.hgrow="ALWAYS">
+                    <Label styleClass="text-sm, text-muted" text="Customers with Dues"><graphic><FontIcon iconLiteral="mdi2a-account-group-outline"/></graphic></Label>
+                    <Label styleClass="text-xl, bold, fg-warning-hover" fx:id="summaryDueCountLabel" text="0"/>
+                </VBox>
+                <!-- Highest Single Debt -->
+                <VBox styleClass="bg-surface, pad-10-16-10-16, bgr-8, bd-border, bw-1, bdr-8" alignment="CENTER" spacing="3" HBox.hgrow="ALWAYS">
+                    <Label styleClass="text-sm, text-muted" text="Highest Single Debt"><graphic><FontIcon iconLiteral="mdi2a-arrow-up"/></graphic></Label>
+                    <Label styleClass="text-xl, bold, text-primary" fx:id="summaryHighestLabel" text="Rs. 0.00"
+                          />
+                    <Label styleClass="text-sm, text-muted" fx:id="summaryHighestNameLabel" text=""
+                          />
+                </VBox>
+                <!-- Cleared Customers -->
+                <VBox styleClass="bg-surface, pad-10-16-10-16, bgr-8, bd-success, bw-1, bdr-8" alignment="CENTER" spacing="3" HBox.hgrow="ALWAYS">
+                    <Label styleClass="text-sm, text-muted" text="Cleared Customers"><graphic><FontIcon iconLiteral="mdi2c-check-circle-outline"/></graphic></Label>
+                    <Label styleClass="text-xl, bold, text-success" fx:id="summaryClearedLabel" text="0"
+                          />
+                </VBox>
+            </HBox>
+        </VBox>
+    </bottom>
+
+    <center>
+        <SplitPane dividerPositions="0.40" orientation="HORIZONTAL" styleClass="split-pane">
+
+            <!-- ════ LEFT: Customer List ════ -->
+            <VBox styleClass="bg-app, pad-12-10-12-12, bd-border, bw-0-1-0-0" spacing="8">
+
+                <Label text="Customers" styleClass="section-title"><graphic><FontIcon iconLiteral="mdi2a-account-group-outline"/></graphic></Label>
+
+                <!-- Search + Add New -->
+                <HBox spacing="6">
+                    <TextField fx:id="customerSearchField"
+                               promptText="Search name or phone…"
+                               styleClass="input-field" HBox.hgrow="ALWAYS"/>
+                    <Button text="＋  New" onAction="#handleAddCustomer" styleClass="btn-primary"/>
+                </HBox>
+
+                <!-- Filter tabs -->
+                <HBox spacing="0">
+                    <Button fx:id="filterAllBtn"       text="All"        onAction="#filterAll"
+                            styleClass="step-active, pad-5-16-5-16"/>
+                    <Button fx:id="filterOutstandBtn"  text="Outstanding" onAction="#filterOutstanding"
+                            styleClass="step, pad-5-16-5-16"/>
+                    <Button fx:id="filterClearedBtn"   text="Cleared"    onAction="#filterCleared"
+                            styleClass="step, pad-5-16-5-16"/>
+                </HBox>
+
+                <!-- Customer table -->
+                <TableView fx:id="customerTable" VBox.vgrow="ALWAYS" styleClass="data-table">
+                    <columns>
+                        <TableColumn fx:id="colCustCode"    text="Code"     prefWidth="70"/>
+                        <TableColumn fx:id="colCustName"    text="Name"     prefWidth="150"/>
+                        <TableColumn fx:id="colCustPhone"   text="Phone"    prefWidth="100"/>
+                        <TableColumn fx:id="colCustBalance" text="Balance"  prefWidth="90"/>
+                        <TableColumn fx:id="colCustLimit"   text="Limit"    prefWidth="80"/>
+                    </columns>
+                    <placeholder>
+                        <Label styleClass="text-muted, text-sm" text="No customers found."
+                              />
+                    </placeholder>
+                </TableView>
+
+                <HBox spacing="6">
+                    <Button text="Edit Customer" onAction="#handleEditCustomer"
+                            styleClass="btn-secondary" HBox.hgrow="ALWAYS" maxWidth="Infinity"><graphic><FontIcon iconLiteral="mdi2p-pencil-outline"/></graphic></Button>
+                    <Button text="View Bills" onAction="#handleViewBills"
+                            styleClass="btn-secondary" HBox.hgrow="ALWAYS" maxWidth="Infinity"><graphic><FontIcon iconLiteral="mdi2e-eye-outline"/></graphic></Button>
+                </HBox>
+
+            </VBox>
+
+            <!-- ════ RIGHT: Customer Detail + Payment ════ -->
+            <ScrollPane fitToWidth="true" fitToHeight="true" styleClass="page-scroll">
+            <VBox styleClass="pad-12-12-12-10" spacing="10">
+
+                <!-- Customer info card -->
+                <VBox styleClass="bg-primary-soft, pad-14-16-14-16, bgr-10, bd-border, bw-1, bdr-10" fx:id="customerDetailBox" spacing="6"
+                      managed="false" visible="false">
+                    <HBox spacing="16" alignment="CENTER_LEFT">
+                        <Label styleClass="text-xl, bold, text-primary" fx:id="detailName" text=""
+                              />
+                        <Label styleClass="text-sm, text-muted" fx:id="detailCode" text=""
+                              />
+                        <Region HBox.hgrow="ALWAYS"/>
+                        <Label styleClass="text-sm, text-strong" fx:id="detailPhone" text=""
+                              />
+                    </HBox>
+                    <HBox spacing="20">
+                        <VBox spacing="2">
+                            <Label styleClass="text-sm, text-muted" text="Outstanding Balance"
+                                  />
+                            <Label styleClass="text-xl, bold, text-danger" fx:id="detailBalance" text="Rs. 0.00"
+                                  />
+                        </VBox>
+                        <VBox spacing="2">
+                            <Label styleClass="text-sm, text-muted" text="Credit Limit"
+                                  />
+                            <Label styleClass="text-md, bold, text-success" fx:id="detailLimit" text="Rs. 0.00"
+                                  />
+                        </VBox>
+                        <VBox spacing="2">
+                            <Label styleClass="text-sm, text-muted" text="Address"
+                                  />
+                            <Label styleClass="text-sm, text-strong" fx:id="detailAddress" text=""
+                                  />
+                        </VBox>
+                    </HBox>
+                </VBox>
+
+                <!-- Placeholder when no customer selected -->
+                <VBox styleClass="bg-app, bgr-10, bd-border, bw-1, bdr-10" fx:id="noSelectionBox" alignment="CENTER" spacing="10"
+                      VBox.vgrow="ALWAYS">
+                    <Label styleClass="fs-48, opacity-0_25"><graphic><FontIcon iconLiteral="mdi2n-notebook-outline"/></graphic></Label>
+                    <Label styleClass="text-muted, text-md" text="Select a customer on the left"
+                          />
+                </VBox>
+
+                <!-- Detail panels (visible when a customer is selected) -->
+                <VBox fx:id="detailPanelBox" spacing="10"
+                      managed="false" visible="false" VBox.vgrow="ALWAYS">
+
+                    <!-- Collect Payment -->
+                    <VBox styleClass="bg-surface, pad-14-16-14-16, bgr-10, bd-border, bw-1, bdr-10" spacing="8">
+                        <Label text="Collect Payment" styleClass="section-title"><graphic><FontIcon iconLiteral="mdi2c-credit-card-outline"/></graphic></Label>
+                        <HBox spacing="10" alignment="CENTER_LEFT">
+                            <Label text="Amount Received:" styleClass="form-label" prefWidth="130"/>
+                            <TextField fx:id="paymentAmountField"
+                                       promptText="Rs. 0.00"
+                                       styleClass="input-field" prefWidth="130"/>
+                            <Label text="Mode:" styleClass="form-label"/>
+                            <ComboBox fx:id="paymentModeCombo" prefWidth="100" styleClass="combo-box-base"/>
+                            <Button text="Receive Payment" onAction="#handleReceivePayment" styleClass="btn-success"><graphic><FontIcon iconLiteral="mdi2c-check"/></graphic></Button>
+                        </HBox>
+                        <TextField fx:id="paymentNotesField"
+                                   promptText="Payment notes (optional)"
+                                   styleClass="input-field"/>
+                    </VBox>
+
+                    <!-- Tab bar: Credit Bills | Payment History -->
+                    <HBox spacing="0">
+                        <Button fx:id="tabBillsBtn"    text="Credit Bills"
+                                onAction="#showBillsTab"
+                                styleClass="step-active, pad-6-18-6-18"><graphic><FontIcon iconLiteral="mdi2c-clipboard-text-outline"/></graphic></Button>
+                        <Button fx:id="tabPaymentsBtn" text="Payment History"
+                                onAction="#showPaymentsTab"
+                                styleClass="step, pad-6-18-6-18"><graphic><FontIcon iconLiteral="mdi2c-cash-multiple"/></graphic></Button>
+                    </HBox>
+
+                    <!-- Credit Bills table -->
+                    <TableView minHeight="140" fx:id="billsTable" VBox.vgrow="ALWAYS" styleClass="data-table">
+                        <columns>
+                            <TableColumn fx:id="colBillNo"     text="Invoice #"  prefWidth="130"/>
+                            <TableColumn fx:id="colBillDate"   text="Date"       prefWidth="100"/>
+                            <TableColumn fx:id="colBillTotal"  text="Total"      prefWidth="90"/>
+                            <TableColumn fx:id="colBillPaid"   text="Paid"       prefWidth="90"/>
+                            <TableColumn fx:id="colBillDue"    text="Due"        prefWidth="90"/>
+                            <TableColumn fx:id="colBillStatus" text="Status"     prefWidth="80"/>
+                        </columns>
+                        <placeholder>
+                            <Label styleClass="text-muted, text-sm" text="No credit bills for this customer."
+                                  />
+                        </placeholder>
+                    </TableView>
+
+                    <!-- Payment History table (hidden by default) -->
+                    <TableView minHeight="140" fx:id="paymentsTable" VBox.vgrow="ALWAYS" styleClass="data-table"
+                               managed="false" visible="false">
+                        <columns>
+                            <TableColumn fx:id="colPayDate"   text="Date &amp; Time" prefWidth="145"/>
+                            <TableColumn fx:id="colPayAmount" text="Amount"       prefWidth="100"/>
+                            <TableColumn fx:id="colPayMode"   text="Mode"         prefWidth="80"/>
+                            <TableColumn fx:id="colPayBy"     text="Received By"  prefWidth="110"/>
+                            <TableColumn fx:id="colPayNotes"  text="Notes"        prefWidth="180"/>
+                        </columns>
+                        <placeholder>
+                            <Label styleClass="text-muted, text-sm" text="No payments recorded yet."
+                                  />
+                        </placeholder>
+                    </TableView>
+
+                </VBox>
+
+            </VBox>
+            </ScrollPane>
+
+        </SplitPane>
+    </center>
+
+</BorderPane>

@@ -1,0 +1,844 @@
+package com.medstore.controller;
+
+import com.medstore.util.Styles;
+import com.medstore.dao.MedicineDAO;
+import com.medstore.dao.PurchaseDAO;
+import com.medstore.dao.SupplierDAO;
+import com.medstore.model.BatchRules;
+import com.medstore.model.Medicine;
+import com.medstore.model.MedicineBatch;
+import com.medstore.model.Purchase;
+import com.medstore.model.PurchaseItem;
+import com.medstore.model.Supplier;
+import com.medstore.util.AlertUtil;
+import javafx.application.Platform;
+import javafx.beans.property.SimpleStringProperty;
+import javafx.beans.value.ChangeListener;
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
+import javafx.fxml.FXML;
+import javafx.scene.control.*;
+import javafx.scene.layout.VBox;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+
+public class PurchaseController {
+
+    private static final Logger log = LoggerFactory.getLogger(PurchaseController.class);
+
+    // ── History (built programmatically in handleShowHistory) ────────────────
+    private TextField                          historySearchField;
+    private ComboBox<String>                   searchTypeCombo;
+    private TableView<Purchase>                historyTable;
+    private TableColumn<Purchase, String>      hColNumber;
+    private TableColumn<Purchase, String>      hColDate;
+    private TableColumn<Purchase, String>      hColSupplier;
+    private TableColumn<Purchase, String>      hColTotal;
+    private TableColumn<Purchase, String>      hColPaid;
+    private TableColumn<Purchase, String>      hColStatus;
+
+    // ── Form header ──────────────────────────────────────────────────────────
+    @FXML private ComboBox<Supplier> supplierCombo;
+    @FXML private TextField          invoiceRefField;
+    @FXML private DatePicker         purchaseDatePicker;
+    @FXML private ComboBox<String>   paymentCombo;
+
+    // ── Scan / Search ────────────────────────────────────────────────────────
+    @FXML private TextField          barcodeField;
+    @FXML private VBox               scannedInfoBox;
+    @FXML private Label              scannedNameLabel;
+    @FXML private Label              scannedInfoLabel;
+
+    // ── Item entry row ───────────────────────────────────────────────────────
+    @FXML private TextField          medicineSearchField;
+    @FXML private ListView<Medicine> medicineSuggestions;
+    @FXML private TextField          packSizeField;
+    @FXML private TextField          purchasePriceField;
+    @FXML private TextField          qtyField;
+    @FXML private TextField          bonusQtyField;
+    @FXML private TextField          mfgDateField;
+    @FXML private TextField          batchField;
+    @FXML private TextField          expiryField;   // MM/YY
+    @FXML private TextField          mrpField;
+    @FXML private Button             registerNewBtn;
+
+    // ── Auto-calc strip labels ───────────────────────────────────────────────
+    @FXML private Label calcMrp;
+    @FXML private Label calcTotalQty;
+    @FXML private Label calcAmount;
+
+    // ── Items table ──────────────────────────────────────────────────────────
+    @FXML private TableView<PurchaseItem>            itemsTable;
+    @FXML private TableColumn<PurchaseItem, String>  iColSr;
+    @FXML private TableColumn<PurchaseItem, String>  iColName;
+    @FXML private TableColumn<PurchaseItem, String>  iColPack;
+    @FXML private TableColumn<PurchaseItem, String>  iColCompany;
+    @FXML private TableColumn<PurchaseItem, String>  iColBatch;
+    @FXML private TableColumn<PurchaseItem, String>  iColMfgDate;
+    @FXML private TableColumn<PurchaseItem, String>  iColExpiry;
+    @FXML private TableColumn<PurchaseItem, String>  iColQty;
+    @FXML private TableColumn<PurchaseItem, String>  iColBonus;
+    @FXML private TableColumn<PurchaseItem, String>  iColTotalQty;
+    @FXML private TableColumn<PurchaseItem, String>  iColRate;
+    @FXML private TableColumn<PurchaseItem, String>  iColAmount;
+
+    // ── Totals ───────────────────────────────────────────────────────────────
+    @FXML private Label     subtotalLabel;
+    @FXML private TextField billTaxRateField;
+    @FXML private Label     taxAmtLabel;
+    @FXML private Label     totalLabel;
+    @FXML private TextField amountPaidField;
+    @FXML private Label     balanceLabel;
+    @FXML private Label     statusLabel;
+    @FXML private TextField notesField;
+
+    private final ObservableList<Purchase>     history = FXCollections.observableArrayList();
+    private final ObservableList<PurchaseItem> items   = FXCollections.observableArrayList();
+    private final PurchaseDAO purchaseDAO = new PurchaseDAO();
+    private final SupplierDAO supplierDAO = new SupplierDAO();
+    private final MedicineDAO medicineDAO = new MedicineDAO();
+
+    private Medicine selectedMedicine;
+
+    @FXML private javafx.scene.control.SplitMenuButton scanBillBtn;
+
+    @FXML
+    public void initialize() {
+        setupItemsTable();
+        loadHistory();
+        loadSuppliers();
+
+        boolean scan = com.medstore.util.SessionManager.can(com.medstore.model.Permission.PURCHASE_SCAN);
+        scanBillBtn.setVisible(scan);
+        scanBillBtn.setManaged(scan);
+        statusLabel.sceneProperty().addListener((o, was, scene) -> {
+            if (scene != null && scan) {
+                scene.getAccelerators().put(new javafx.scene.input.KeyCodeCombination(javafx.scene.input.KeyCode.F6),
+                        this::handleScanBill);
+            }
+        });
+
+        purchaseDatePicker.setValue(LocalDate.now());
+        paymentCombo.setItems(FXCollections.observableArrayList("CREDIT", "CASH", "CHEQUE", "BANK"));
+        paymentCombo.setValue("CREDIT");
+
+        // Left-panel medicine browser — cell factory
+        medicineSuggestions.setCellFactory(lv -> new ListCell<Medicine>() {
+            @Override protected void updateItem(Medicine m, boolean empty) {
+                super.updateItem(m, empty);
+                if (empty || m == null) { setText(null); return; }
+                String stock = m.getStockQuantity() != null
+                    ? "Stock: " + m.stockText() : "";
+                String company = m.getManufacturer() != null && !m.getManufacturer().isBlank()
+                    ? "\n  " + m.getManufacturer() : "";
+                String dist = m.getSupplierName() != null && !m.getSupplierName().isBlank()
+                    ? "  [" + m.getSupplierName() + "]" : "";
+                setText(m.getName() + (stock.isEmpty() ? "" : "  |  " + stock) + company + dist);
+            }
+        });
+
+        // Search fires on every keystroke (1+ chars); empty → show all
+        medicineSearchField.textProperty().addListener((obs, old, val) -> {
+            if (val == null || val.isBlank()) searchMedicines("");
+            else searchMedicines(val);
+        });
+
+        // Down-arrow from search field moves focus into list
+        medicineSearchField.setOnKeyPressed(e -> {
+            if (e.getCode() == javafx.scene.input.KeyCode.DOWN
+                    && !medicineSuggestions.getItems().isEmpty()) {
+                medicineSuggestions.requestFocus();
+                medicineSuggestions.getSelectionModel().selectFirst();
+                e.consume();
+            }
+        });
+
+        medicineSuggestions.setOnMouseClicked(e -> { if (e.getClickCount() >= 1) selectMedicine(); });
+        medicineSuggestions.setOnKeyPressed(e -> {
+            if (e.getCode() == javafx.scene.input.KeyCode.ENTER) { selectMedicine(); e.consume(); }
+        });
+
+        // Load all medicines into the panel on startup
+        searchMedicines("");
+
+        // Auto-calc MRP = TP / 0.85 when TP is typed
+        purchasePriceField.textProperty().addListener((obs, o, val) -> {
+            BigDecimal tp = parseDec(val);
+            if (tp.compareTo(BigDecimal.ZERO) > 0) {
+                BigDecimal mrp = tp.divide(new BigDecimal("0.85"), 2, RoundingMode.HALF_UP);
+                mrpField.setText(mrp.toPlainString());
+            } else {
+                mrpField.clear();
+            }
+            updateCalcStrip();
+        });
+
+        // Real-time calc strip — fires on every keystroke in the entry row
+        ChangeListener<String> calcListener = (obs, o, n) -> updateCalcStrip();
+        qtyField.textProperty().addListener(calcListener);
+        bonusQtyField.textProperty().addListener(calcListener);
+        // Pack size change: re-calc MRP per-tab display AND update strip
+        packSizeField.textProperty().addListener((obs, o, n) -> {
+            // Re-trigger MRP field update so per-tablet price refreshes
+            String tpText = purchasePriceField.getText();
+            BigDecimal tp = parseDec(tpText);
+            if (tp.compareTo(BigDecimal.ZERO) > 0) {
+                BigDecimal mrp = tp.divide(new BigDecimal("0.85"), 2, RoundingMode.HALF_UP);
+                mrpField.setText(mrp.toPlainString());
+            }
+            updateCalcStrip();
+        });
+
+        amountPaidField.textProperty().addListener((obs, o, n) -> recalcBalance());
+        billTaxRateField.textProperty().addListener((obs, o, n) -> recalcTotals());
+
+        // History fields are initialized lazily inside handleShowHistory()
+
+        // Qty → price navigation on Enter
+        qtyField.setOnKeyPressed(e -> {
+            if (e.getCode() == javafx.scene.input.KeyCode.ENTER) {
+                purchasePriceField.requestFocus(); purchasePriceField.selectAll(); e.consume();
+            }
+        });
+        purchasePriceField.setOnKeyPressed(e -> {
+            if (e.getCode() == javafx.scene.input.KeyCode.ENTER) {
+                handleAddItem(); e.consume();
+            }
+        });
+
+        barcodeField.requestFocus();
+    }
+
+    // ── Real-time auto-calc strip ─────────────────────────────────────────────
+
+    private void updateCalcStrip() {
+        try {
+            int        pack      = parseInt(packSizeField.getText(), 1);
+            BigDecimal tp        = parseDec(purchasePriceField.getText());
+            BigDecimal qty       = parseDec(qtyField.getText());
+            BigDecimal bonus     = parseDec(bonusQtyField.getText());
+            BigDecimal totalPacks = qty.add(bonus);
+            BigDecimal totalUnits = totalPacks.multiply(BigDecimal.valueOf(pack));
+            BigDecimal amount    = qty.multiply(tp).setScale(2, RoundingMode.HALF_UP);
+            BigDecimal mrp       = parseDec(mrpField.getText());
+
+            // MRP per pack + per tablet (if pack > 1)
+            if (mrp.compareTo(BigDecimal.ZERO) > 0) {
+                if (pack > 1) {
+                    BigDecimal perTab = mrp.divide(BigDecimal.valueOf(pack), 2, RoundingMode.HALF_UP);
+                    calcMrp.setText("Rs." + mrp.setScale(2, RoundingMode.HALF_UP).toPlainString()
+                        + " | tab: Rs." + perTab.toPlainString());
+                } else {
+                    calcMrp.setText("Rs. " + mrp.setScale(2, RoundingMode.HALF_UP).toPlainString());
+                }
+            } else {
+                calcMrp.setText("—");
+            }
+
+            // Total packs + total units
+            calcTotalQty.setText(totalPacks.toPlainString() + " packs"
+                + (pack > 1 ? " = " + totalUnits.stripTrailingZeros().toPlainString() + " units" : ""));
+
+            calcAmount.setText("Rs. " + amount.toPlainString());
+        } catch (Exception ignored) {}
+    }
+
+    // ── Purchase History Dialog ────────────────────────────────────────────────
+
+    @FXML
+    private void handleShowHistory() {
+        // Build history table columns
+        hColNumber   = new TableColumn<>("PUR #");     hColNumber.setPrefWidth(110);
+        hColDate     = new TableColumn<>("Date");      hColDate.setPrefWidth(90);
+        hColSupplier = new TableColumn<>("Distributor"); hColSupplier.setPrefWidth(160);
+        hColTotal    = new TableColumn<>("Total ₨");   hColTotal.setPrefWidth(100);
+        hColPaid     = new TableColumn<>("Paid ₨");    hColPaid.setPrefWidth(100);
+        hColStatus   = new TableColumn<>("Status");    hColStatus.setPrefWidth(80);
+
+        historyTable = new TableView<>();
+        historyTable.getColumns().addAll(
+            hColNumber, hColDate, hColSupplier, hColTotal, hColPaid, hColStatus);
+        historyTable.setPrefHeight(440);
+        setupHistoryTable();
+        historyTable.setItems(history);
+
+        // Search bar + type combo
+        historySearchField = new TextField();
+        historySearchField.setPromptText("Search…");
+        historySearchField.setPrefWidth(260);
+
+        searchTypeCombo = new ComboBox<>();
+        searchTypeCombo.setItems(FXCollections.observableArrayList(
+            "Distributor", "Company", "Product Name"));
+        searchTypeCombo.setValue("Distributor");
+
+        historySearchField.textProperty().addListener((obs, o, val) -> filterHistory(val));
+        searchTypeCombo.valueProperty().addListener((obs, o, n) -> {
+            String term = historySearchField.getText();
+            if (term != null && !term.isBlank()) filterHistory(term);
+        });
+
+        javafx.scene.layout.HBox searchBar = new javafx.scene.layout.HBox(8,
+            historySearchField, searchTypeCombo);
+        searchBar.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+
+        javafx.scene.layout.VBox content = new javafx.scene.layout.VBox(8, searchBar, historyTable);
+        content.setPadding(new javafx.geometry.Insets(12));
+        content.setPrefWidth(680);
+
+        Dialog<Void> dlg = new Dialog<>();
+        dlg.setTitle("Purchase History");
+        dlg.setHeaderText(null);
+        dlg.getDialogPane().setContent(content);
+        dlg.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
+        dlg.getDialogPane().setPrefWidth(700);
+        loadHistory();
+        dlg.showAndWait();
+    }
+
+    private void setupHistoryTable() {
+        DateTimeFormatter fmt = DateTimeFormatter.ofPattern("dd-MM-yy");
+        hColNumber.setCellValueFactory(c   -> new SimpleStringProperty(c.getValue().getPurchaseNumber()));
+        hColDate.setCellValueFactory(c     -> new SimpleStringProperty(
+            c.getValue().getPurchaseDate() != null ? c.getValue().getPurchaseDate().format(fmt) : ""));
+        hColSupplier.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getSupplierName()));
+        hColTotal.setCellValueFactory(c    -> new SimpleStringProperty(
+            c.getValue().getTotalAmount() != null ? String.format("%.2f", c.getValue().getTotalAmount()) : "0"));
+        hColPaid.setCellValueFactory(c     -> new SimpleStringProperty(
+            c.getValue().getAmountPaid() != null ? String.format("%.2f", c.getValue().getAmountPaid()) : "0"));
+        hColStatus.setCellValueFactory(c   -> new SimpleStringProperty(c.getValue().getStatus()));
+        historyTable.setItems(history);
+    }
+
+    private void loadHistory() {
+        new Thread(() -> {
+            try {
+                List<Purchase> list = purchaseDAO.findAll();
+                Platform.runLater(() -> {
+                    history.setAll(list);
+                    statusLabel.setText(list.size() + " purchase invoices");
+                });
+            } catch (Exception e) { log.error("Load purchases failed", e); }
+        }, "load-purchases").start();
+    }
+
+    private void filterHistory(String text) {
+        if (text == null || text.isBlank()) {
+            historyTable.setItems(history);
+            statusLabel.setText(history.size() + " purchase invoices");
+            return;
+        }
+        String type = searchTypeCombo.getValue();
+        new Thread(() -> {
+            try {
+                List<Purchase> results;
+                if ("Company".equals(type)) {
+                    results = purchaseDAO.searchByCompany(text);
+                } else if ("Product Name".equals(type)) {
+                    results = purchaseDAO.searchByProduct(text);
+                } else {
+                    results = purchaseDAO.searchByDistributor(text);
+                }
+                List<Purchase> finalResults = results;
+                Platform.runLater(() -> {
+                    historyTable.setItems(FXCollections.observableArrayList(finalResults));
+                    statusLabel.setText(finalResults.size() + " result(s) for \""
+                        + text + "\" by " + type);
+                });
+            } catch (Exception e) {
+                log.error("History search failed", e);
+                Platform.runLater(() -> statusLabel.setText("Search error: " + e.getMessage()));
+            }
+        }, "purchase-search").start();
+    }
+
+    // ── Suppliers ──────────────────────────────────────────────────────────────
+
+    private void loadSuppliers() {
+        new Thread(() -> {
+            try {
+                List<Supplier> list = supplierDAO.findAll();
+                Platform.runLater(() -> {
+                    supplierCombo.setItems(FXCollections.observableArrayList(list));
+                    supplierCombo.setCellFactory(lv -> new ListCell<Supplier>() {
+                        @Override protected void updateItem(Supplier s, boolean empty) {
+                            super.updateItem(s, empty);
+                            if (empty || s == null) setText(null);
+                            else setText(s.getName()
+                                + (s.getCompanyName() != null && !s.getCompanyName().isBlank()
+                                   ? "  [" + s.getCompanyName() + "]" : ""));
+                        }
+                    });
+                    supplierCombo.setButtonCell(new ListCell<Supplier>() {
+                        @Override protected void updateItem(Supplier s, boolean empty) {
+                            super.updateItem(s, empty);
+                            if (empty || s == null) setText(null);
+                            else setText(s.getName()
+                                + (s.getCompanyName() != null && !s.getCompanyName().isBlank()
+                                   ? "  [" + s.getCompanyName() + "]" : ""));
+                        }
+                    });
+                });
+            } catch (Exception e) { log.error("Load suppliers failed", e); }
+        }, "load-suppliers").start();
+    }
+
+    // ── Barcode scan ──────────────────────────────────────────────────────────
+
+    @FXML
+    private void handleBarcodeScan() {
+        String bc = barcodeField.getText().trim();
+        if (bc.isEmpty()) return;
+        new Thread(() -> {
+            try {
+                java.util.Optional<Medicine> opt = medicineDAO.findByBarcode(bc);
+                Platform.runLater(() -> {
+                    barcodeField.clear();
+                    if (opt.isPresent()) {
+                        fillEntryRow(opt.get());
+                    } else {
+                        com.medstore.util.Icons.warn(statusLabel, "No medicine found for barcode: " + bc);
+                        Styles.set(barcodeField, "bd-danger", "bw-1_5");
+                    }
+                });
+            } catch (Exception e) {
+                Platform.runLater(() -> statusLabel.setText("Scan error: " + e.getMessage()));
+                log.error("Barcode scan failed", e);
+            }
+        }, "pur-barcode-scan").start();
+    }
+
+    /** Fill the entry row from a Medicine — called from both barcode scan and search selection */
+    private void fillEntryRow(Medicine m) {
+        selectedMedicine = m;
+        medicineSearchField.setText(m.getName());
+        Styles.set(barcodeField);
+
+        // Show info chip
+        String company = m.getManufacturer() != null && !m.getManufacturer().isBlank()
+            ? m.getManufacturer() : "—";
+        String stock = m.getStockQuantity() != null
+            ? "Stock: " + m.stockText() : "";
+        scannedNameLabel.setText(m.getName());
+        scannedInfoLabel.setText("Company: " + company + "  |  " + stock);
+        scannedInfoBox.setManaged(true);
+        scannedInfoBox.setVisible(true);
+
+        // Pre-fill entry row from medicine data
+        if (m.getPackSize() > 0)
+            packSizeField.setText(String.valueOf(m.getPackSize()));
+        if (m.getPurchasePrice() != null && m.getPurchasePrice().compareTo(BigDecimal.ZERO) > 0)
+            purchasePriceField.setText(m.getPurchasePrice().toPlainString());
+        // Batch and expiry are not pre-filled: every delivery is typed from the pack (a wrong
+        // old batch/expiry carried over was a source of mixed-up batches)
+        batchField.clear();
+        expiryField.clear();
+        if (m.getMrp() != null && m.getMrp().compareTo(BigDecimal.ZERO) > 0)
+            mrpField.setText(m.getMrp().toPlainString());
+
+        updateCalcStrip();
+        qtyField.requestFocus();
+        qtyField.selectAll();
+        statusLabel.setText("Scanned: " + m.getName() + "  — enter Qty then Price, press Enter to add");
+    }
+
+    // ── Medicine search ────────────────────────────────────────────────────────
+
+    private void searchMedicines(String term) {
+        new Thread(() -> {
+            try {
+                List<Medicine> results = term.isBlank()
+                    ? medicineDAO.findInUse()
+                    : medicineDAO.search(term);
+                Platform.runLater(() -> {
+                    medicineSuggestions.setItems(FXCollections.observableArrayList(results));
+                    boolean hasResults = !results.isEmpty();
+                    registerNewBtn.setVisible(!hasResults && !term.isBlank());
+                    registerNewBtn.setManaged(!hasResults && !term.isBlank());
+                    if (!term.isBlank())
+                        statusLabel.setText(hasResults
+                            ? results.size() + " medicine(s) found"
+                            : "No medicine found for \"" + term + "\" — click Register New to add");
+                });
+            } catch (Exception e) {
+                log.error("Medicine search failed", e);
+                Platform.runLater(() -> statusLabel.setText("Search error: " + e.getMessage()));
+            }
+        }, "pur-med-search").start();
+    }
+
+    private void selectMedicine() {
+        Medicine m = medicineSuggestions.getSelectionModel().getSelectedItem();
+        if (m == null) return;
+        fillEntryRow(m);
+    }
+
+    // ── Items table ────────────────────────────────────────────────────────────
+
+    private void setupItemsTable() {
+        DateTimeFormatter expFmt = DateTimeFormatter.ofPattern("MM/yy");
+        iColSr.setCellValueFactory(c -> {
+            int idx = itemsTable.getItems().indexOf(c.getValue());
+            return new SimpleStringProperty(String.valueOf(idx + 1));
+        });
+        iColName.setCellValueFactory(c      -> new SimpleStringProperty(c.getValue().getMedicineName()));
+        iColPack.setCellValueFactory(c      -> new SimpleStringProperty(
+            c.getValue().getPackSize() > 0 ? String.valueOf(c.getValue().getPackSize()) : "1"));
+        iColCompany.setCellValueFactory(c   -> new SimpleStringProperty(
+            c.getValue().getCompanyName() != null ? c.getValue().getCompanyName() : ""));
+        iColBatch.setCellValueFactory(c     -> new SimpleStringProperty(
+            c.getValue().getBatchNumber() != null ? c.getValue().getBatchNumber() : ""));
+        iColMfgDate.setCellValueFactory(c   -> new SimpleStringProperty(
+            c.getValue().getMfgDate() != null ? c.getValue().getMfgDate() : ""));
+        iColExpiry.setCellValueFactory(c    -> new SimpleStringProperty(
+            c.getValue().getExpiryDate() != null ? c.getValue().getExpiryDate().format(expFmt) : ""));
+        iColQty.setCellValueFactory(c       -> new SimpleStringProperty(
+            c.getValue().getQuantity() != null ? c.getValue().getQuantity().toPlainString() : "0"));
+        iColBonus.setCellValueFactory(c     -> new SimpleStringProperty(
+            c.getValue().getBonusQuantity() != null ? c.getValue().getBonusQuantity().toPlainString() : "0"));
+        iColTotalQty.setCellValueFactory(c  -> new SimpleStringProperty(
+            c.getValue().getTotalPacks().toPlainString()));
+        iColRate.setCellValueFactory(c      -> new SimpleStringProperty(
+            c.getValue().getPurchasePrice() != null
+                ? c.getValue().getPurchasePrice().toPlainString() : "0"));
+        iColAmount.setCellValueFactory(c    -> new SimpleStringProperty(
+            "Rs." + c.getValue().getTpAmount().toPlainString()));
+        itemsTable.setItems(items);
+    }
+
+    @FXML
+    private void handleAddItem() {
+        if (selectedMedicine == null) {
+            AlertUtil.warn("Select Medicine", "Search and select a medicine first.");
+            return;
+        }
+        try {
+            int        pack  = parseInt(packSizeField.getText(), 1);
+            BigDecimal price = parseDec(purchasePriceField.getText());
+            BigDecimal qty   = parseDec(qtyField.getText());
+            BigDecimal bonus = parseDec(bonusQtyField.getText());
+
+            if (qty.compareTo(BigDecimal.ZERO) <= 0) {
+                AlertUtil.warn("Qty", "Quantity must be > 0"); return;
+            }
+            if (price.compareTo(BigDecimal.ZERO) <= 0) {
+                AlertUtil.warn("Price", "Purchase price must be > 0"); return;
+            }
+
+            // MRP = TP / 0.85 (auto if blank)
+            BigDecimal mrp = parseDec(mrpField.getText());
+            if (mrp.compareTo(BigDecimal.ZERO) <= 0)
+                mrp = price.divide(new BigDecimal("0.85"), 2, RoundingMode.HALF_UP);
+
+            // ── Batch and expiry checks ──
+            String batchNo = BatchRules.normaliseBatchNo(batchField.getText());
+            LocalDate expiry = BatchRules.parseMonthYear(expiryField.getText());
+            if (expiry == null) {
+                AlertUtil.warn("Expiry", "Enter the expiry printed on the pack as month/year, e.g. 03/27.");
+                expiryField.requestFocus(); return;
+            }
+            switch (BatchRules.checkPurchaseExpiry(expiry, LocalDate.now())) {
+                case PAST -> {
+                    AlertUtil.warn("Expired", "Expiry " + BatchRules.formatMonthYear(expiry)
+                        + " has already passed. Expired stock cannot be received — return it to the distributor.");
+                    expiryField.requestFocus(); return;
+                }
+                case SHORT -> {
+                    if (!AlertUtil.confirm("Short expiry", selectedMedicine.getName() + " expires "
+                            + BatchRules.formatMonthYear(expiry) + " — less than " + BatchRules.SHORT_EXPIRY_MONTHS
+                            + " months away.\nAccept this stock anyway?")) return;
+                }
+                default -> { }
+            }
+            boolean correctExpiry = false;
+            if (!batchNo.isEmpty()) {
+                MedicineBatch other = null;
+                for (MedicineBatch b : medicineDAO.findBatchesByNumber(selectedMedicine.getId(), batchNo)) {
+                    if (!expiry.equals(b.getExpiryDate())) { other = b; break; }
+                }
+                for (PurchaseItem p : items) {   // same batch typed twice on this invoice
+                    if (p.getMedicineId() == selectedMedicine.getId() && batchNo.equals(p.getBatchNumber())
+                            && p.getExpiryDate() != null && !expiry.equals(p.getExpiryDate())) {
+                        AlertUtil.warn("Batch", "Batch " + batchNo + " is already on this invoice with expiry "
+                            + BatchRules.formatMonthYear(p.getExpiryDate()) + ". One batch has one expiry.");
+                        return;
+                    }
+                }
+                if (other != null) {
+                    ButtonType same = new ButtonType("Same batch — correct expiry", ButtonBar.ButtonData.YES);
+                    ButtonType diff = new ButtonType("Different batch", ButtonBar.ButtonData.NO);
+                    Alert a = new Alert(Alert.AlertType.CONFIRMATION,
+                        "Batch " + batchNo + " of " + selectedMedicine.getName() + " is already in stock with expiry "
+                        + BatchRules.formatMonthYear(other.getExpiryDate()) + " (" + other.getQuantity().stripTrailingZeros().toPlainString()
+                        + " packs).\nYou entered " + BatchRules.formatMonthYear(expiry) + ".\n\n"
+                        + "Same batch, correct the expiry to " + BatchRules.formatMonthYear(expiry) + "?",
+                        same, diff, ButtonType.CANCEL);
+                    a.setHeaderText("Same batch number, different expiry");
+                    java.util.Optional<ButtonType> r = a.showAndWait();
+                    if (r.isEmpty() || r.get() == ButtonType.CANCEL) return;
+                    correctExpiry = r.get() == same;
+                }
+            }
+
+            PurchaseItem item = new PurchaseItem();
+            item.setCorrectExpiry(correctExpiry);
+            item.setMedicineId(selectedMedicine.getId());
+            item.setMedicineName(selectedMedicine.getName());
+            item.setPackSize(pack);
+            item.setPurchasePrice(price);
+            item.setQuantity(qty);
+            item.setBonusQuantity(bonus);
+            item.setDiscountPercent(BigDecimal.ZERO);
+            item.setTaxPercent(BigDecimal.ZERO);
+            item.setBatchNumber(batchNo);
+            item.setMfgDate(mfgDateField.getText().trim());
+            item.setExpiryDate(expiry);
+            item.setSalePrice(mrp);   // sale price = MRP
+            item.setMrp(mrp);
+            item.setTotalAmount(item.getTpAmount());
+            item.setCompanyName(selectedMedicine.getManufacturer() != null ? selectedMedicine.getManufacturer() : "");
+
+            items.add(item);
+            recalcTotals();
+            clearItemRow();
+            statusLabel.setText("Added: " + selectedMedicine.getName()
+                + "  ×" + qty.toPlainString() + " packs  →  "
+                + item.getTotalUnits().toPlainString() + " units  |  Net Rs." + item.getNetAmount());
+        } catch (NumberFormatException ex) {
+            AlertUtil.error("Invalid Input", "Check Pack Size, Price, Qty, and Discount fields.");
+        } catch (java.sql.SQLException ex) {
+            AlertUtil.error("Batch check failed", ex.getMessage());
+        }
+    }
+
+    @FXML
+    private void handleRemoveItem() {
+        PurchaseItem sel = itemsTable.getSelectionModel().getSelectedItem();
+        if (sel != null) { items.remove(sel); recalcTotals(); }
+    }
+
+    // ── Totals ─────────────────────────────────────────────────────────────────
+
+    private void recalcTotals() {
+        BigDecimal tpTotal  = items.stream().map(PurchaseItem::getTpAmount)
+                                   .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal taxRate  = parseDec(billTaxRateField.getText());
+        BigDecimal taxTotal = tpTotal.multiply(taxRate)
+                                     .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+        BigDecimal net      = tpTotal.add(taxTotal).setScale(2, RoundingMode.HALF_UP);
+
+        subtotalLabel.setText(String.format("Rs. %.2f", tpTotal));
+        taxAmtLabel.setText(String.format("Rs. %.2f", taxTotal));
+        totalLabel.setText(String.format("Rs. %.2f", net));
+        recalcBalance();
+    }
+
+    private void recalcBalance() {
+        try {
+            BigDecimal total = parseLabelDec(totalLabel.getText());
+            BigDecimal paid  = amountPaidField.getText().isBlank() ? BigDecimal.ZERO
+                             : new BigDecimal(amountPaidField.getText().trim());
+            BigDecimal bal   = total.subtract(paid);
+            balanceLabel.setText(String.format("Rs. %.2f", bal));
+            Styles.set(balanceLabel, "fw-bold", "fs-14", bal.compareTo(BigDecimal.ZERO) > 0 ? "fg-danger" : "fg-success");
+        } catch (Exception ignored) {}
+    }
+
+    // ── Save ───────────────────────────────────────────────────────────────────
+
+    @FXML
+    private void handleSavePurchase() {
+        if (items.isEmpty()) { AlertUtil.warn("Empty", "Add at least one item."); return; }
+        try {
+            BigDecimal tpTotal = items.stream().map(PurchaseItem::getTpAmount)
+                                      .reduce(BigDecimal.ZERO, BigDecimal::add);
+            BigDecimal net     = items.stream().map(PurchaseItem::getNetAmount)
+                                      .reduce(BigDecimal.ZERO, BigDecimal::add);
+            BigDecimal paid    = amountPaidField.getText().isBlank() ? BigDecimal.ZERO
+                               : new BigDecimal(amountPaidField.getText().trim());
+            Supplier sup = supplierCombo.getValue();
+
+            Purchase p = new Purchase();
+            p.setPurchaseDate(LocalDateTime.of(purchaseDatePicker.getValue(), java.time.LocalTime.now()));
+            if (sup != null) { p.setSupplierId(sup.getId()); p.setSupplierName(sup.getName()); }
+            p.setInvoiceRef(invoiceRefField.getText().trim());
+            p.setSubtotal(tpTotal);
+            p.setDiscountAmount(tpTotal.subtract(net).max(BigDecimal.ZERO));
+            p.setTaxAmount(BigDecimal.ZERO);
+            p.setTotalAmount(net);
+            p.setAmountPaid(paid);
+            p.setPaymentMethod(paymentCombo.getValue());
+            p.setStatus(paid.compareTo(net) >= 0 ? "RECEIVED" : "PARTIAL");
+            p.setNotes(notesField.getText().trim());
+            p.setItems(new java.util.ArrayList<>(items));
+
+            purchaseDAO.save(p);
+            statusLabel.setText("Saved: " + p.getPurchaseNumber()
+                + "  |  Net Payable: Rs. " + String.format("%.2f", net));
+            loadHistory();
+            clearAll();
+        } catch (Exception e) {
+            AlertUtil.error("Save Error", e.getMessage());
+            log.error("Save purchase failed", e);
+        }
+    }
+
+    @FXML private void handleNewPurchase() { clearAll(); }
+
+    // ── Helpers ────────────────────────────────────────────────────────────────
+
+    private void clearItemRow() {
+        selectedMedicine = null;
+        medicineSearchField.clear();
+        packSizeField.setText("1");
+        qtyField.clear();
+        bonusQtyField.setText("0");
+        purchasePriceField.clear();
+        mfgDateField.clear();
+        batchField.clear();
+        expiryField.clear();
+        mrpField.clear();
+        calcMrp.setText("—");
+        calcTotalQty.setText("—");
+        calcAmount.setText("—");
+        barcodeField.clear();
+        Styles.set(barcodeField);
+        scannedInfoBox.setManaged(false);
+        scannedInfoBox.setVisible(false);
+        barcodeField.requestFocus();
+    }
+
+    private void clearAll() {
+        items.clear();
+        supplierCombo.setValue(null);
+        invoiceRefField.clear();
+        purchaseDatePicker.setValue(LocalDate.now());
+        paymentCombo.setValue("CREDIT");
+        amountPaidField.clear();
+        notesField.clear();
+        billTaxRateField.clear();
+        subtotalLabel.setText("Rs. 0.00");
+        taxAmtLabel.setText("Rs. 0.00");
+        totalLabel.setText("Rs. 0.00");
+        balanceLabel.setText("Rs. 0.00");
+        clearItemRow();
+    }
+
+    private int parseInt(String s, int def) {
+        if (s == null || s.isBlank()) return def;
+        try { int v = Integer.parseInt(s.trim()); return v > 0 ? v : def; }
+        catch (Exception e) { return def; }
+    }
+
+    private BigDecimal parseDec(String s) {
+        if (s == null || s.isBlank()) return BigDecimal.ZERO;
+        try { return new BigDecimal(s.trim()); }
+        catch (Exception e) { return BigDecimal.ZERO; }
+    }
+
+    private BigDecimal parseLabelDec(String text) {
+        try { return new BigDecimal(text.replace("Rs.", "").trim()); }
+        catch (Exception e) { return BigDecimal.ZERO; }
+    }
+
+    @FXML
+    private void handleRegisterNewMedicine() {
+        String searchText = medicineSearchField.getText().trim();
+
+        Dialog<Medicine> dlg = new Dialog<>();
+        dlg.setTitle("Register New Medicine");
+        dlg.setHeaderText("Register new product in inventory");
+
+        javafx.scene.layout.GridPane grid = new javafx.scene.layout.GridPane();
+        grid.setHgap(10); grid.setVgap(8);
+
+        TextField nameF  = new TextField(searchText); nameF.setPrefWidth(200);
+        TextField mfgF   = new TextField();
+        TextField salePF = new TextField();
+        TextField mrpF   = new TextField();
+        TextField packF  = new TextField("1");
+
+        grid.add(new Label("Name *"),    0, 0); grid.add(nameF,  1, 0);
+        grid.add(new Label("Company"),   0, 1); grid.add(mfgF,   1, 1);
+        grid.add(new Label("Sale Price"),   0, 2); grid.add(salePF, 1, 2);
+        grid.add(new Label("MRP"),          0, 3); grid.add(mrpF,   1, 3);
+        grid.add(new Label("Pack Size"),    0, 4); grid.add(packF,  1, 4);
+
+        dlg.getDialogPane().setContent(grid);
+        dlg.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
+
+        dlg.setResultConverter(btn -> {
+            if (btn == ButtonType.OK) {
+                String name = nameF.getText().trim();
+                if (name.isEmpty()) return null;
+                Medicine m = new Medicine();
+                m.setName(name);
+                m.setActive(true);
+                m.setManufacturer(mfgF.getText().trim());
+                try { m.setSalePrice(new BigDecimal(salePF.getText().trim())); } catch (Exception ignored) {}
+                try { m.setMrp(new BigDecimal(mrpF.getText().trim())); } catch (Exception ignored) {}
+                try { m.setPackSize(Integer.parseInt(packF.getText().trim())); }
+                catch (Exception e) { m.setPackSize(1); }
+                if (supplierCombo.getValue() != null) {
+                    m.setSupplierId(supplierCombo.getValue().getId());
+                    if (m.getManufacturer().isEmpty() && supplierCombo.getValue().getCompanyName() != null) {
+                        m.setManufacturer(supplierCombo.getValue().getCompanyName());
+                    }
+                }
+                return m;
+            }
+            return null;
+        });
+
+        dlg.showAndWait().ifPresent(newMed -> {
+            if (newMed == null || newMed.getName().isEmpty()) return;
+            new Thread(() -> {
+                try {
+                    long newId = medicineDAO.insert(newMed);
+                    newMed.setId(newId);
+                    newMed.setStockQuantity(BigDecimal.ZERO);
+                    Platform.runLater(() -> {
+                        selectedMedicine = newMed;
+                        medicineSearchField.setText(newMed.getName());
+                        medicineSuggestions.setVisible(false);
+                        medicineSuggestions.setManaged(false);
+                        registerNewBtn.setVisible(false);
+                        registerNewBtn.setManaged(false);
+                        if (newMed.getMrp() != null)
+                            mrpField.setText(newMed.getMrp().toPlainString());
+                        if (newMed.getPackSize() > 0)
+                            packSizeField.setText(String.valueOf(newMed.getPackSize()));
+                        statusLabel.setText("Registered new medicine: " + newMed.getName());
+                        qtyField.requestFocus();
+                    });
+                } catch (Exception e) {
+                    Platform.runLater(() -> AlertUtil.error("Register Error", e.getMessage()));
+                }
+            }, "register-medicine").start();
+        });
+    }
+
+    // ── Bill photo scan ────────────────────────────────────────────────────────
+
+    /**
+     * Scan bill (F6): the photos / PDF are read on the server into a draft, which opens on the review
+     * screen. Nothing reaches stock until Save purchase there.
+     */
+    @FXML
+    private void handleScanBill() {
+        if (!com.medstore.util.SessionManager.can(com.medstore.model.Permission.PURCHASE_SCAN)) return;
+        BillReviewController.scanNew(statusLabel.getScene().getWindow(), this::loadHistory);
+    }
+
+    @FXML
+    private void handleScanDrafts() {
+        BillReviewController.chooseDraft(statusLabel.getScene().getWindow(), this::loadHistory);
+    }
+}

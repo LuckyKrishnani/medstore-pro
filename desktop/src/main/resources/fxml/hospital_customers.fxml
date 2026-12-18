@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.geometry.Insets?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
+
+<BorderPane xmlns:fx="http://javafx.com/fxml"
+            fx:controller="com.medstore.controller.HospitalCustomersController"
+            styleClass="root-pane">
+
+    <top>
+        <HBox styleClass="page-header" alignment="CENTER_LEFT" spacing="12">
+            <Label styleClass="page-title" text="Hospital / Clinic Customers"
+                  ><graphic><FontIcon iconLiteral="mdi2h-hospital-building"/></graphic></Label>
+            <Region HBox.hgrow="ALWAYS"/>
+            <TextField fx:id="searchField" promptText="Search name / city / phone…"
+                       prefWidth="240" onKeyReleased="#handleSearch"/>
+            <Button text="Add Customer" onAction="#handleAdd" styleClass="btn-primary"><graphic><FontIcon iconLiteral="mdi2p-plus"/></graphic></Button>
+        </HBox>
+    </top>
+
+    <center>
+        <VBox spacing="0">
+            <TableView fx:id="table" VBox.vgrow="ALWAYS">
+                <columns>
+                    <TableColumn fx:id="colName"    text="Name / Hospital"   prefWidth="220"/>
+                    <TableColumn fx:id="colContact" text="Contact Person"    prefWidth="130"/>
+                    <TableColumn fx:id="colCity"    text="City"              prefWidth="100"/>
+                    <TableColumn fx:id="colPhone"   text="Phone"             prefWidth="120"/>
+                    <TableColumn styleClass="align-right" fx:id="colBalance" text="Balance (Rs.)"     prefWidth="260"/>
+                    <TableColumn styleClass="align-center" fx:id="colCredit"  text="Credit Days"       prefWidth="90" />
+                    <TableColumn fx:id="colNtn"     text="NTN"               prefWidth="110"/>
+                    <TableColumn styleClass="align-center" fx:id="colActions" text="Actions"           prefWidth="130"/>
+                </columns>
+                <placeholder>
+                    <Label styleClass="text-muted, text-sm" text="No hospital customers yet. Click 'Add Customer' to add one."
+                          />
+                </placeholder>
+            </TableView>
+        </VBox>
+    </center>
+
+    <!-- Add / Edit Form panel (hidden by default, shown as a dialog) -->
+
+</BorderPane>

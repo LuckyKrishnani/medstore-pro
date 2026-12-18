@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.geometry.Insets?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
+
+<BorderPane xmlns:fx="http://javafx.com/fxml"
+            fx:controller="com.medstore.controller.BillEditController"
+            styleClass="root-pane" prefWidth="860" prefHeight="680">
+
+    <!-- ── HEADER ── -->
+    <top>
+        <HBox styleClass="screen-header-blue" alignment="CENTER_LEFT" spacing="14">
+            <Label styleClass="screen-header-icon, text-xl"><graphic><FontIcon iconLiteral="mdi2p-pencil-outline"/></graphic></Label>
+            <VBox spacing="2">
+                <Label text="Edit Bill" styleClass="screen-header-title"/>
+                <Label fx:id="originalBillLabel" text="Editing: —"
+                       styleClass="screen-header-sub"/>
+            </VBox>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Label fx:id="statusLabel" text="" styleClass="billing-status, wrap, maxw-360"/>
+        </HBox>
+    </top>
+
+    <center>
+        <VBox styleClass="pad-12-14-4-14" spacing="8">
+
+            <!-- ── Search row (medicine name) ── -->
+            <HBox styleClass="bg-surface, pad-10-14-10-14, bgr-12, bd-border, bw-1, bdr-12" spacing="10" alignment="CENTER_LEFT">
+                <Label styleClass="text-lg"><graphic><FontIcon iconLiteral="mdi2m-magnify"/></graphic></Label>
+                <TextField fx:id="searchField"
+                           promptText="Search medicine by name to add…"
+                           HBox.hgrow="ALWAYS" styleClass="input-field billing-search"/>
+            </HBox>
+
+            <!-- ── Search results dropdown (same pattern as billing.fxml) ── -->
+            <ListView fx:id="searchResultList" prefHeight="90"
+                      managed="false" visible="false"
+                      styleClass="search-list"/>
+
+            <!-- ── Add-item bar ── -->
+            <HBox styleClass="bg-surface, pad-10-14-10-14, bgr-10, bd-border, bw-1, bdr-10" spacing="8" alignment="CENTER_LEFT">
+                <Label text="Qty:" styleClass="form-label"/>
+                <TextField fx:id="qtyField" text="1" prefWidth="75"
+                           onAction="#handleAddItem"
+                           styleClass="input-field qty-field"/>
+                <Label text="Disc %:" styleClass="form-label"/>
+                <TextField fx:id="discField" text="0" prefWidth="70"
+                           onAction="#handleAddItem" styleClass="input-field"/>
+                <Button text="Add" onAction="#handleAddItem"
+                        styleClass="btn-primary" prefWidth="120"><graphic><FontIcon iconLiteral="mdi2p-plus"/></graphic></Button>
+                <Button text="Remove [Del]" onAction="#handleRemoveItem"
+                        styleClass="btn-danger-sm" prefWidth="130"><graphic><FontIcon iconLiteral="mdi2c-close"/></graphic></Button>
+            </HBox>
+
+            <!-- ── Cart table ── -->
+            <TableView fx:id="cartTable" VBox.vgrow="ALWAYS" styleClass="data-table">
+                <columns>
+                    <TableColumn fx:id="colMed"   text="Medicine"   prefWidth="310"/>
+                    <TableColumn fx:id="colQty"   text="Qty"        prefWidth="70"/>
+                    <TableColumn fx:id="colRate"  text="Rate"       prefWidth="100"/>
+                    <TableColumn fx:id="colDisc"  text="Disc%"      prefWidth="70"/>
+                    <TableColumn fx:id="colTotal" text="Total"      prefWidth="110"/>
+                </columns>
+                <placeholder>
+                    <Label styleClass="text-muted, text-md" text="Cart is empty — search and add medicines above"
+                          />
+                </placeholder>
+            </TableView>
+
+            <!-- ── Payment strip ── -->
+            <HBox styleClass="bg-app, pad-10-12-10-12, bgr-8, bd-border, bw-1, bdr-8" spacing="12" alignment="CENTER_LEFT">
+
+                <VBox spacing="4" HBox.hgrow="ALWAYS">
+                    <Label text="Customer Name" styleClass="form-label"/>
+                    <TextField fx:id="custNameField" promptText="Walk-in"
+                               styleClass="input-field"/>
+                </VBox>
+
+                <VBox spacing="4">
+                    <Label text="Payment" styleClass="form-label"/>
+                    <ComboBox fx:id="paymentCombo" prefWidth="120"
+                              styleClass="combo-box-base"/>
+                </VBox>
+
+                <VBox spacing="4">
+                    <Label text="Amount Paid" styleClass="form-label"/>
+                    <TextField fx:id="amountPaidField" prefWidth="110"
+                               promptText="0.00" styleClass="input-field amount-field"
+                               alignment="CENTER_RIGHT"/>
+                </VBox>
+
+                <VBox styleClass="pad-0-10-0-10" spacing="4" alignment="CENTER">
+                    <Label text="Total" styleClass="form-label"/>
+                    <Label styleClass="text-xl, bold, text-success" fx:id="totalLabel" text="Rs. 0.00"
+                          />
+                </VBox>
+
+                <VBox spacing="4" alignment="CENTER">
+                    <Label text="Change" styleClass="form-label"/>
+                    <Label styleClass="text-md, text-primary, bold" fx:id="changeLabel" text="Rs. 0.00"
+                          />
+                </VBox>
+            </HBox>
+
+        </VBox>
+    </center>
+
+    <!-- ── FOOTER: action buttons ── -->
+    <bottom>
+        <HBox styleClass="bg-app, pad-8-14-14-14, bd-border, bw-1-0-0-0" spacing="12" alignment="CENTER_RIGHT">
+            <Button text="Cancel" onAction="#handleCancel"
+                    styleClass="btn-secondary" prefWidth="130"><graphic><FontIcon iconLiteral="mdi2c-close"/></graphic></Button>
+            <Button fx:id="saveButton" text="Save Edited Bill" onAction="#handleSave"
+                    styleClass="btn-primary" prefWidth="190"><graphic><FontIcon iconLiteral="mdi2c-content-save-outline"/></graphic></Button>
+        </HBox>
+    </bottom>
+
+</BorderPane>

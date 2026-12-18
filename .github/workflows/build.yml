@@ -1,0 +1,28 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - name: Build and test (database tests are skipped without a database)
+        run: mvn -B install
+      - name: Keep the built server and desktop jars
+        uses: actions/upload-artifact@v4
+        with:
+          name: medstore-jars
+          path: |
+            server/target/medstore-server.jar
+            desktop/target/medstore-desktop.jar
+            launcher/target/*.jar
+          if-no-files-found: warn

@@ -1,0 +1,185 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.geometry.Insets?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
+
+<BorderPane xmlns:fx="http://javafx.com/fxml"
+            fx:controller="com.medstore.controller.HospitalBillingController"
+            styleClass="root-pane">
+
+    <!-- ══ TOP BAR ══ -->
+    <top>
+        <HBox styleClass="page-header" alignment="CENTER_LEFT" spacing="12">
+            <Label styleClass="page-title" text="Hospital Supply Invoice"
+                  ><graphic><FontIcon iconLiteral="mdi2h-hospital-building"/></graphic></Label>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Label styleClass="text-sm, text-muted" text="F10 Save  ·  Esc Clear"/>
+            <Separator styleClass="prefh-24" orientation="VERTICAL"/>
+            <Button text="Print Preview" onAction="#handlePrint" styleClass="btn-secondary"><graphic><FontIcon iconLiteral="mdi2p-printer"/></graphic></Button>
+            <Button text="Save Invoice" onAction="#handleSave" styleClass="btn-dark-green"><graphic><FontIcon iconLiteral="mdi2c-content-save-outline"/></graphic></Button>
+        </HBox>
+    </top>
+
+    <center>
+        <SplitPane orientation="HORIZONTAL" dividerPositions="0.32">
+
+            <!-- ── LEFT: Add Item Panel ── -->
+            <ScrollPane fitToWidth="true" styleClass="page-scroll">
+            <VBox styleClass="pad-14, bg-surface-alt" spacing="10">
+                <Label styleClass="text-md, bold" text="Add Item"><graphic><FontIcon iconLiteral="mdi2p-plus"/></graphic></Label>
+
+                <VBox styleClass="bg-surface, pad-10, bd-border, bdr-6, bgr-6" spacing="6">
+                    <Label styleClass="text-sm, bold" text="Search Medicine:"/>
+                    <TextField fx:id="medSearchField" promptText="Type medicine name…"
+                               onKeyReleased="#handleMedSearch"/>
+                    <ListView fx:id="medResultList" prefHeight="140"
+                              onMouseClicked="#handleMedSelect"/>
+                </VBox>
+
+                <VBox styleClass="bg-surface, pad-10, bd-border, bdr-6, bgr-6" spacing="6">
+                    <Label styleClass="text-sm, bold" text="Item Details:"/>
+
+                    <GridPane hgap="8" vgap="6">
+                        <Label styleClass="text-sm" text="Description *" GridPane.rowIndex="0" GridPane.columnIndex="0"
+                              />
+                        <TextField fx:id="descField" promptText="Item description"
+                                   GridPane.rowIndex="1" GridPane.columnIndex="0"
+                                   GridPane.columnSpan="2" maxWidth="Infinity"/>
+
+                        <Label styleClass="text-sm" text="Pak Size"  GridPane.rowIndex="2" GridPane.columnIndex="0"/>
+                        <Label styleClass="text-sm" text="Mfg Comp"  GridPane.rowIndex="2" GridPane.columnIndex="1"/>
+                        <TextField fx:id="pakSizeField"  promptText="e.g. 1*60"
+                                   GridPane.rowIndex="3" GridPane.columnIndex="0" prefWidth="100"/>
+                        <TextField fx:id="mfgCompField"  promptText="Manufacturer"
+                                   GridPane.rowIndex="3" GridPane.columnIndex="1" prefWidth="110"/>
+
+                        <Label styleClass="text-sm" text="Batch No"  GridPane.rowIndex="4" GridPane.columnIndex="0"/>
+                        <!-- Real batches of the medicine, first expiry pre-selected; expired ones cannot be chosen -->
+                        <ComboBox fx:id="batchCombo" promptText="Pick a medicine first"
+                                  GridPane.rowIndex="5" GridPane.columnIndex="0"
+                                  GridPane.columnSpan="2" maxWidth="Infinity"/>
+
+                        <Label styleClass="text-sm" text="Mfg Date"  GridPane.rowIndex="6"  GridPane.columnIndex="0"/>
+                        <Label styleClass="text-sm" text="Exp Date"  GridPane.rowIndex="6"  GridPane.columnIndex="1"/>
+                        <TextField fx:id="mfgDateField" promptText="e.g. Oct-22"
+                                   GridPane.rowIndex="7" GridPane.columnIndex="0" prefWidth="100"/>
+                        <TextField fx:id="expDateField" promptText="e.g. Oct-27"
+                                   GridPane.rowIndex="7" GridPane.columnIndex="1" prefWidth="110"/>
+
+                        <Label styleClass="text-sm" text="Qty"   GridPane.rowIndex="8"  GridPane.columnIndex="0"/>
+                        <Label styleClass="text-sm" text="Rate"  GridPane.rowIndex="8"  GridPane.columnIndex="1"/>
+                        <HBox spacing="4" GridPane.rowIndex="9" GridPane.columnIndex="0">
+                            <TextField fx:id="qtyField" promptText="0" prefWidth="60"/>
+                            <ComboBox fx:id="unitCombo" prefWidth="80"/>
+                        </HBox>
+                        <TextField fx:id="rateField" promptText="0.00"
+                                   GridPane.rowIndex="9" GridPane.columnIndex="1" prefWidth="110"/>
+
+                        <columnConstraints>
+                            <ColumnConstraints hgrow="ALWAYS"/>
+                            <ColumnConstraints hgrow="ALWAYS"/>
+                        </columnConstraints>
+                    </GridPane>
+
+                    <Button text="Add to Invoice" onAction="#handleAddItem" maxWidth="Infinity" styleClass="btn-primary"><graphic><FontIcon iconLiteral="mdi2p-plus"/></graphic></Button>
+                </VBox>
+            </VBox>
+            </ScrollPane>
+
+            <!-- ── RIGHT: Invoice ── -->
+            <VBox spacing="0">
+
+                <!-- Invoice header details -->
+                <HBox styleClass="pad-10-14-10-14, bg-primary-soft, bd-border, bw-0-0-1-0" spacing="10">
+                    <VBox spacing="4" HBox.hgrow="ALWAYS">
+                        <Label styleClass="bold, text-sm" text="Bill To:"/>
+                        <ComboBox fx:id="customerCombo" promptText="Select Hospital / Clinic…"
+                                  maxWidth="Infinity" onAction="#handleCustomerSelect"/>
+                        <TextField styleClass="text-sm" fx:id="custAddressField" promptText="Address (auto-filled)"
+                                  />
+                    </VBox>
+                    <VBox spacing="4" minWidth="200">
+                        <Label styleClass="bold, text-sm" text="Invoice Details:"/>
+                        <HBox spacing="6" alignment="CENTER_LEFT">
+                            <Label styleClass="text-sm, minw-50" text="Inv #"/>
+                            <Label styleClass="bold, text-primary" fx:id="invNumberLabel" text="(auto)"
+                                  />
+                        </HBox>
+                        <HBox spacing="6" alignment="CENTER_LEFT">
+                            <Label styleClass="text-sm, minw-50" text="Date"/>
+                            <DatePicker fx:id="invDatePicker" prefWidth="130"/>
+                        </HBox>
+                        <HBox spacing="6" alignment="CENTER_LEFT">
+                            <Label styleClass="text-sm, minw-50" text="Ref #"/>
+                            <TextField fx:id="refField" promptText="Reference no." prefWidth="130"/>
+                            <TextField fx:id="challanField" promptText="Delivery challan no." prefWidth="140"/>
+                            <TextField fx:id="grnField" promptText="Receiving note no." prefWidth="140"/>
+                        </HBox>
+                    </VBox>
+                </HBox>
+
+                <!-- Items table -->
+                <TableView fx:id="itemsTable" VBox.vgrow="ALWAYS">
+                    <columns>
+                        <TableColumn styleClass="align-center" fx:id="colSno"     text="S.NO"        prefWidth="45" />
+                        <TableColumn fx:id="colDesc"    text="DESCRIPTION" prefWidth="170"/>
+                        <TableColumn styleClass="align-center" fx:id="colPakSize" text="PAK SIZE"    prefWidth="70" />
+                        <TableColumn styleClass="align-center" fx:id="colMfgComp" text="MFG COMP"   prefWidth="90" />
+                        <TableColumn styleClass="align-center" fx:id="colBatch"   text="BATCH NO"   prefWidth="80" />
+                        <TableColumn styleClass="align-center" fx:id="colMfgDate" text="MFG DATE"   prefWidth="70" />
+                        <TableColumn styleClass="align-center" fx:id="colExpDate" text="EXP DATE"   prefWidth="70" />
+                        <TableColumn styleClass="align-center" fx:id="colQty"     text="QTY"        prefWidth="55" />
+                        <TableColumn styleClass="align-right" fx:id="colRate"    text="RATE"       prefWidth="70" />
+                        <TableColumn styleClass="align-right" fx:id="colAmount"  text="AMOUNT"     prefWidth="85" />
+                        <TableColumn styleClass="align-center" fx:id="colDel"     text=""           prefWidth="36" />
+                    </columns>
+                    <placeholder>
+                        <Label styleClass="text-muted" text="Search and add medicines on the left →"
+                              />
+                    </placeholder>
+                </TableView>
+
+                <!-- Totals bar -->
+                <HBox styleClass="bg-primary-soft, bd-border, bw-1-0-0-0" spacing="0">
+                    <VBox styleClass="pad-8-14-8-14" spacing="4" HBox.hgrow="ALWAYS">
+                        <Label styleClass="text-sm, bold" text="Notes:"/>
+                        <TextArea styleClass="text-sm" fx:id="notesField" prefRowCount="2"/>
+                    </VBox>
+                    <VBox spacing="2" minWidth="260" styleClass="pos-summary, pad-10-14-10-14">
+                        <HBox spacing="0">
+                            <Label styleClass="muted, text-sm" text="Sub total"  maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
+                            <Label styleClass="bold, text-sm" fx:id="subTotalLabel" text="0.00"/>
+                        </HBox>
+                        <HBox spacing="6" alignment="CENTER_LEFT">
+                            <Label styleClass="muted, text-sm" text="Discount %"  maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
+                            <TextField styleClass="text-sm, align-right" fx:id="discRateField" text="0" prefWidth="60"
+                                       onKeyReleased="#handleTotalsChange"/>
+                        </HBox>
+                        <HBox spacing="0">
+                            <Label styleClass="muted, text-sm" text="Discount"  maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
+                            <Label styleClass="text-danger, text-sm" fx:id="discAmtLabel" text="0.00"/>
+                        </HBox>
+                        <HBox spacing="6" alignment="CENTER_LEFT">
+                            <Label styleClass="muted, text-sm" text="Tax %"  maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
+                            <TextField styleClass="text-sm, align-right" fx:id="taxRateField" text="0" prefWidth="60"
+                                       onKeyReleased="#handleTotalsChange"/>
+                        </HBox>
+                        <HBox spacing="0">
+                            <Label styleClass="muted, text-sm" text="Tax"  maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
+                            <Label styleClass="text-sm" fx:id="taxAmtLabel" text="0.00"/>
+                        </HBox>
+                        <Separator/>
+                        <HBox spacing="8" alignment="CENTER_LEFT">
+                            <Label styleClass="text-lg, bold" text="TOTAL"
+                                   maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
+                            <Label styleClass="text-xl, bold, text-primary" fx:id="totalLabel" text="0.00"/>
+                        </HBox>
+                    </VBox>
+                </HBox>
+
+            </VBox>
+        </SplitPane>
+    </center>
+
+</BorderPane>

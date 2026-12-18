@@ -1,0 +1,163 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.geometry.Insets?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
+
+<BorderPane xmlns:fx="http://javafx.com/fxml"
+            fx:controller="com.medstore.controller.SupplierReturnController"
+            styleClass="root-pane">
+
+    <!-- ── HEADER ── -->
+    <top>
+        <HBox styleClass="screen-header-blue" alignment="CENTER_LEFT" spacing="14">
+            <Label styleClass="screen-header-icon, text-xl"><graphic><FontIcon iconLiteral="mdi2r-refresh"/></graphic></Label>
+            <VBox spacing="2">
+                <Label text="Supplier Return" styleClass="screen-header-title"/>
+                <Label text="Return medicines to supplier and adjust stock"
+                       styleClass="screen-header-sub"/>
+            </VBox>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Label fx:id="statusLabel" text="" styleClass="billing-status"/>
+        </HBox>
+    </top>
+
+    <center>
+        <SplitPane dividerPositions="0.44" orientation="HORIZONTAL" styleClass="split-pane">
+
+            <!-- ════ LEFT: Return History ════ -->
+            <VBox spacing="0">
+                <HBox styleClass="bg-app, pad-10-12-8-12, bd-border, bw-0-0-1-0" spacing="8" alignment="CENTER_LEFT">
+                    <Label text="Return History" styleClass="section-title"/>
+                    <Region HBox.hgrow="ALWAYS"/>
+                    <TextField fx:id="historySearchField" promptText="Search…"
+                               prefWidth="160" styleClass="input-field, pad-5-10-5-10"/>
+                </HBox>
+                <TableView fx:id="historyTable" VBox.vgrow="ALWAYS" styleClass="data-table">
+                    <columns>
+                        <TableColumn fx:id="hColNumber"   text="SRET #"    prefWidth="100"/>
+                        <TableColumn fx:id="hColDate"     text="Date"      prefWidth="90"/>
+                        <TableColumn fx:id="hColSupplier" text="Supplier"  prefWidth="150"/>
+                        <TableColumn fx:id="hColTotal"    text="Amount"    prefWidth="85"/>
+                        <TableColumn fx:id="hColRefund"   text="Refund"    prefWidth="75"/>
+                        <TableColumn fx:id="hColStatus"   text="Status"    prefWidth="80"/>
+                    </columns>
+                    <placeholder>
+                        <Label styleClass="text-muted" text="No supplier returns yet."
+                              />
+                    </placeholder>
+                </TableView>
+            </VBox>
+
+            <!-- ════ RIGHT: New Return Form ════ -->
+            <VBox styleClass="pad-12-12-8-12" spacing="8">
+                <ScrollPane fitToWidth="true" fitToHeight="true" styleClass="page-scroll" VBox.vgrow="ALWAYS"><VBox spacing="8">
+
+                <Label text="New Supplier Return" styleClass="section-title"/>
+
+                <!-- Supplier + Date -->
+                <HBox spacing="10">
+                    <VBox spacing="4" HBox.hgrow="ALWAYS">
+                        <Label text="Supplier" styleClass="form-label"/>
+                        <ComboBox fx:id="supplierCombo" promptText="Select supplier…"
+                                  maxWidth="Infinity" styleClass="combo-box-base"/>
+                    </VBox>
+                    <VBox spacing="4">
+                        <Label text="Return Date" styleClass="form-label"/>
+                        <DatePicker fx:id="returnDatePicker" prefWidth="150"/>
+                    </VBox>
+                </HBox>
+
+                <!-- Purchase Ref + Refund Method -->
+                <HBox spacing="10">
+                    <VBox spacing="4" HBox.hgrow="ALWAYS">
+                        <Label text="Purchase Invoice Ref" styleClass="form-label"/>
+                        <TextField fx:id="purchaseRefField"
+                                   promptText="e.g. PUR-000001"
+                                   styleClass="input-field"/>
+                    </VBox>
+                    <VBox spacing="4">
+                        <Label text="Refund Method" styleClass="form-label"/>
+                        <ComboBox fx:id="refundMethodCombo" prefWidth="130"
+                                  styleClass="combo-box-base"/>
+                    </VBox>
+                </HBox>
+
+                <!-- Reason -->
+                <VBox spacing="4">
+                    <Label text="Reason" styleClass="form-label"/>
+                    <TextArea fx:id="reasonArea"
+                              promptText="e.g. Damaged, expired, wrong item…"
+                              prefRowCount="2" styleClass="input-field"/>
+                </VBox>
+
+                <Separator/>
+                <Label text="Return Items" styleClass="section-title"/>
+
+                <!-- Medicine search -->
+                <VBox spacing="0">
+                    <TextField fx:id="medicineSearchField"
+                               promptText="Search medicine to return…"
+                               styleClass="input-field"/>
+                    <ListView fx:id="medicineSuggestions" prefHeight="90"
+                              visible="false" managed="false"
+                              styleClass="search-list, bgr-0-0-8-8"/>
+                </VBox>
+
+                <!-- Qty + Purchase Price + Add -->
+                <HBox spacing="8" alignment="BOTTOM_CENTER">
+                    <VBox spacing="3" HBox.hgrow="ALWAYS">
+                        <Label text="Return Qty" styleClass="form-label"/>
+                        <TextField fx:id="qtyField" text="1" styleClass="input-field"/>
+                    </VBox>
+                    <VBox spacing="3" HBox.hgrow="ALWAYS">
+                        <Label text="Purchase Price" styleClass="form-label"/>
+                        <TextField fx:id="purchasePriceField" text="0" styleClass="input-field"/>
+                    </VBox>
+                    <Button text="Add" onAction="#handleAddItem"
+                            styleClass="btn-primary, pad-9-18-9-18"><graphic><FontIcon iconLiteral="mdi2p-plus"/></graphic></Button>
+                </HBox>
+
+                <!-- Items table — grows to fill remaining space -->
+                <TableView minHeight="140" fx:id="itemsTable" VBox.vgrow="ALWAYS" styleClass="data-table">
+                    <columns>
+                        <TableColumn fx:id="iColName"  text="Medicine" prefWidth="180"/>
+                        <TableColumn fx:id="iColBatch" text="Batch"    prefWidth="80"/>
+                        <TableColumn fx:id="iColQty"   text="Qty"      prefWidth="60"/>
+                        <TableColumn fx:id="iColPrice" text="Pur.Price" prefWidth="80"/>
+                        <TableColumn fx:id="iColTotal" text="Total"    prefWidth="85"/>
+                    </columns>
+                    <placeholder>
+                        <Label styleClass="text-muted" text="No items added."/>
+                    </placeholder>
+                </TableView>
+                </VBox></ScrollPane>
+
+                <HBox alignment="CENTER_RIGHT">
+                    <Button text="Remove Selected" onAction="#handleRemoveItem"
+                            styleClass="btn-danger-sm"><graphic><FontIcon iconLiteral="mdi2c-close"/></graphic></Button>
+                </HBox>
+
+                <!-- Total -->
+                <HBox styleClass="total-highlight, pad-12-16-12-16" alignment="CENTER_LEFT" spacing="8">
+                    <Label text="Total Return Amount" styleClass="grand-total-label"
+                           HBox.hgrow="ALWAYS"/>
+                    <Label fx:id="totalLabel" text="Rs. 0.00" styleClass="grand-total-value"/>
+                </HBox>
+
+                <!-- Batches expired or expiring soon, grouped by the distributor they came from -->
+                <Button text="Expiring stock to return…" onAction="#handleExpiringList"
+                        styleClass="btn-secondary" maxWidth="Infinity"><graphic><FontIcon iconLiteral="mdi2c-calendar-alert"/></graphic></Button>
+                <HBox spacing="8">
+                    <Button text="Clear" onAction="#handleNewReturn"
+                            styleClass="btn-secondary" HBox.hgrow="ALWAYS" maxWidth="Infinity"><graphic><FontIcon iconLiteral="mdi2c-close"/></graphic></Button>
+                    <Button text="Save Return" onAction="#handleSaveReturn"
+                            styleClass="btn-success" HBox.hgrow="ALWAYS" maxWidth="Infinity"><graphic><FontIcon iconLiteral="mdi2c-content-save-outline"/></graphic></Button>
+                </HBox>
+
+            </VBox>
+
+        </SplitPane>
+    </center>
+
+</BorderPane>

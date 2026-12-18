@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.geometry.Insets?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
+
+<BorderPane xmlns:fx="http://javafx.com/fxml"
+            fx:controller="com.medstore.controller.SupplierController"
+            styleClass="root-pane">
+
+    <!-- ── HEADER ── -->
+    <top>
+        <HBox styleClass="screen-header-blue" alignment="CENTER_LEFT" spacing="14">
+            <Label styleClass="screen-header-icon, text-xl"><graphic><FontIcon iconLiteral="mdi2f-factory"/></graphic></Label>
+            <VBox spacing="2">
+                <Label text="Supplier Management" styleClass="screen-header-title"/>
+                <Label text="Manage distributors — track who supplies your products"
+                       styleClass="screen-header-sub"/>
+            </VBox>
+            <Region HBox.hgrow="ALWAYS"/>
+            <TextField fx:id="searchField" promptText="Search supplier…"
+                       prefWidth="230" styleClass="input-field header-search"/>
+            <Button text="Refresh" onAction="#handleRefresh" styleClass="btn-secondary"><graphic><FontIcon iconLiteral="mdi2r-refresh"/></graphic></Button>
+        </HBox>
+    </top>
+
+    <!-- ── MAIN SPLIT ── -->
+    <center>
+        <SplitPane dividerPositions="0.60" styleClass="split-pane">
+
+            <!-- LEFT: Table -->
+            <VBox spacing="0">
+                <TableView fx:id="supplierTable" VBox.vgrow="ALWAYS" styleClass="data-table">
+                    <columns>
+                        <TableColumn fx:id="colCode"    text="Code"          prefWidth="90"/>
+                        <TableColumn fx:id="colName"    text="Supplier Name" prefWidth="200"/>
+                        <TableColumn fx:id="colCompany" text="Company"       prefWidth="150"/>
+                        <TableColumn fx:id="colPhone"   text="Phone"         prefWidth="110"/>
+                        <TableColumn fx:id="colCity"    text="City"          prefWidth="100"/>
+                        <TableColumn fx:id="colBalance" text="Balance (Rs.)" prefWidth="110"/>
+                        <TableColumn fx:id="colCredit"  text="Credit"        prefWidth="80"/>
+                    </columns>
+                    <placeholder>
+                        <Label styleClass="text-muted" text="No suppliers found. Click '+ New' to add one."
+                              />
+                    </placeholder>
+                </TableView>
+                <HBox styleClass="bg-app, pad-6-14-6-14, bd-border, bw-1-0-0-0">
+                    <Label fx:id="statusLabel" text="0 suppliers" styleClass="status-label"/>
+                </HBox>
+            </VBox>
+
+            <!-- RIGHT: Form -->
+            <VBox styleClass="pad-14" spacing="10">
+
+                <Label text="Distributor Details" styleClass="section-title"/>
+
+                <HBox alignment="CENTER_LEFT" spacing="8">
+                    <Label text="Code:" styleClass="form-label"/>
+                    <Label styleClass="bold, text-primary" fx:id="codeLabel" text="(auto)"
+                          />
+                </HBox>
+
+                <HBox spacing="10">
+                    <VBox spacing="4" HBox.hgrow="ALWAYS">
+                        <Label text="Distributor Name *" styleClass="form-label"/>
+                        <TextField fx:id="nameField" promptText="e.g. Premier, Muller, Phillips"
+                                   styleClass="input-field"/>
+                    </VBox>
+                    <VBox spacing="4" HBox.hgrow="ALWAYS">
+                        <Label text="Contact Person" styleClass="form-label"/>
+                        <TextField fx:id="contactField" promptText="Sales rep name"
+                                   styleClass="input-field"/>
+                    </VBox>
+                </HBox>
+
+                <HBox spacing="10">
+                    <VBox spacing="4" HBox.hgrow="ALWAYS">
+                        <Label text="Registered Company Name" styleClass="form-label"/>
+                        <TextField fx:id="companyField" promptText="Full registered name (optional)"
+                                   styleClass="input-field"/>
+                    </VBox>
+                </HBox>
+
+                <HBox spacing="10">
+                    <VBox spacing="4" HBox.hgrow="ALWAYS">
+                        <Label text="Phone" styleClass="form-label"/>
+                        <TextField fx:id="phoneField" promptText="03XX-XXXXXXX"
+                                   styleClass="input-field"/>
+                    </VBox>
+                    <VBox spacing="4" HBox.hgrow="ALWAYS">
+                        <Label text="Email" styleClass="form-label"/>
+                        <TextField fx:id="emailField" promptText="email@supplier.com"
+                                   styleClass="input-field"/>
+                    </VBox>
+                    <VBox spacing="4" HBox.hgrow="ALWAYS">
+                        <Label text="City" styleClass="form-label"/>
+                        <TextField fx:id="cityField" promptText="e.g. Karachi, Lahore"
+                                   styleClass="input-field"/>
+                    </VBox>
+                </HBox>
+
+                <VBox spacing="4">
+                    <Label text="Address" styleClass="form-label"/>
+                    <TextArea fx:id="addressArea" promptText="Full address…"
+                              prefRowCount="2" styleClass="input-field"/>
+                </VBox>
+
+                <HBox spacing="10">
+                    <VBox spacing="4" HBox.hgrow="ALWAYS">
+                        <Label text="Credit Days" styleClass="form-label"/>
+                        <TextField fx:id="creditDaysField" text="30" styleClass="input-field"/>
+                    </VBox>
+                    <VBox spacing="4" HBox.hgrow="ALWAYS">
+                        <Label text="Credit Limit (Rs.)" styleClass="form-label"/>
+                        <TextField fx:id="creditLimitField" text="0" styleClass="input-field"/>
+                    </VBox>
+                </HBox>
+
+                <VBox spacing="4">
+                    <Label text="Notes" styleClass="form-label"/>
+                    <TextArea fx:id="notesArea" promptText="Any notes…"
+                              prefRowCount="2" styleClass="input-field"/>
+                </VBox>
+
+                <HBox spacing="8">
+                    <Button text="＋  New"       onAction="#handleNew"
+                            styleClass="btn-primary"
+                            maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
+                    <Button text="Save"      onAction="#handleSave"
+                            styleClass="btn-success"
+                            maxWidth="Infinity" HBox.hgrow="ALWAYS"><graphic><FontIcon iconLiteral="mdi2c-content-save-outline"/></graphic></Button>
+                    <Button fx:id="deleteButton"
+                            text="Deactivate" onAction="#handleDelete"
+                            disable="true"
+                            styleClass="btn-danger"
+                            maxWidth="Infinity" HBox.hgrow="ALWAYS"><graphic><FontIcon iconLiteral="mdi2d-delete-outline"/></graphic></Button>
+                    <Button text="View Purchases" onAction="#handleViewPurchases"
+                            styleClass="btn-secondary"
+                            maxWidth="Infinity" HBox.hgrow="ALWAYS"><graphic><FontIcon iconLiteral="mdi2c-clipboard-text-outline"/></graphic></Button>
+                </HBox>
+
+            </VBox>
+
+        </SplitPane>
+    </center>
+
+</BorderPane>

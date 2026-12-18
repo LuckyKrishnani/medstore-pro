@@ -1,0 +1,154 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.geometry.Insets?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
+
+<BorderPane xmlns:fx="http://javafx.com/fxml"
+            fx:controller="com.medstore.controller.BillLookupController"
+            styleClass="root-pane">
+
+    <fx:define>
+        <ToggleGroup fx:id="searchTypeGroup"/>
+    </fx:define>
+
+    <top>
+        <HBox styleClass="page-header" alignment="CENTER_LEFT" spacing="12">
+            <Label text="Bill Lookup / Customer History" styleClass="page-title"><graphic><FontIcon iconLiteral="mdi2c-clipboard-text-outline"/></graphic></Label>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Label text="Search by Invoice No · Phone · Customer Name" styleClass="shortcut-hint, text-muted, text-sm"
+                  />
+        </HBox>
+    </top>
+
+    <center>
+        <VBox spacing="0">
+
+            <!-- Search bar -->
+            <HBox styleClass="search-row" spacing="10" alignment="CENTER_LEFT">
+                <HBox.margin><Insets top="10" right="14" bottom="6" left="14"/></HBox.margin>
+
+                <Label styleClass="text-lg"><graphic><FontIcon iconLiteral="mdi2m-magnify"/></graphic></Label>
+                <TextField fx:id="searchField"
+                           promptText="Enter Invoice No  OR  Phone Number  OR  Customer Name…"
+                           HBox.hgrow="ALWAYS" styleClass="input-field, text-md"
+                          />
+
+                <RadioButton styleClass="text-sm" fx:id="radioInvoice"  text="Invoice No"    toggleGroup="$searchTypeGroup"
+                             selected="true"/>
+                <RadioButton styleClass="text-sm" fx:id="radioPhone"    text="Phone"         toggleGroup="$searchTypeGroup"
+                            />
+                <RadioButton styleClass="text-sm" fx:id="radioName"     text="Customer Name" toggleGroup="$searchTypeGroup"
+                            />
+
+                <Button text="Search" onAction="#handleSearch"
+                        styleClass="btn-primary"><graphic><FontIcon iconLiteral="mdi2m-magnify"/></graphic></Button>
+                <Button text="Clear" onAction="#handleClear"
+                        styleClass="btn-secondary"><graphic><FontIcon iconLiteral="mdi2c-close"/></graphic></Button>
+            </HBox>
+
+            <Label fx:id="statusLabel" styleClass="status-label, pad-0-14-4-14"/>
+
+            <!-- Main split -->
+            <SplitPane dividerPositions="0.55" styleClass="split-pane" VBox.vgrow="ALWAYS">
+
+                <!-- LEFT: Bills table -->
+                <VBox spacing="6">
+                    <VBox.margin><Insets top="8" right="4" bottom="8" left="10"/></VBox.margin>
+                    <Label text="Matching Bills" styleClass="section-title"/>
+                    <TableView fx:id="billTable" VBox.vgrow="ALWAYS" styleClass="data-table">
+                        <columns>
+                            <TableColumn fx:id="colInvoice"  text="Invoice No"   prefWidth="130"/>
+                            <TableColumn fx:id="colDate"     text="Date &amp; Time" prefWidth="150"/>
+                            <TableColumn fx:id="colCustomer" text="Customer"     prefWidth="160"/>
+                            <TableColumn fx:id="colItems"    text="Items"        prefWidth="55"/>
+                            <TableColumn fx:id="colTotal"    text="Total (Rs.)"  prefWidth="100"/>
+                            <TableColumn fx:id="colPayment"  text="Payment"      prefWidth="80"/>
+                            <TableColumn fx:id="colStatus"   text="Status"       prefWidth="80"/>
+                        </columns>
+                        <placeholder>
+                            <Label styleClass="text-muted, text-md" text="No bills found — search above"
+                                  />
+                        </placeholder>
+                    </TableView>
+                </VBox>
+
+                <!-- RIGHT: Item detail for selected bill -->
+                <ScrollPane fitToWidth="true" fitToHeight="true" styleClass="page-scroll">
+                <VBox spacing="8">
+                    <VBox.margin><Insets top="8" right="10" bottom="8" left="4"/></VBox.margin>
+
+                    <Label text="Bill Detail" styleClass="section-title"/>
+
+                    <!-- Bill header summary -->
+                    <GridPane styleClass="bg-app, pad-10, bgr-8, bd-border, bdr-8, bw-1" fx:id="detailGrid" hgap="8" vgap="4">
+                        <Label text="Invoice:"   GridPane.columnIndex="0" GridPane.rowIndex="0" styleClass="form-label"/>
+                        <Label fx:id="dInvoice"  GridPane.columnIndex="1" GridPane.rowIndex="0" styleClass="code-label"/>
+
+                        <Label text="Date:"      GridPane.columnIndex="0" GridPane.rowIndex="1" styleClass="form-label"/>
+                        <Label fx:id="dDate"     GridPane.columnIndex="1" GridPane.rowIndex="1"/>
+
+                        <Label text="Customer:"  GridPane.columnIndex="0" GridPane.rowIndex="2" styleClass="form-label"/>
+                        <Label fx:id="dCustomer" GridPane.columnIndex="1" GridPane.rowIndex="2"/>
+
+                        <Label text="Payment:"   GridPane.columnIndex="0" GridPane.rowIndex="3" styleClass="form-label"/>
+                        <Label fx:id="dPayment"  GridPane.columnIndex="1" GridPane.rowIndex="3"/>
+
+                        <Label text="Subtotal:"  GridPane.columnIndex="0" GridPane.rowIndex="4" styleClass="form-label"/>
+                        <Label fx:id="dSubtotal" GridPane.columnIndex="1" GridPane.rowIndex="4"/>
+
+                        <Label text="Discount:"  GridPane.columnIndex="0" GridPane.rowIndex="5" styleClass="form-label"/>
+                        <Label fx:id="dDiscount" GridPane.columnIndex="1" GridPane.rowIndex="5"/>
+
+                        <Label text="Total:"     GridPane.columnIndex="0" GridPane.rowIndex="6" styleClass="form-label"/>
+                        <Label styleClass="bold, text-lg, text-success" fx:id="dTotal"    GridPane.columnIndex="1" GridPane.rowIndex="6"
+                              />
+
+                        <Label text="Paid:"      GridPane.columnIndex="0" GridPane.rowIndex="7" styleClass="form-label"/>
+                        <Label fx:id="dPaid"     GridPane.columnIndex="1" GridPane.rowIndex="7"/>
+
+                        <Label text="Change:"    GridPane.columnIndex="0" GridPane.rowIndex="8" styleClass="form-label"/>
+                        <Label fx:id="dChange"   GridPane.columnIndex="1" GridPane.rowIndex="8"/>
+                    </GridPane>
+
+                    <!-- Items table -->
+                    <Label text="Items Purchased" styleClass="section-title"/>
+                    <TableView minHeight="140" fx:id="itemTable" VBox.vgrow="ALWAYS" styleClass="data-table">
+                        <columns>
+                            <TableColumn fx:id="iColMed"   text="Medicine"   prefWidth="200"/>
+                            <TableColumn fx:id="iColQty"   text="Qty"        prefWidth="55"/>
+                            <TableColumn fx:id="iColRate"  text="Rate"       prefWidth="75"/>
+                            <TableColumn fx:id="iColDisc"  text="Disc%"      prefWidth="55"/>
+                            <TableColumn fx:id="iColTotal" text="Total"      prefWidth="80"/>
+                        </columns>
+                        <placeholder>
+                            <Label styleClass="text-muted" text="Select a bill to see items"
+                                  />
+                        </placeholder>
+                    </TableView>
+
+                    <!-- Action buttons for selected bill -->
+                    <HBox styleClass="pad-6-0-0-0" spacing="8">
+                        <Button text="Reprint" onAction="#handleReprintBill"
+                                styleClass="btn-secondary" HBox.hgrow="ALWAYS"
+                                maxWidth="Infinity"><graphic><FontIcon iconLiteral="mdi2p-printer"/></graphic>
+                            <tooltip><Tooltip text="Reprint receipt for selected bill"/></tooltip>
+                        </Button>
+                        <Button text="Edit Bill" onAction="#handleEditBill"
+                                styleClass="btn-primary" HBox.hgrow="ALWAYS"
+                                maxWidth="Infinity"><graphic><FontIcon iconLiteral="mdi2p-pencil-outline"/></graphic>
+                            <tooltip><Tooltip text="Modify items on a COMPLETED bill"/></tooltip>
+                        </Button>
+                        <Button text="Cancel" onAction="#handleCancelBill"
+                                styleClass="btn-danger" HBox.hgrow="ALWAYS"
+                                maxWidth="Infinity"><graphic><FontIcon iconLiteral="mdi2c-close"/></graphic>
+                            <tooltip><Tooltip text="Cancel bill and restock items"/></tooltip>
+                        </Button>
+                    </HBox>
+                </VBox>
+                </ScrollPane>
+
+            </SplitPane>
+        </VBox>
+    </center>
+</BorderPane>

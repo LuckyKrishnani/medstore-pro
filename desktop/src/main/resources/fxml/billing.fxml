@@ -1,0 +1,297 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.geometry.Insets?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
+
+<BorderPane xmlns:fx="http://javafx.com/fxml"
+            fx:controller="com.medstore.controller.BillingController"
+            styleClass="root-pane">
+
+    <!-- ══════════════════════════════════════════════════════════════════
+         TOP BAR
+         ══════════════════════════════════════════════════════════════════ -->
+    <top>
+        <VBox>
+            <HBox styleClass="screen-header-blue" alignment="CENTER_LEFT" spacing="14">
+                <Label styleClass="screen-header-icon, text-2xl"><graphic><FontIcon iconLiteral="mdi2r-receipt"/></graphic></Label>
+                <VBox spacing="2">
+                    <Label text="POS Billing" styleClass="screen-header-title"/>
+                    <Label text="Fast checkout — search on the left, add items on the right"
+                           styleClass="screen-header-sub"/>
+                </VBox>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Label fx:id="counterLabel" styleClass="topbar-badge"/>
+            </HBox>
+
+            <!-- Step workflow bar -->
+            <HBox styleClass="step-bar" spacing="0" alignment="CENTER_LEFT">
+                <Label text="  ① Scan / Search  " styleClass="step-active"/>
+                <Label text="›" styleClass="step-arrow"/>
+                <Label text="  ② Qty &amp; Disc  " styleClass="step"/>
+                <Label text="›" styleClass="step-arrow"/>
+                <Label text="  ③ Customer  " styleClass="step"/>
+                <Label text="›" styleClass="step-arrow"/>
+                <Label text="  ④ Payment  " styleClass="step"/>
+                <Label text="›" styleClass="step-arrow"/>
+                <Label text="  ⑤ Save [F10]  " styleClass="step"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Label fx:id="statusLabel" styleClass="billing-status, pad-0-16-0-0"/>
+            </HBox>
+        </VBox>
+    </top>
+
+    <!-- ══════════════════════════════════════════════════════════════════
+         MAIN CONTENT — SplitPane
+         ══════════════════════════════════════════════════════════════════ -->
+    <center>
+        <SplitPane dividerPositions="0.30" styleClass="split-pane">
+
+            <!-- ════ LEFT: Medicine Search Browser ════ -->
+            <VBox styleClass="bg-app, pad-10-8-10-8, bd-border, bw-0-1-0-0" spacing="6">
+
+                <!-- PRIMARY: Text search at the very top -->
+                <TextField fx:id="searchField"
+                           promptText="Search by name, generic, company…"
+                           styleClass="input-field, billing-search, text-md, prefh-36"/>
+
+                <!-- Barcode scan row -->
+                <HBox styleClass="bg-success-soft, pad-5-8-5-8, bgr-6, bd-success, bw-1, bdr-6" spacing="6" alignment="CENTER_LEFT">
+                    <Label styleClass="text-md"><graphic><FontIcon iconLiteral="mdi2b-barcode-scan"/></graphic></Label>
+                    <TextField fx:id="barcodeField"
+                               promptText="Scan barcode → Enter"
+                               onAction="#handleBarcodeEnter"
+                               HBox.hgrow="ALWAYS" styleClass="input-field, billing-barcode, text-sm, bg-transparent, bw-0"/>
+                </HBox>
+
+                <!-- Company / Distributor filters — compact -->
+                <HBox spacing="4">
+                    <ComboBox fx:id="companyFilterCombo"
+                              promptText="Company"
+                              HBox.hgrow="ALWAYS" maxWidth="Infinity"
+                              styleClass="combo-box-base, text-sm"
+                             />
+                    <ComboBox fx:id="distFilterCombo"
+                              promptText="Distributor"
+                              HBox.hgrow="ALWAYS" maxWidth="Infinity"
+                              styleClass="combo-box-base, text-sm"
+                             />
+                    <Button onAction="#clearFilters"
+                            styleClass="quick-btn, text-sm, pad-4-8-4-8"><graphic><FontIcon iconLiteral="mdi2c-close"/></graphic></Button>
+                </HBox>
+
+                <!-- Results list — fills remaining space -->
+                <ListView fx:id="searchResultList" VBox.vgrow="ALWAYS"
+                          styleClass="search-list, bd-border, bw-1, bgr-8, bdr-8">
+                    <placeholder>
+                        <Label styleClass="text-muted, text-sm" text="Type above to search medicines"
+                              />
+                    </placeholder>
+                </ListView>
+
+                <Button text="Shortcuts" onAction="#handleShowShortcuts"
+                        styleClass="btn-secondary, text-sm, pad-4-10-4-10" maxWidth="Infinity"><graphic><FontIcon iconLiteral="mdi2k-keyboard-outline"/></graphic></Button>
+            </VBox>
+
+            <!-- ════ RIGHT: Cart + Payment ════ -->
+            <HBox styleClass="bg-app" spacing="0">
+
+                <!-- ── CENTER: Add Item + Cart ── -->
+                <VBox styleClass="bg-app, pad-10-10-10-12" spacing="8" HBox.hgrow="ALWAYS">
+
+                    <!-- Selected medicine info strip -->
+                    <HBox fx:id="medInfoBox" styleClass="med-info-strip"
+                          alignment="CENTER_LEFT" spacing="12"
+                          managed="false" visible="false">
+                        <Label fx:id="medInfoName"    styleClass="med-info-name"   text=""/>
+                        <Label fx:id="medInfoCompany" styleClass="med-info-batch"  text=""/>
+                        <Label fx:id="medInfoDist"    styleClass="med-info-batch"  text=""/>
+                        <Label fx:id="medInfoStock"   styleClass="med-info-stock"  text=""/>
+                        <Label fx:id="medInfoPrice"   styleClass="med-info-price"  text=""/>
+                        <!-- Batches on the shelf: number, expiry (red &lt;= 30 days, orange &lt;= 90), qty, price. F4 picks one. -->
+                        <HBox fx:id="medInfoBatches" alignment="CENTER_LEFT" spacing="6"/>
+                    </HBox>
+
+                    <!-- Add item panel — two rows inside a card -->
+                    <VBox styleClass="bg-surface, pad-10-14-10-14, bgr-10, bd-border, bw-1, bdr-10" spacing="8">
+
+                        <!-- Row 1: Qty | Pack Size | Rate | Disc% | Sale Type toggles -->
+                        <HBox spacing="10" alignment="CENTER_LEFT">
+                            <VBox spacing="2">
+                                <Label text="Quantity" styleClass="form-label, text-sm"
+                                      />
+                                <TextField fx:id="qtyField" text="1" prefWidth="65"
+                                           onAction="#handleAddItem"
+                                           styleClass="input-field qty-field"/>
+                            </VBox>
+                            <VBox spacing="2">
+                                <Label text="Strips" styleClass="form-label, text-sm"/>
+                                <Label fx:id="unitInfoLabel" text="—" styleClass="text-sm, text-muted" minHeight="30"/>
+                            </VBox>
+                            <VBox spacing="2">
+                                <Label text="Unit Rate" styleClass="form-label, text-sm"
+                                      />
+                                <TextField fx:id="rateField" promptText="auto" prefWidth="90"
+                                           onAction="#handleAddItem" styleClass="input-field"/>
+                            </VBox>
+                            <VBox spacing="2">
+                                <Label text="Discount %" styleClass="form-label, text-sm"
+                                      />
+                                <TextField fx:id="discField" text="0" prefWidth="65"
+                                           onAction="#handleAddItem" styleClass="input-field"/>
+                            </VBox>
+                            <Separator styleClass="prefh-40" orientation="VERTICAL"/>
+                            <VBox spacing="2" alignment="CENTER">
+                                <Label text="Sell by" styleClass="form-label, text-sm"
+                                      />
+                                <HBox spacing="4">
+                                    <ToggleButton styleClass="text-sm, pad-5-12-5-12" fx:id="packetToggle" text="Pack"><graphic><FontIcon iconLiteral="mdi2p-package-variant-closed"/></graphic></ToggleButton>
+                                    <ToggleButton styleClass="text-sm, pad-5-12-5-12" fx:id="stripToggle"  text="Strip"><graphic><FontIcon iconLiteral="mdi2p-pill"/></graphic></ToggleButton>
+                                </HBox>
+                            </VBox>
+                        </HBox>
+
+                        <!-- Row 2: Action buttons -->
+                        <HBox spacing="8" alignment="CENTER_LEFT">
+                            <Button text="Add Item  [Enter]" onAction="#handleAddItem"
+                                    styleClass="btn-primary, text-sm, prefh-34, pad-6-18-6-18"><graphic><FontIcon iconLiteral="mdi2p-plus"/></graphic></Button>
+                            <Button text="Edit  [F9]" onAction="#handleEditItem"
+                                    styleClass="btn-secondary, text-sm, prefh-34, pad-6-14-6-14"><graphic><FontIcon iconLiteral="mdi2p-pencil-outline"/></graphic></Button>
+                            <Button text="Remove  [Del]" onAction="#handleRemoveItem"
+                                    styleClass="btn-danger-sm, text-sm, prefh-34, pad-6-14-6-14"><graphic><FontIcon iconLiteral="mdi2c-close"/></graphic></Button>
+                        </HBox>
+                    </VBox>
+
+                    <!-- Inline message: out of stock, expired, missing qty … (instead of pop-ups) -->
+                    <Label fx:id="billMsg" styleClass="inline-msg" maxWidth="Infinity" wrapText="true"
+                           visible="false" managed="false" onMouseClicked="#hideBillMsg">
+                        <graphic><FontIcon iconLiteral="mdi2a-alert-circle-outline"/></graphic>
+                    </Label>
+
+                    <!-- Cart table -->
+                    <TableView fx:id="cartTable" VBox.vgrow="ALWAYS" styleClass="data-table">
+                        <columns>
+                            <TableColumn fx:id="colMed"   text="Medicine"    prefWidth="300"/>
+                            <TableColumn fx:id="colQty"   text="Qty"         prefWidth="70"/>
+                            <TableColumn fx:id="colRate"  text="Unit Rate"   prefWidth="100"/>
+                            <TableColumn fx:id="colDisc"  text="Disc %"      prefWidth="75"/>
+                            <TableColumn fx:id="colTotal" text="Line Total"  prefWidth="110"/>
+                        </columns>
+                        <placeholder>
+                            <Label styleClass="text-muted, text-md" text="No items yet — search on the left and click a medicine"
+                                  />
+                        </placeholder>
+                    </TableView>
+
+                </VBox>
+
+                <!-- ── RIGHT: Customer + Payment ── -->
+                <VBox minWidth="320" prefWidth="320" maxWidth="320" styleClass="pos-summary">
+                <!-- customer / totals / payment scroll on short screens; the action buttons below stay visible -->
+                <ScrollPane styleClass="bg-surface, vp-surface, bd-transparent, pad-0" fitToWidth="true" hbarPolicy="NEVER" vbarPolicy="AS_NEEDED" VBox.vgrow="ALWAYS">
+                <VBox styleClass="bg-surface, pad-16-16-12-16" spacing="10">
+
+                    <!-- CUSTOMER -->
+                    <Label text="Customer" styleClass="section-title"><graphic><FontIcon iconLiteral="mdi2a-account-outline"/></graphic></Label>
+
+                    <!-- Credit customer selector (visible only when CREDIT is chosen) -->
+                    <HBox fx:id="creditCustomerBox" spacing="6" alignment="CENTER_LEFT"
+                          managed="false" visible="false">
+                        <TextField fx:id="custSearchField"
+                                   promptText="Search credit customer…"
+                                   styleClass="input-field" HBox.hgrow="ALWAYS"/>
+                        <Button text="＋" onAction="#handleAddNewCustomer"
+                                styleClass="btn-secondary, text-md, pad-5-10-5-10"/>
+                    </HBox>
+                    <Label fx:id="selectedCustomerLabel"
+                           text="" styleClass="billing-status, bg-primary-soft, pad-4-8-4-8, bgr-6, bd-border, bw-1, bdr-6"
+                           managed="false" visible="false"/>
+
+                    <HBox spacing="6">
+                        <TextField fx:id="custNameField"  promptText="Name (optional)"
+                                   styleClass="input-field" HBox.hgrow="ALWAYS"/>
+                        <TextField fx:id="custPhoneField" promptText="Phone"
+                                   styleClass="input-field" prefWidth="100"/>
+                    </HBox>
+
+                    <Separator/>
+
+                    <!-- TOTALS -->
+                    <Label text="Totals" styleClass="section-title"><graphic><FontIcon iconLiteral="mdi2c-cash-multiple"/></graphic></Label>
+
+                    <VBox styleClass="bg-app, pad-12-14-12-14, bgr-10, bd-border, bw-1, bdr-10" spacing="5">
+                        <HBox>
+                            <Label text="Subtotal" styleClass="total-label" maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
+                            <Label fx:id="subtotalLabel" text="Rs. 0.00" styleClass="total-value"/>
+                        </HBox>
+                        <HBox>
+                            <Label text="Discount" styleClass="total-label" maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
+                            <Label fx:id="discountLabel" text="Rs. 0.00"
+                                   styleClass="total-value, text-danger"/>
+                        </HBox>
+                    </VBox>
+
+                    <!-- Grand total (36px) -->
+                    <VBox styleClass="pos-total-box" spacing="0">
+                        <Label text="TOTAL TO PAY" styleClass="pos-total-label"/>
+                        <Label fx:id="totalLabel" text="Rs. 0.00" styleClass="pos-total-value"
+                               maxWidth="Infinity" alignment="CENTER_RIGHT" minWidth="0"/>
+                    </VBox>
+
+                    <!-- PAYMENT: large toggles (Ctrl+1 / 2 / 3) -->
+                    <Label text="Payment" styleClass="section-title"><graphic><FontIcon iconLiteral="mdi2c-credit-card-outline"/></graphic></Label>
+                    <HBox spacing="6">
+                        <ToggleButton fx:id="payCash" text="Cash&#10;Ctrl+1" styleClass="pay-toggle" textAlignment="CENTER"
+                                      HBox.hgrow="ALWAYS" maxWidth="Infinity" minWidth="0" selected="true"/>
+                        <ToggleButton fx:id="payEasy" text="EasyPaisa&#10;Ctrl+2" styleClass="pay-toggle" textAlignment="CENTER"
+                                      HBox.hgrow="ALWAYS" maxWidth="Infinity" minWidth="0"/>
+                        <ToggleButton fx:id="payCredit" text="Udhar&#10;Ctrl+3" styleClass="pay-toggle" textAlignment="CENTER"
+                                      HBox.hgrow="ALWAYS" maxWidth="Infinity" minWidth="0"/>
+                    </HBox>
+                    <!-- holds the chosen method for the billing code; the toggles above drive it -->
+                    <ComboBox fx:id="paymentCombo" visible="false" managed="false"/>
+
+                    <HBox spacing="8" alignment="CENTER_LEFT">
+                        <Label text="Paid:" styleClass="form-label" prefWidth="44"/>
+                        <TextField fx:id="amountPaidField" promptText="Amount paid (Rs.)"
+                                   onKeyReleased="#handleAmountPaidChanged"
+                                   styleClass="input-field amount-field" HBox.hgrow="ALWAYS"/>
+                    </HBox>
+
+                    <HBox styleClass="change-box, pad-10-14-10-14" alignment="CENTER_LEFT" spacing="8">
+                        <Label text="Change:" styleClass="total-label" prefWidth="70"/>
+                        <Label fx:id="changeLabel" text="Rs. 0.00" styleClass="change-value"/>
+                    </HBox>
+
+                </VBox>
+                </ScrollPane>
+
+                    <!-- ACTION BUTTONS (always visible) -->
+                    <VBox styleClass="pad-10-16-16-16" spacing="10">
+                    <Button fx:id="savePrintButton"
+                            text="Save &amp; Print   F10"
+                            onAction="#handleSavePrint"
+                            styleClass="btn-primary, btn-pos-save"
+                            maxWidth="Infinity"><graphic><FontIcon iconLiteral="mdi2c-content-save-outline"/></graphic></Button>
+
+                    <HBox spacing="8">
+                        <Button text="Repeat   F8"
+                                onAction="#handleRepeatLastBill"
+                                styleClass="btn-secondary"
+                                HBox.hgrow="ALWAYS" maxWidth="Infinity" minWidth="0"><graphic><FontIcon iconLiteral="mdi2r-repeat"/></graphic></Button>
+                        <Button fx:id="clearButton"
+                                text="Clear   Esc"
+                                onAction="#handleClear"
+                                styleClass="btn-secondary"
+                                HBox.hgrow="ALWAYS" maxWidth="Infinity" minWidth="0"><graphic><FontIcon iconLiteral="mdi2c-close"/></graphic></Button>
+                    </HBox>
+                    </VBox>
+
+                </VBox>
+
+            </HBox>
+
+        </SplitPane>
+    </center>
+
+</BorderPane>

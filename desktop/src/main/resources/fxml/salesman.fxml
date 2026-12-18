@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.geometry.Insets?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
+
+<BorderPane xmlns:fx="http://javafx.com/fxml"
+            fx:controller="com.medstore.controller.SalesmanController"
+            styleClass="root-pane">
+    <top>
+        <HBox styleClass="screen-header-indigo" alignment="CENTER_LEFT" spacing="14">
+            <Label styleClass="screen-header-icon, text-xl"><graphic><FontIcon iconLiteral="mdi2a-account-group-outline"/></graphic></Label>
+            <VBox spacing="2">
+                <Label text="Staff &amp; Users" styleClass="screen-header-title"/>
+                <Label text="Branch staff, their roles and logins" styleClass="screen-header-sub"/>
+            </VBox>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Button text="Refresh" onAction="#handleRefresh" styleClass="btn-secondary"><graphic><FontIcon iconLiteral="mdi2r-refresh"/></graphic></Button>
+            <Button text="＋  New User" onAction="#handleNew" styleClass="btn-primary"/>
+        </HBox>
+    </top>
+
+    <center>
+        <SplitPane dividerPositions="0.55" styleClass="split-pane">
+            <TableView fx:id="salesmanTable" styleClass="data-table">
+                <columns>
+                    <TableColumn fx:id="colUserId"  text="User ID"  prefWidth="110"/>
+                    <TableColumn fx:id="colName"    text="Name"     prefWidth="180"/>
+                    <TableColumn fx:id="colRole"    text="Role"     prefWidth="130"/>
+                    <TableColumn fx:id="colCounter" text="Counter"  prefWidth="90"/>
+                    <TableColumn fx:id="colActive"  text="Status"   prefWidth="80"/>
+                </columns>
+                <placeholder>
+                    <Label styleClass="text-muted, text-md" text="No users found"
+                          />
+                </placeholder>
+            </TableView>
+
+            <VBox spacing="0" styleClass="form-panel">
+                <Label text="User Details" styleClass="form-panel-title"/>
+                <VBox styleClass="pad-14" spacing="10">
+                    <HBox spacing="10" alignment="CENTER_LEFT">
+                        <Label text="User ID" styleClass="form-label" prefWidth="120"/>
+                        <Label fx:id="userIdLabel" styleClass="code-label"/>
+                    </HBox>
+                    <HBox fx:id="newIdRow" spacing="10" alignment="CENTER_LEFT" visible="false" managed="false">
+                        <Label text="New User ID *" styleClass="form-label" prefWidth="120"/>
+                        <TextField fx:id="newUserIdField" promptText="e.g. BR2-HEAD"
+                                   styleClass="input-field" HBox.hgrow="ALWAYS"/>
+                    </HBox>
+                    <HBox spacing="10" alignment="CENTER_LEFT">
+                        <Label text="Role" styleClass="form-label" prefWidth="120"/>
+                        <ComboBox fx:id="roleCombo" maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
+                    </HBox>
+                    <HBox fx:id="branchRow" spacing="10" alignment="CENTER_LEFT">
+                        <Label text="Branch" styleClass="form-label" prefWidth="120"/>
+                        <ComboBox fx:id="branchCombo" maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
+                    </HBox>
+                    <HBox spacing="10" alignment="CENTER_LEFT">
+                        <Label text="Full Name *" styleClass="form-label" prefWidth="120"/>
+                        <TextField fx:id="fullNameField" promptText="Full name"
+                                   styleClass="input-field" HBox.hgrow="ALWAYS"/>
+                    </HBox>
+                    <HBox spacing="10" alignment="CENTER_LEFT">
+                        <Label text="Counter Number" styleClass="form-label" prefWidth="120"/>
+                        <TextField fx:id="counterField" text="1"
+                                   styleClass="input-field" HBox.hgrow="ALWAYS"/>
+                    </HBox>
+                    <HBox spacing="10" alignment="CENTER_LEFT">
+                        <Label text="New Password" styleClass="form-label" prefWidth="120"/>
+                        <PasswordField fx:id="passwordField" promptText="Leave blank to keep current"
+                                       styleClass="input-field" HBox.hgrow="ALWAYS"/>
+                    </HBox>
+                    <HBox spacing="10" alignment="CENTER_LEFT">
+                        <Label text="Confirm Password" styleClass="form-label" prefWidth="120"/>
+                        <PasswordField fx:id="confirmPassField" promptText="Confirm password"
+                                       styleClass="input-field" HBox.hgrow="ALWAYS"/>
+                    </HBox>
+                    <CheckBox styleClass="pad-4-0-4-0" fx:id="activeCheck" text="Account Active" selected="true"/>
+
+                    <HBox styleClass="pad-8-0-0-0" spacing="10">
+                        <Button text="Save User" onAction="#handleSave" styleClass="btn-success"><graphic><FontIcon iconLiteral="mdi2c-content-save-outline"/></graphic></Button>
+                    </HBox>
+                    <Label fx:id="statusLabel" styleClass="status-label"/>
+                </VBox>
+            </VBox>
+        </SplitPane>
+    </center>
+</BorderPane>

@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.scene.image.*?>
+<?import javafx.geometry.Insets?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
+
+<BorderPane xmlns:fx="http://javafx.com/fxml"
+            fx:controller="com.medstore.controller.BillScanController"
+            prefWidth="1020" prefHeight="680"
+            styleClass="root-pane">
+
+    <!-- ── HEADER ── -->
+    <top>
+        <HBox styleClass="screen-header-blue" alignment="CENTER_LEFT" spacing="14">
+            <Label styleClass="screen-header-icon, text-xl"><graphic><FontIcon iconLiteral="mdi2b-barcode-scan"/></graphic></Label>
+            <VBox spacing="2">
+                <Label text="Scan Distributor Bill" styleClass="screen-header-title"/>
+                <Label text="Upload a bill photo — items are extracted automatically via OCR"
+                       styleClass="screen-header-sub"/>
+            </VBox>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Label styleClass="text-muted, text-sm" fx:id="statusLabel" text="Choose an image to get started"
+                  />
+        </HBox>
+    </top>
+
+    <center>
+        <SplitPane dividerPositions="0.40" orientation="HORIZONTAL" styleClass="split-pane">
+
+            <!-- ════ LEFT: Image preview ════ -->
+            <VBox styleClass="pad-10" spacing="8">
+                <HBox spacing="8" alignment="CENTER_LEFT">
+                    <Button fx:id="chooseFileBtn" text="Choose Bill Photo"
+                            onAction="#handleChooseFile"
+                            styleClass="btn-primary, text-sm, pad-7-14-7-14"><graphic><FontIcon iconLiteral="mdi2f-folder-outline"/></graphic></Button>
+                    <Button fx:id="scanBtn" text="Run OCR"
+                            onAction="#handleScan"
+                            styleClass="btn-secondary, text-sm, pad-7-14-7-14"
+                            disable="true"><graphic><FontIcon iconLiteral="mdi2m-magnify"/></graphic></Button>
+                    <ProgressIndicator fx:id="progress" prefWidth="22" prefHeight="22"
+                                       visible="false" managed="false"/>
+                </HBox>
+                <Label styleClass="text-muted, text-sm" fx:id="fileNameLabel" text="No file selected"
+                      />
+                <ScrollPane styleClass="bg-transparent" VBox.vgrow="ALWAYS" fitToWidth="true" fitToHeight="false"
+                           >
+                    <ImageView fx:id="previewImage" preserveRatio="true"
+                               fitWidth="370" smooth="true"/>
+                </ScrollPane>
+            </VBox>
+
+            <!-- ════ RIGHT: Parsed items table ════ -->
+            <VBox styleClass="pad-10" spacing="8">
+                <HBox spacing="10" alignment="CENTER_LEFT">
+                    <Label text="Extracted Items" styleClass="section-title" maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
+                    <CheckBox fx:id="selectAllCheck" text="Select All"
+                              onAction="#handleSelectAll" selected="true"/>
+                </HBox>
+
+                <TableView fx:id="resultsTable" VBox.vgrow="ALWAYS" styleClass="data-table">
+                    <columns>
+                        <TableColumn fx:id="colSelect"   text=""       prefWidth="34"/>
+                        <TableColumn fx:id="colName"     text="Medicine" prefWidth="180"/>
+                        <TableColumn fx:id="colCompany"  text="Company"  prefWidth="110"/>
+                        <TableColumn fx:id="colBatch"    text="Batch"    prefWidth="72"/>
+                        <TableColumn fx:id="colExpiry"   text="Expiry"   prefWidth="62"/>
+                        <TableColumn fx:id="colPrice"    text="TP"       prefWidth="58"/>
+                        <TableColumn fx:id="colQty"      text="Qty"      prefWidth="46"/>
+                        <TableColumn fx:id="colBonus"    text="Bonus"    prefWidth="46"/>
+                    </columns>
+                    <placeholder>
+                        <Label styleClass="text-muted" text="Run OCR to extract items from the bill."
+                              />
+                    </placeholder>
+                </TableView>
+
+                <Label styleClass="text-primary, text-sm" fx:id="matchLabel" text=""
+                      />
+            </VBox>
+        </SplitPane>
+    </center>
+
+    <!-- ── FOOTER ── -->
+    <bottom>
+        <HBox styleClass="bg-app, pad-10-14-10-14, bd-border, bw-1-0-0-0" spacing="10" alignment="CENTER_RIGHT">
+            <Label styleClass="text-muted, text-sm" fx:id="itemCountLabel" text="0 items found"
+                   HBox.hgrow="ALWAYS"/>
+            <Button text="Cancel" onAction="#handleCancel"
+                    styleClass="btn-danger, text-sm, pad-7-18-7-18"><graphic><FontIcon iconLiteral="mdi2c-close"/></graphic></Button>
+            <Button fx:id="addToInvoiceBtn" text="Add Selected to Invoice"
+                    onAction="#handleAddToInvoice"
+                    styleClass="btn-success, text-sm, pad-7-18-7-18"
+                    disable="true"><graphic><FontIcon iconLiteral="mdi2c-check"/></graphic></Button>
+        </HBox>
+    </bottom>
+</BorderPane>

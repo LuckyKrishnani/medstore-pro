@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.geometry.Insets?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
+
+<BorderPane xmlns:fx="http://javafx.com/fxml"
+            fx:controller="com.medstore.controller.HospitalInvoicesController"
+            styleClass="root-pane">
+
+    <top>
+        <HBox styleClass="page-header" alignment="CENTER_LEFT" spacing="12">
+            <Label styleClass="page-title" text="Hospital Invoices &amp; Payments"
+                  ><graphic><FontIcon iconLiteral="mdi2c-clipboard-text-outline"/></graphic></Label>
+            <Region HBox.hgrow="ALWAYS"/>
+            <VBox alignment="CENTER" styleClass="header-stat">
+                <Label styleClass="muted, text-sm" text="HOSPITALS OWE"/>
+                <Label styleClass="bold, text-md, text-warning" fx:id="outstandingLabel" text="Rs. 0.00"/>
+            </VBox>
+            <VBox alignment="CENTER" styleClass="header-stat">
+                <Label styleClass="muted, text-sm" text="OVER 90 DAYS"/>
+                <Label styleClass="bold, text-md, text-danger" fx:id="over90Label" text="Rs. 0.00"/>
+            </VBox>
+            <VBox alignment="CENTER" styleClass="header-stat">
+                <Label styleClass="muted, text-sm" text="CHEQUES TO CLEAR"/>
+                <Label styleClass="bold, text-md, text-success" fx:id="chequesLabel" text="0"/>
+            </VBox>
+            <Button text="Record Receipt" onAction="#handleNewReceipt" styleClass="btn-primary"><graphic><FontIcon iconLiteral="mdi2c-cash-plus"/></graphic></Button>
+            <Button text="New Invoice" onAction="#handleNewInvoice" styleClass="btn-secondary"><graphic><FontIcon iconLiteral="mdi2p-plus"/></graphic></Button>
+        </HBox>
+    </top>
+
+    <center>
+        <TabPane styleClass="bg-app" fx:id="tabs" tabClosingPolicy="UNAVAILABLE">
+
+            <!-- ─── Tab 1: Invoices ─── -->
+            <Tab text="Invoices"><graphic><FontIcon iconLiteral="mdi2f-file-document-outline"/></graphic>
+                <VBox spacing="0">
+                    <HBox styleClass="align-left, pad-8-14-8-14, bg-surface-alt, bd-border, bw-0-0-1-0" spacing="10">
+                        <Label text="Show:"/>
+                        <ComboBox fx:id="statusFilter" prefWidth="190" onAction="#handleFilterChange"/>
+                        <Label text="Hospital:"/>
+                        <ComboBox fx:id="customerFilter" prefWidth="220" onAction="#handleFilterChange"/>
+                        <Region HBox.hgrow="ALWAYS"/>
+                        <Label styleClass="text-muted" fx:id="invoiceCountLabel"/>
+                        <Button text="Refresh" onAction="#handleRefresh" styleClass="btn-secondary"><graphic><FontIcon iconLiteral="mdi2r-refresh"/></graphic></Button>
+                    </HBox>
+                    <TableView fx:id="invoiceTable" VBox.vgrow="ALWAYS">
+                        <columns>
+                            <TableColumn fx:id="colInvNum"      text="Invoice #"     prefWidth="75"/>
+                            <TableColumn fx:id="colInvDate"     text="Date"          prefWidth="95"/>
+                            <TableColumn fx:id="colInvRef"      text="PO / Ref"      prefWidth="85"/>
+                            <TableColumn fx:id="colInvCust"     text="Hospital"      prefWidth="180"/>
+                            <TableColumn fx:id="colInvStage"    text="Stage"         prefWidth="120"/>
+                            <TableColumn styleClass="align-right" fx:id="colInvTotal"    text="Total (Rs.)"   prefWidth="105"/>
+                            <TableColumn styleClass="align-right" fx:id="colInvPaid"     text="Settled (Rs.)" prefWidth="105"/>
+                            <TableColumn styleClass="align-right" fx:id="colInvBalance"  text="Balance (Rs.)" prefWidth="105"/>
+                            <TableColumn styleClass="align-center" fx:id="colInvAge"      text="Age"           prefWidth="70" />
+                            <TableColumn styleClass="align-center" fx:id="colInvStatus"   text="Status"        prefWidth="95" />
+                            <TableColumn styleClass="align-center" fx:id="colInvActions"  text="Actions"       prefWidth="290"/>
+                        </columns>
+                        <placeholder><Label styleClass="text-muted" text="No invoices found."/></placeholder>
+                    </TableView>
+                </VBox>
+            </Tab>
+
+            <!-- ─── Tab 2: Cheque register ─── -->
+            <Tab fx:id="chequeTab" text="Cheque Register"><graphic><FontIcon iconLiteral="mdi2c-cash-multiple"/></graphic>
+                <VBox spacing="0">
+                    <HBox styleClass="align-left, pad-8-14-8-14, bg-surface-alt, bd-border, bw-0-0-1-0" spacing="10">
+                        <Label text="Show:"/>
+                        <ComboBox fx:id="receiptStatusFilter" prefWidth="190" onAction="#handlePaymentFilter"/>
+                        <Label text="Hospital:"/>
+                        <ComboBox fx:id="paymentCustFilter" prefWidth="220" onAction="#handlePaymentFilter"/>
+                        <Region HBox.hgrow="ALWAYS"/>
+                        <Label styleClass="bold, text-success" fx:id="totalReceivedLabel"/>
+                        <Button text="Refresh" onAction="#handleRefreshPayments" styleClass="btn-secondary"><graphic><FontIcon iconLiteral="mdi2r-refresh"/></graphic></Button>
+                    </HBox>
+                    <HBox styleClass="align-left, pad-6-14-6-14" spacing="8">
+                        <Button text="Deposited" onAction="#handleDeposit" styleClass="btn-secondary"><graphic><FontIcon iconLiteral="mdi2b-bank-transfer-in"/></graphic></Button>
+                        <Button text="Cleared" onAction="#handleClear" styleClass="btn-secondary"><graphic><FontIcon iconLiteral="mdi2c-check-circle-outline"/></graphic></Button>
+                        <Button text="Bounced" onAction="#handleBounce" styleClass="btn-secondary"><graphic><FontIcon iconLiteral="mdi2a-alert-circle-outline"/></graphic></Button>
+                        <Button text="Cancel receipt" onAction="#handleCancelReceipt" styleClass="btn-secondary"><graphic><FontIcon iconLiteral="mdi2c-close-circle-outline"/></graphic></Button>
+                        <Separator orientation="VERTICAL"/>
+                        <Button text="Allocate on-account" onAction="#handleAllocate" styleClass="btn-secondary"><graphic><FontIcon iconLiteral="mdi2c-call-split"/></graphic></Button>
+                        <Button text="Show allocations" onAction="#handleShowAllocations" styleClass="btn-secondary"><graphic><FontIcon iconLiteral="mdi2f-format-list-bulleted"/></graphic></Button>
+                        <Region HBox.hgrow="ALWAYS"/>
+                        <Label styleClass="text-warning, bold" fx:id="dueLabel"/>
+                    </HBox>
+                    <TableView fx:id="paymentTable" VBox.vgrow="ALWAYS">
+                        <columns>
+                            <TableColumn fx:id="colPayNo"       text="Receipt #"    prefWidth="85"/>
+                            <TableColumn fx:id="colPayDate"     text="Received"     prefWidth="90"/>
+                            <TableColumn fx:id="colPayCust"     text="Hospital"     prefWidth="170"/>
+                            <TableColumn fx:id="colPayMode"     text="Mode"         prefWidth="90"/>
+                            <TableColumn fx:id="colPayCheque"   text="Cheque #"     prefWidth="85"/>
+                            <TableColumn fx:id="colPayBank"     text="Bank"         prefWidth="110"/>
+                            <TableColumn fx:id="colPayChqDate"  text="Cheque date"  prefWidth="95"/>
+                            <TableColumn styleClass="align-right" fx:id="colPayAmt"      text="Amount"       prefWidth="100"/>
+                            <TableColumn styleClass="align-right" fx:id="colPayOnAcc"    text="On account"   prefWidth="95" />
+                            <TableColumn styleClass="align-center" fx:id="colPayStatus"   text="Status"       prefWidth="90" />
+                            <TableColumn fx:id="colPayRef"      text="Deposited / cleared / memo" prefWidth="190"/>
+                        </columns>
+                        <placeholder><Label styleClass="text-muted" text="No receipts."/></placeholder>
+                    </TableView>
+                </VBox>
+            </Tab>
+
+            <!-- ─── Tab 3: Ageing and reports ─── -->
+            <Tab fx:id="ageingTab" text="Ageing &amp; Reports"><graphic><FontIcon iconLiteral="mdi2c-chart-timeline-variant"/></graphic>
+                <VBox spacing="0">
+                    <HBox styleClass="align-left, pad-8-14-8-14, bg-surface-alt, bd-border, bw-0-0-1-0" spacing="8">
+                        <Button text="Print ageing" onAction="#handlePrintAgeing" styleClass="btn-secondary"><graphic><FontIcon iconLiteral="mdi2p-printer"/></graphic></Button>
+                        <Button text="Statement of account…" onAction="#handleStatement" styleClass="btn-primary"><graphic><FontIcon iconLiteral="mdi2f-file-document-multiple-outline"/></graphic></Button>
+                        <Button text="Tax &amp; deductions…" onAction="#handleDeductions" styleClass="btn-secondary"><graphic><FontIcon iconLiteral="mdi2r-receipt"/></graphic></Button>
+                        <Button text="Before 30 June list" onAction="#handleYearEnd" styleClass="btn-secondary"><graphic><FontIcon iconLiteral="mdi2c-calendar-alert"/></graphic></Button>
+                        <Button text="Disputed invoices" onAction="#handleDisputedList" styleClass="btn-secondary"><graphic><FontIcon iconLiteral="mdi2a-alert-outline"/></graphic></Button>
+                        <Region HBox.hgrow="ALWAYS"/>
+                        <Button text="Refresh" onAction="#handleRefreshAgeing" styleClass="btn-secondary"><graphic><FontIcon iconLiteral="mdi2r-refresh"/></graphic></Button>
+                    </HBox>
+                    <TableView fx:id="ageingTable" VBox.vgrow="ALWAYS">
+                        <columns>
+                            <TableColumn fx:id="colAgHosp"    text="Hospital"      prefWidth="210"/>
+                            <TableColumn fx:id="colAgType"    text="Type"          prefWidth="85"/>
+                            <TableColumn styleClass="align-right" fx:id="colAgB0"      text="0–30"          prefWidth="90"/>
+                            <TableColumn styleClass="align-right" fx:id="colAgB1"      text="31–60"         prefWidth="90"/>
+                            <TableColumn styleClass="align-right" fx:id="colAgB2"      text="61–90"         prefWidth="90"/>
+                            <TableColumn styleClass="align-right" fx:id="colAgB3"      text="91–180"        prefWidth="90"/>
+                            <TableColumn styleClass="align-right" fx:id="colAgB4"      text="Over 180"      prefWidth="90"/>
+                            <TableColumn styleClass="align-right" fx:id="colAgTotal"   text="Total"         prefWidth="105"/>
+                            <TableColumn styleClass="align-right" fx:id="colAgOverdue" text="Overdue"       prefWidth="95"/>
+                            <TableColumn styleClass="align-right" fx:id="colAgOnAcc"   text="On account"    prefWidth="95"/>
+                            <TableColumn styleClass="align-right" fx:id="colAgPending" text="Cheques pending" prefWidth="110"/>
+                        </columns>
+                        <placeholder><Label styleClass="text-muted" text="No hospital owes anything."/></placeholder>
+                    </TableView>
+                </VBox>
+            </Tab>
+        </TabPane>
+    </center>
+</BorderPane>

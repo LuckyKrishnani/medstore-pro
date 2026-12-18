@@ -1,0 +1,70 @@
+# Self-hosted cloud setup on one VPS (Ubuntu + Docker):
+#   MySQL 8  +  MedStore API  +  Caddy (automatic HTTPS certificate)
+#
+# 1. Point a domain (e.g. medstore.yourshop.com) at the VPS IP.
+# 2. Copy this folder (with target/medstore-server.jar) to the VPS.
+# 3. Create a file named .env next to this file — see DEPLOY-CLOUD.md.
+# 4. docker compose up -d --build
+#
+# Only ports 80/443 are opened to the internet. MySQL is never exposed.
+
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: medstore
+      MYSQL_USER: medstore
+      MYSQL_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD in .env}
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./backups:/backups
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1"]
+      interval: 10s
+      retries: 10
+
+  api:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      DB_HOST: mysql
+      DB_PORT: "3306"
+      DB_NAME: medstore
+      DB_USER: medstore
+      DB_PASSWORD: ${DB_PASSWORD}
+      DB_SSL_MODE: DISABLED          # traffic stays inside the private docker network
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env (64 random characters)}
+      MAIN_BRANCH: ${MAIN_BRANCH:-BR001}
+      MAIN_BRANCH_NAME: ${MAIN_BRANCH_NAME:-Head Office}
+      ADMIN_INITIAL_PASSWORD: ${ADMIN_INITIAL_PASSWORD:-}
+      TRUST_PROXY: "true"            # Caddy sets X-Forwarded-For
+      PORT: "8080"
+      STORE_TIMEZONE: ${STORE_TIMEZONE:-Asia/Karachi}   # shop-local time for bills and reports
+      RELEASES_DIR: /releases       # signed desktop releases (copy files into ./releases)
+      BILL_SCAN_API_KEY: ${BILL_SCAN_API_KEY:-}   # Claude API key for "Scan bill" (server only)
+      BILL_SCAN_BACKUP_MODEL: ${BILL_SCAN_BACKUP_MODEL:-}   # optional: used only if the main model is down
+      BILL_SCANS_DIR: /bill-scans   # photos of scanned distributor bills
+    volumes:
+      - ./releases:/releases:ro
+      - ./bill-scans:/bill-scans
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [api]
+    ports:
+      - "80:80"
+      - "443:443"
+    command: caddy reverse-proxy --from ${DOMAIN:?set DOMAIN in .env} --to api:8080
+    volumes:
+      - caddy-data:/data
+
+volumes:
+  mysql-data:
+  caddy-data:

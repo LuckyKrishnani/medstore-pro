@@ -1,0 +1,160 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.geometry.Insets?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
+
+<BorderPane xmlns:fx="http://javafx.com/fxml"
+            fx:controller="com.medstore.controller.SmartOrderController"
+            styleClass="root-pane">
+
+    <!-- ══ TOP BAR ══ -->
+    <top>
+        <HBox styleClass="page-header" alignment="CENTER_LEFT" spacing="14">
+            <Label text="Smart Purchase Orders" styleClass="page-title"
+                  ><graphic><FontIcon iconLiteral="mdi2c-cart-outline"/></graphic></Label>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Label fx:id="summaryLabel" styleClass="topbar-badge, text-sm"
+                  />
+            <Separator styleClass="prefh-28" orientation="VERTICAL"/>
+            <Button text="Scan Stock" onAction="#handleScan" styleClass="btn-primary"><graphic><FontIcon iconLiteral="mdi2r-refresh"/></graphic></Button>
+        </HBox>
+    </top>
+
+    <!-- ══ MAIN CONTENT ══ -->
+    <center>
+        <TabPane styleClass="bg-app" fx:id="mainTabs" tabClosingPolicy="UNAVAILABLE"
+                >
+
+            <!-- ─── TAB 1 : Analyse &amp; Generate ─── -->
+            <Tab text="Analyse &amp; Generate"><graphic><FontIcon iconLiteral="mdi2c-chart-bar"/></graphic>
+                <SplitPane styleClass="bg-app" orientation="HORIZONTAL" dividerPositions="0.45"
+                          >
+
+                    <!-- LEFT: conflicts panel -->
+                    <VBox styleClass="bg-warning-soft, bd-warning, bw-0-1-0-0" spacing="0">
+                        <HBox styleClass="section-header, align-left, bg-warning, pad-8-14-8-14, gap-8">
+                            <Label styleClass="text-md, bold, text-white" text="Supplier Conflicts"><graphic><FontIcon iconLiteral="mdi2a-alert-outline"/></graphic></Label>
+                            <Region HBox.hgrow="ALWAYS"/>
+                            <Label styleClass="bg-surface, text-warning, bold, pad-2-8-2-8, bgr-10" fx:id="conflictCountLabel" text="0"/>
+                        </HBox>
+                        <Label styleClass="text-sm, text-muted, wrap, pad-6-14-4-14" text="These medicines have multiple suppliers. Choose one per row."/>
+
+                        <TableView styleClass="bg-warning-soft" fx:id="conflictTable" VBox.vgrow="ALWAYS">
+                            <columns>
+                                <TableColumn fx:id="colConflictMed" text="Medicine" prefWidth="160"/>
+                                <TableColumn styleClass="align-center" fx:id="colConflictStock" text="Stock" prefWidth="65"/>
+                                <TableColumn styleClass="align-center" fx:id="colConflictMin" text="Min" prefWidth="55"/>
+                                <TableColumn fx:id="colConflictChoose" text="Choose Supplier" prefWidth="160"/>
+                            </columns>
+                            <placeholder>
+                                <Label styleClass="text-success, text-sm, wrap, pad-16" text="No conflicts — all low-stock medicines have a single or preferred supplier."><graphic><FontIcon iconLiteral="mdi2c-check-circle-outline"/></graphic></Label>
+                            </placeholder>
+                        </TableView>
+
+                        <!-- No-supplier section -->
+                        <VBox styleClass="pad-8-14-8-14" spacing="4">
+                            <Label styleClass="bold, text-danger" text="No Supplier Mapped"><graphic><FontIcon iconLiteral="mdi2c-cancel"/></graphic></Label>
+                            <Label styleClass="text-sm, text-muted, wrap" fx:id="noSupplierLabel" text="(none)"
+                                  />
+                        </VBox>
+                    </VBox>
+
+                    <!-- RIGHT: auto-resolved preview -->
+                    <VBox spacing="0">
+                        <HBox styleClass="align-left, bg-primary, pad-8-14-8-14, gap-8">
+                            <Label styleClass="text-md, bold, text-white" text="Auto-Resolved (ready to order)"><graphic><FontIcon iconLiteral="mdi2c-check-circle-outline"/></graphic></Label>
+                            <Region HBox.hgrow="ALWAYS"/>
+                            <Label styleClass="bg-surface, text-primary, bold, pad-2-8-2-8, bgr-10" fx:id="resolvedCountLabel" text="0"/>
+                        </HBox>
+
+                        <TableView fx:id="resolvedTable" VBox.vgrow="ALWAYS">
+                            <columns>
+                                <TableColumn fx:id="colResMed"      text="Medicine"   prefWidth="170"/>
+                                <TableColumn styleClass="align-center" fx:id="colResStock"    text="Current"    prefWidth="70"/>
+                                <TableColumn styleClass="align-center" fx:id="colResMin"      text="Min"        prefWidth="60"/>
+                                <TableColumn styleClass="align-center" fx:id="colResQty"      text="Order Qty"  prefWidth="80"/>
+                                <TableColumn fx:id="colResSupplier" text="Supplier"   prefWidth="140"/>
+                                <TableColumn styleClass="align-right" fx:id="colResPrice"    text="Price"      prefWidth="75"/>
+                                <TableColumn styleClass="align-right" fx:id="colResTotal"    text="Total"      prefWidth="85"/>
+                            </columns>
+                            <placeholder>
+                                <Label styleClass="text-muted, text-sm" text="Click 'Scan Stock' to detect low-stock medicines."
+                                      />
+                            </placeholder>
+                        </TableView>
+
+                        <!-- Generate button bar -->
+                        <HBox styleClass="align-right, pad-10-14-10-14, bg-primary-soft, bd-border, bw-1-0-0-0" spacing="12">
+                            <Label styleClass="text-sm, text-strong" fx:id="generateSummaryLabel" text=""
+                                  />
+                            <Region HBox.hgrow="ALWAYS"/>
+                            <Button fx:id="sendMainBtn" text="Send to Main Branch" onAction="#handleSendToMain" styleClass="btn-primary" visible="false" managed="false"><graphic><FontIcon iconLiteral="mdi2s-send"/></graphic></Button>
+                            <Button fx:id="generateBtn" text="Generate Draft Orders" onAction="#handleGenerate" styleClass="btn-dark-green"><graphic><FontIcon iconLiteral="mdi2f-file-document-outline"/></graphic></Button>
+                        </HBox>
+                    </VBox>
+                </SplitPane>
+            </Tab>
+
+            <!-- ─── TAB 2 : Existing Orders ─── -->
+            <Tab text="Existing Orders"><graphic><FontIcon iconLiteral="mdi2c-clipboard-text-outline"/></graphic>
+                <VBox spacing="0">
+                    <HBox styleClass="align-left, pad-10-14-10-14, bg-surface-alt, bd-border, bw-0-0-1-0, gap-10">
+                        <Label text="Filter:"/>
+                        <ComboBox fx:id="statusFilter" prefWidth="140"
+                                  onAction="#handleStatusFilter"/>
+                        <Region HBox.hgrow="ALWAYS"/>
+                        <Button text="Refresh" onAction="#handleRefreshOrders" styleClass="btn-secondary"><graphic><FontIcon iconLiteral="mdi2r-refresh"/></graphic></Button>
+                    </HBox>
+
+                    <TableView fx:id="ordersTable" VBox.vgrow="ALWAYS">
+                        <columns>
+                            <TableColumn fx:id="colOrdNum"      text="Order #"      prefWidth="100"/>
+                            <TableColumn fx:id="colOrdDate"     text="Date"         prefWidth="130"/>
+                            <TableColumn fx:id="colOrdSupplier" text="Supplier"     prefWidth="180"/>
+                            <TableColumn styleClass="align-center" fx:id="colOrdItems"    text="Items"        prefWidth="60" />
+                            <TableColumn styleClass="align-right" fx:id="colOrdTotal"    text="Total (Rs.)"  prefWidth="110"/>
+                            <TableColumn styleClass="align-center" fx:id="colOrdStatus"   text="Status"       prefWidth="90" />
+                            <TableColumn styleClass="align-center" fx:id="colOrdActions"  text="Actions"      prefWidth="180"/>
+                        </columns>
+                        <placeholder>
+                            <Label styleClass="text-muted, text-sm" text="No purchase orders found."
+                                  />
+                        </placeholder>
+                    </TableView>
+                </VBox>
+            </Tab>
+
+            <!-- ─── TAB 3 : Supplier Mappings ─── -->
+            <Tab text="Supplier Mappings"><graphic><FontIcon iconLiteral="mdi2l-link-variant"/></graphic>
+                <VBox spacing="0">
+                    <HBox styleClass="align-left, pad-10-14-10-14, bg-surface-alt, bd-border, bw-0-0-1-0, gap-10">
+                        <TextField fx:id="mappingSearch" promptText="Search medicine or supplier…"
+                                   prefWidth="260" onKeyReleased="#handleMappingSearch"/>
+                        <Region HBox.hgrow="ALWAYS"/>
+                        <Button text="Bulk Assign" onAction="#handleBulkAssign" styleClass="btn-dark-green"><graphic><FontIcon iconLiteral="mdi2p-package-variant-closed"/></graphic></Button>
+                        <Button text="Refresh" onAction="#handleRefreshMappings" styleClass="btn-secondary"><graphic><FontIcon iconLiteral="mdi2r-refresh"/></graphic></Button>
+                        <Button text="Set Preferred" onAction="#handleSetPreferred" styleClass="btn-warn"><graphic><FontIcon iconLiteral="mdi2s-star-outline"/></graphic></Button>
+                    </HBox>
+
+                    <TableView fx:id="mappingsTable" VBox.vgrow="ALWAYS">
+                        <columns>
+                            <TableColumn fx:id="colMapMed"       text="Medicine"    prefWidth="200"/>
+                            <TableColumn fx:id="colMapSupplier"  text="Supplier"    prefWidth="180"/>
+                            <TableColumn fx:id="colMapPhone"     text="Phone"       prefWidth="120"/>
+                            <TableColumn styleClass="align-right" fx:id="colMapPrice"     text="Price"       prefWidth="90" />
+                            <TableColumn styleClass="align-center" fx:id="colMapDiscount"  text="Disc %"      prefWidth="70" />
+                            <TableColumn styleClass="align-right" fx:id="colMapEffective" text="Effective"   prefWidth="90" />
+                            <TableColumn styleClass="align-center" fx:id="colMapPref"      text="Preferred"   prefWidth="80" />
+                        </columns>
+                        <placeholder>
+                            <Label styleClass="text-muted, text-sm, wrap, pad-12" text="No supplier mappings found. Link medicines to suppliers in the Suppliers screen."/>
+                        </placeholder>
+                    </TableView>
+                </VBox>
+            </Tab>
+
+        </TabPane>
+    </center>
+
+</BorderPane>

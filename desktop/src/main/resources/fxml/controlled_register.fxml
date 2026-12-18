@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
+
+<!-- Controlled-drug register: page header → date range → table (columns added in the controller) -->
+<BorderPane xmlns:fx="http://javafx.com/fxml" fx:id="root"
+            fx:controller="com.medstore.controller.ControlledRegisterController"
+            styleClass="root-pane, bg-app">
+    <top>
+        <VBox>
+            <HBox styleClass="page-header" alignment="CENTER_LEFT" spacing="8">
+                <VBox spacing="2">
+                    <Label text="Controlled Drug Register" styleClass="page-title"/>
+                    <Label fx:id="subtitle" styleClass="page-sub"/>
+                </VBox>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Button text="Export CSV" onAction="#exportCsv" styleClass="btn-secondary">
+                    <graphic><FontIcon iconLiteral="mdi2d-download"/></graphic></Button>
+            </HBox>
+            <HBox styleClass="page-toolbar" alignment="CENTER_LEFT" spacing="8">
+                <Label text="From" styleClass="field-label"/>
+                <DatePicker fx:id="fromPicker" prefWidth="140"/>
+                <Label text="To" styleClass="field-label"/>
+                <DatePicker fx:id="toPicker" prefWidth="140"/>
+                <Button text="Show" onAction="#load" defaultButton="true" styleClass="btn-primary">
+                    <graphic><FontIcon iconLiteral="mdi2m-magnify"/></graphic></Button>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Label fx:id="status" styleClass="muted"/>
+            </HBox>
+        </VBox>
+    </top>
+    <center>
+        <VBox styleClass="pad-0-24-20-24">
+            <TableView fx:id="table" styleClass="data-table" VBox.vgrow="ALWAYS">
+                <placeholder><Label text="No controlled-medicine sales in this period." styleClass="muted"/></placeholder>
+            </TableView>
+        </VBox>
+    </center>
+</BorderPane>

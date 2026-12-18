@@ -1,0 +1,230 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.geometry.Insets?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
+
+<!-- Inventory: page header → toolbar (search + filter chips) → full-width table.
+     Clicking a row (or "Add medicine") opens the details / edit drawer on the right. -->
+<BorderPane xmlns:fx="http://javafx.com/fxml"
+            fx:id="root"
+            fx:controller="com.medstore.controller.InventoryController"
+            styleClass="root-pane, bg-app"
+           >
+    <top>
+        <VBox>
+            <!-- Page header -->
+            <HBox styleClass="page-header" alignment="CENTER_LEFT" spacing="8">
+                <VBox spacing="2">
+                    <Label text="Inventory" styleClass="page-title"/>
+                    <Label text="Medicines, stock levels and expiry. Click a row to see batches or edit." styleClass="page-sub" minWidth="0"/>
+                </VBox>
+                <FlowPane hgap="8" vgap="6" alignment="CENTER_RIGHT" HBox.hgrow="ALWAYS" minWidth="0" prefWrapLength="300">
+                <Button fx:id="recountBtn" text="Recount list" onAction="#handleRecountList" styleClass="btn-secondary"><graphic><FontIcon iconLiteral="mdi2c-counter"/></graphic><tooltip><Tooltip text="Batches with part strips left from old loose-tablet sales"/></tooltip></Button>
+                <Button fx:id="importBtn" text="Import CSV" onAction="#handleImportCsv" styleClass="btn-secondary"><graphic><FontIcon iconLiteral="mdi2f-folder-open-outline"/></graphic></Button>
+                <Button text="Export" onAction="#handleExportExcel" styleClass="btn-secondary"><graphic><FontIcon iconLiteral="mdi2d-download"/></graphic></Button>
+                <Button text="Print" onAction="#handlePrint" styleClass="btn-secondary"><graphic><FontIcon iconLiteral="mdi2p-printer"/></graphic></Button>
+                <Button fx:id="clearAllBtn" onAction="#handleClearAll" styleClass="btn-icon">
+                    <graphic><FontIcon iconLiteral="mdi2d-delete-sweep-outline"/></graphic>
+                    <tooltip><Tooltip text="Delete ALL medicines (asks first)"/></tooltip>
+                </Button>
+                <Button fx:id="newBtn" text="Add medicine" onAction="#handleNew" styleClass="btn-primary"><graphic><FontIcon iconLiteral="mdi2p-plus"/></graphic></Button>
+                </FlowPane>
+            </HBox>
+
+            <!-- Toolbar: search, filter chips, company / distributor -->
+            <FlowPane styleClass="page-toolbar" alignment="CENTER_LEFT" hgap="8" vgap="6">
+                <TextField fx:id="searchField" promptText="Search name, generic, company, barcode…"
+                           prefWidth="270" minWidth="150" styleClass="input-field"/>
+                <ToggleButton fx:id="chipAll" text="All" styleClass="chip" selected="true"/>
+                <ToggleButton fx:id="chipLow" text="Low stock" styleClass="chip"/>
+                <ToggleButton fx:id="chipExpiring" text="Expiring ≤ 60 days" styleClass="chip"/>
+                <ToggleButton fx:id="chipExpired" text="Expired" styleClass="chip"/>
+                <ComboBox fx:id="companyFilterCombo" prefWidth="150" minWidth="90" promptText="All companies"/>
+                <ComboBox fx:id="distFilterCombo" prefWidth="150" minWidth="90" promptText="All distributors"/>
+                <CheckBox fx:id="showCatalogCheck" text="Show catalogue" onAction="#handleRefresh" minWidth="-Infinity">
+                    <tooltip><Tooltip text="Also list catalogue medicines this branch has never stocked"/></tooltip>
+                </CheckBox>
+                <Label fx:id="statusLabel" styleClass="muted" minWidth="-Infinity"/>
+                <Button onAction="#handleRefresh" styleClass="btn-icon">
+                    <graphic><FontIcon iconLiteral="mdi2r-refresh"/></graphic>
+                    <tooltip><Tooltip text="Reload the list"/></tooltip>
+                </Button>
+            </FlowPane>
+        </VBox>
+    </top>
+
+    <center>
+        <VBox styleClass="pad-0-24-20-24">
+            <TableView fx:id="medicineTable" styleClass="data-table" VBox.vgrow="ALWAYS">
+                <columns>
+                    <TableColumn fx:id="colName"         text="Medicine"     prefWidth="200" minWidth="150"/>
+                    <TableColumn fx:id="colGeneric"      text="Generic"      prefWidth="110"/>
+                    <TableColumn fx:id="colCompany"      text="Company"      prefWidth="130"/>
+                    <TableColumn fx:id="colDistributor"  text="Distributor"  prefWidth="110"/>
+                    <TableColumn fx:id="colStock"        text="Stock"        prefWidth="190" minWidth="175"/>
+                    <TableColumn fx:id="colSalePrice"    text="Price (Rs.)"  prefWidth="90"/>
+                    <TableColumn fx:id="colExpiry"       text="Expiry"       prefWidth="120"/>
+                    <TableColumn fx:id="colBatch"        text="Batch"        prefWidth="90"/>
+                    <TableColumn fx:id="colBarcode"      text="Barcode"      prefWidth="90"/>
+                </columns>
+                <placeholder>
+                    <VBox alignment="CENTER" spacing="8">
+                        <FontIcon iconLiteral="mdi2p-pill" iconSize="36" styleClass="empty-icon"/>
+                        <Label fx:id="emptyLabel" text="No medicines match these filters." styleClass="muted"/>
+                    </VBox>
+                </placeholder>
+            </TableView>
+        </VBox>
+    </center>
+
+    <!-- ══ Right drawer: details, batches, add / edit form ══ -->
+    <right>
+        <VBox fx:id="drawer" styleClass="drawer" prefWidth="470" minWidth="470" maxWidth="470"
+              visible="false" managed="false">
+            <HBox styleClass="drawer-head" alignment="CENTER_LEFT" spacing="8">
+                <VBox spacing="2" HBox.hgrow="ALWAYS" minWidth="0">
+                    <Label fx:id="drawerTitle" text="Add medicine" styleClass="drawer-title" wrapText="true"/>
+                    <Label fx:id="drawerSub" styleClass="muted" wrapText="true"/>
+                </VBox>
+                <Button onAction="#closeDrawer" styleClass="btn-icon">
+                    <graphic><FontIcon iconLiteral="mdi2c-close"/></graphic>
+                    <tooltip><Tooltip text="Close (Esc)"/></tooltip>
+                </Button>
+            </HBox>
+
+            <ScrollPane styleClass="bg-transparent, vp-surface, bd-transparent" fitToWidth="true" hbarPolicy="NEVER" VBox.vgrow="ALWAYS">
+                <VBox styleClass="drawer-body" spacing="10">
+
+                    <!-- quick facts (existing medicine only) -->
+                    <HBox fx:id="factsRow" spacing="8">
+                        <VBox styleClass="stat-box" HBox.hgrow="ALWAYS" maxWidth="Infinity" spacing="2">
+                            <Label text="In stock" styleClass="field-label"/>
+                            <Label fx:id="factStock" styleClass="stat-box-value"/>
+                        </VBox>
+                        <VBox styleClass="stat-box" HBox.hgrow="ALWAYS" maxWidth="Infinity" spacing="2">
+                            <Label text="Sale price" styleClass="field-label"/>
+                            <Label fx:id="factPrice" styleClass="stat-box-value"/>
+                        </VBox>
+                        <VBox styleClass="stat-box" HBox.hgrow="ALWAYS" maxWidth="Infinity" spacing="2">
+                            <Label text="Nearest expiry" styleClass="field-label"/>
+                            <Label fx:id="factExpiry" styleClass="stat-box-value"/>
+                        </VBox>
+                    </HBox>
+
+                    <!-- batches (existing medicine only) -->
+                    <VBox fx:id="batchSection" spacing="4">
+                        <HBox alignment="CENTER_LEFT" spacing="8">
+                            <Label text="BATCHES — sold earliest expiry first" styleClass="drawer-section" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
+                            <Button fx:id="writeOffButton" text="Write off expired" styleClass="btn-secondary" onAction="#handleWriteOffExpired"/>
+                        </HBox>
+                        <Label text="Double-click a batch to correct its number, expiry or price." styleClass="muted"/>
+                        <TableView fx:id="batchTable" prefHeight="150" minHeight="110" styleClass="data-table">
+                            <placeholder><Label text="No stock in any batch." styleClass="muted"/></placeholder>
+                        </TableView>
+                    </VBox>
+
+                    <Label text="DETAILS" styleClass="drawer-section"/>
+                    <GridPane hgap="12" vgap="4">
+                        <columnConstraints>
+                            <ColumnConstraints percentWidth="50"/>
+                            <ColumnConstraints percentWidth="50"/>
+                        </columnConstraints>
+                        <Label text="Name *" styleClass="field-label" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
+                        <Label text="Company *" styleClass="field-label" GridPane.rowIndex="0" GridPane.columnIndex="1"/>
+                        <TextField fx:id="nameField" styleClass="input-field" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
+                        <ComboBox fx:id="manufacturerCombo" editable="true" maxWidth="Infinity" promptText="Select or type…"
+                                  GridPane.rowIndex="1" GridPane.columnIndex="1"/>
+                        <Label fx:id="nameError" styleClass="error-label" text="Enter the medicine name." visible="false" managed="false"
+                               GridPane.rowIndex="2" GridPane.columnIndex="0"/>
+                        <Label fx:id="companyError" styleClass="error-label" text="Choose or type the company." visible="false" managed="false"
+                               GridPane.rowIndex="2" GridPane.columnIndex="1"/>
+
+                        <Label text="Generic" styleClass="field-label" GridPane.rowIndex="3" GridPane.columnIndex="0"/>
+                        <Label text="Category" styleClass="field-label" GridPane.rowIndex="3" GridPane.columnIndex="1"/>
+                        <TextField fx:id="genericField" styleClass="input-field" GridPane.rowIndex="4" GridPane.columnIndex="0"/>
+                        <ComboBox fx:id="categoryCombo" maxWidth="Infinity" GridPane.rowIndex="4" GridPane.columnIndex="1"/>
+
+                        <Label text="Barcode" styleClass="field-label" GridPane.rowIndex="5" GridPane.columnIndex="0"/>
+                        <Label text="Unit" styleClass="field-label" GridPane.rowIndex="5" GridPane.columnIndex="1"/>
+                        <TextField fx:id="barcodeField" styleClass="input-field" GridPane.rowIndex="6" GridPane.columnIndex="0"/>
+                        <TextField fx:id="unitField" styleClass="input-field" text="PCS" GridPane.rowIndex="6" GridPane.columnIndex="1"/>
+
+                        <Label text="Distributor (default supplier)" styleClass="field-label" GridPane.rowIndex="7" GridPane.columnIndex="0" GridPane.columnSpan="2"/>
+                        <ComboBox fx:id="distributorCombo" maxWidth="Infinity" promptText="Select distributor (optional)…"
+                                  GridPane.rowIndex="8" GridPane.columnIndex="0" GridPane.columnSpan="2"/>
+                    </GridPane>
+
+                    <Label text="PRICING" styleClass="drawer-section"/>
+                    <GridPane hgap="12" vgap="4">
+                        <columnConstraints>
+                            <ColumnConstraints percentWidth="33.3"/>
+                            <ColumnConstraints percentWidth="33.3"/>
+                            <ColumnConstraints percentWidth="33.4"/>
+                        </columnConstraints>
+                        <Label text="Purchase (Rs.)" styleClass="field-label" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
+                        <Label text="Sale price (Rs.)" styleClass="field-label" GridPane.rowIndex="0" GridPane.columnIndex="1"/>
+                        <Label text="MRP (Rs.)" styleClass="field-label" GridPane.rowIndex="0" GridPane.columnIndex="2"/>
+                        <TextField fx:id="purchasePriceField" styleClass="input-field" text="0" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
+                        <TextField fx:id="salePriceField" styleClass="input-field" text="0" GridPane.rowIndex="1" GridPane.columnIndex="1"/>
+                        <TextField fx:id="mrpField" styleClass="input-field" GridPane.rowIndex="1" GridPane.columnIndex="2"/>
+
+                        <Label text="Tax %" styleClass="field-label" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
+                        <Label text="Purchase disc. %" styleClass="field-label" GridPane.rowIndex="2" GridPane.columnIndex="1"/>
+                        <Label text="Strips per pack" styleClass="field-label" GridPane.rowIndex="2" GridPane.columnIndex="2"/>
+                        <TextField fx:id="taxField" styleClass="input-field" text="0" GridPane.rowIndex="3" GridPane.columnIndex="0"/>
+                        <TextField fx:id="purchaseDiscountField" styleClass="input-field" text="0" GridPane.rowIndex="3" GridPane.columnIndex="1"/>
+                        <TextField fx:id="stripsPerPackField" styleClass="input-field" text="1" promptText="e.g. 10" GridPane.rowIndex="3" GridPane.columnIndex="2"/>
+                    </GridPane>
+                    <CheckBox fx:id="sellByStripCheck" wrapText="true" text="Sell by strip (tablets / capsules). Leave off for syrups, injections, creams, inhalers: sold by pack only."/>
+
+                    <Label text="STOCK" styleClass="drawer-section"/>
+                    <GridPane hgap="12" vgap="4">
+                        <columnConstraints>
+                            <ColumnConstraints percentWidth="33.3"/>
+                            <ColumnConstraints percentWidth="33.3"/>
+                            <ColumnConstraints percentWidth="33.4"/>
+                        </columnConstraints>
+                        <Label fx:id="stockLabel" text="Stock (packs)" styleClass="field-label" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
+                        <Label text="Minimum stock" styleClass="field-label" GridPane.rowIndex="0" GridPane.columnIndex="1"/>
+                        <Label text="Rack" styleClass="field-label" GridPane.rowIndex="0" GridPane.columnIndex="2"/>
+                        <TextField fx:id="stockField" styleClass="input-field" text="0" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
+                        <TextField fx:id="minStockField" styleClass="input-field" text="10" GridPane.rowIndex="1" GridPane.columnIndex="1"/>
+                        <TextField fx:id="rackField" styleClass="input-field" GridPane.rowIndex="1" GridPane.columnIndex="2"/>
+
+                        <!-- Opening batch: only when adding a medicine with opening stock. Existing batches are edited in the batch list. -->
+                        <Label fx:id="expiryLabel" text="Opening expiry" styleClass="field-label" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
+                        <Label fx:id="batchLabel" text="Opening batch no." styleClass="field-label" GridPane.rowIndex="2" GridPane.columnIndex="1"/>
+                        <Label text="Tablets per pack" styleClass="field-label" GridPane.rowIndex="2" GridPane.columnIndex="2"/>
+                        <DatePicker fx:id="expiryPicker" maxWidth="Infinity" GridPane.rowIndex="3" GridPane.columnIndex="0"/>
+                        <TextField fx:id="batchField" styleClass="input-field" GridPane.rowIndex="3" GridPane.columnIndex="1"/>
+                        <TextField fx:id="packSizeField" styleClass="input-field" text="1" GridPane.rowIndex="3" GridPane.columnIndex="2"/>
+
+                        <Label text="Carton size" styleClass="field-label" GridPane.rowIndex="4" GridPane.columnIndex="0"/>
+                        <Label text="Bonus: buy" styleClass="field-label" GridPane.rowIndex="4" GridPane.columnIndex="1"/>
+                        <Label text="Bonus: free qty" styleClass="field-label" GridPane.rowIndex="4" GridPane.columnIndex="2"/>
+                        <TextField fx:id="cartonSizeField" styleClass="input-field" text="0" GridPane.rowIndex="5" GridPane.columnIndex="0"/>
+                        <TextField fx:id="bonusThresholdField" styleClass="input-field" text="0" GridPane.rowIndex="5" GridPane.columnIndex="1"/>
+                        <TextField fx:id="bonusQtyField" styleClass="input-field" text="0" GridPane.rowIndex="5" GridPane.columnIndex="2"/>
+                    </GridPane>
+                    <HBox spacing="16">
+                        <CheckBox fx:id="isFridgeCheck" text="Fridge (insulin, vaccines)"/>
+                        <CheckBox fx:id="isControlledCheck" text="Controlled drug"/>
+                    </HBox>
+                </VBox>
+            </ScrollPane>
+
+            <VBox styleClass="drawer-foot" spacing="8">
+                <Label fx:id="drawerMsg" styleClass="inline-msg, error" maxWidth="Infinity" visible="false" managed="false"/>
+                <HBox spacing="8" alignment="CENTER_LEFT">
+                    <Button fx:id="saveButton" text="Save   Ctrl+S" onAction="#handleSave" styleClass="btn-primary" defaultButton="false">
+                        <graphic><FontIcon iconLiteral="mdi2c-content-save-outline"/></graphic></Button>
+                    <Button text="Cancel   Esc" onAction="#closeDrawer" styleClass="btn-secondary"/>
+                    <Region HBox.hgrow="ALWAYS"/>
+                    <Button fx:id="deleteButton" text="Deactivate" onAction="#handleDelete" styleClass="btn-danger-sm">
+                        <graphic><FontIcon iconLiteral="mdi2d-delete-outline"/></graphic></Button>
+                </HBox>
+            </VBox>
+        </VBox>
+    </right>
+</BorderPane>

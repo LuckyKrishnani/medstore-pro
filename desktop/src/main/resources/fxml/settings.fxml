@@ -1,0 +1,311 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.geometry.Insets?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
+
+<BorderPane xmlns:fx="http://javafx.com/fxml"
+            fx:controller="com.medstore.controller.SettingsController"
+            styleClass="root-pane">
+
+    <!-- ── Header ──────────────────────────────────────────────────────── -->
+    <top>
+        <VBox styleClass="settings-header" spacing="4">
+            <HBox alignment="CENTER_LEFT" spacing="14">
+                <Label styleClass="text-2xl, text-primary"><graphic><FontIcon iconLiteral="mdi2c-cog-outline"/></graphic></Label>
+                <VBox spacing="2">
+                    <Label text="Settings" styleClass="page-title"/>
+                    <Label styleClass="text-sm, text-muted" text="Configure store, database, printer and security options"
+                          />
+                </VBox>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Label fx:id="statusLabel" styleClass="status-label, text-sm, bold"
+                      />
+            </HBox>
+        </VBox>
+    </top>
+
+    <center>
+        <ScrollPane fitToWidth="true" styleClass="scroll-pane">
+            <VBox spacing="16">
+                <VBox.margin><Insets top="16" right="24" bottom="24" left="24"/></VBox.margin>
+
+                <!-- ── Appearance (this PC) ───────────────────────────── -->
+                <VBox styleClass="settings-section">
+                    <HBox styleClass="settings-section-header" alignment="CENTER_LEFT" spacing="10">
+                        <Label styleClass="text-xl"><graphic><FontIcon iconLiteral="mdi2p-palette-outline"/></graphic></Label>
+                        <Label text="Appearance" styleClass="settings-section-title"/>
+                        <Region HBox.hgrow="ALWAYS"/>
+                        <Label styleClass="text-sm, muted" text="Saved on this PC only"/>
+                    </HBox>
+                    <VBox styleClass="pad-16-16-12-16" spacing="12">
+                        <HBox spacing="8" alignment="CENTER_LEFT">
+                            <Label text="Theme" styleClass="form-label" prefWidth="140"/>
+                            <ToggleButton fx:id="themeLight" text="Light" styleClass="chip">
+                                <graphic><FontIcon iconLiteral="mdi2w-white-balance-sunny"/></graphic></ToggleButton>
+                            <ToggleButton fx:id="themeDark" text="Dark" styleClass="chip">
+                                <graphic><FontIcon iconLiteral="mdi2w-weather-night"/></graphic></ToggleButton>
+                            <Label styleClass="text-sm, muted" text="  Changes straight away"/>
+                        </HBox>
+                        <HBox spacing="8" alignment="CENTER_LEFT">
+                            <Label text="Text &amp; screen size" styleClass="form-label" prefWidth="140"/>
+                            <ToggleButton fx:id="scale100" text="100%" styleClass="chip"/>
+                            <ToggleButton fx:id="scale115" text="115%" styleClass="chip"/>
+                            <ToggleButton fx:id="scale130" text="130%" styleClass="chip"/>
+                            <Label fx:id="scaleNote" styleClass="text-sm, muted" text="  Applies the next time the app starts"/>
+                        </HBox>
+                        <Label styleClass="text-sm, muted" wrapText="true"
+                               text="Keyboard shortcuts: press Ctrl+/ on any screen to see them all."/>
+                    </VBox>
+                </VBox>
+
+                <!-- ── Store Information ──────────────────────────────── -->
+                <VBox styleClass="settings-section">
+                    <HBox styleClass="settings-section-header" alignment="CENTER_LEFT" spacing="10">
+                        <Label styleClass="text-xl"><graphic><FontIcon iconLiteral="mdi2s-store-outline"/></graphic></Label>
+                        <Label text="Store Information" styleClass="settings-section-title"/>
+                    </HBox>
+                    <VBox styleClass="pad-16-16-8-16" spacing="0">
+                        <GridPane hgap="14" vgap="12">
+                            <columnConstraints>
+                                <ColumnConstraints minWidth="130" prefWidth="140"/>
+                                <ColumnConstraints hgrow="ALWAYS"/>
+                            </columnConstraints>
+
+                            <Label text="Store Name"     GridPane.columnIndex="0" GridPane.rowIndex="0" styleClass="form-label"/>
+                            <TextField fx:id="storeNameField"       GridPane.columnIndex="1" GridPane.rowIndex="0" styleClass="input-field"/>
+
+                            <Label text="Address"        GridPane.columnIndex="0" GridPane.rowIndex="1" styleClass="form-label"/>
+                            <TextField fx:id="storeAddressField"    GridPane.columnIndex="1" GridPane.rowIndex="1" styleClass="input-field"/>
+
+                            <Label text="Phone"          GridPane.columnIndex="0" GridPane.rowIndex="2" styleClass="form-label"/>
+                            <TextField fx:id="storePhoneField"      GridPane.columnIndex="1" GridPane.rowIndex="2" styleClass="input-field"/>
+
+                            <Label text="Email"          GridPane.columnIndex="0" GridPane.rowIndex="3" styleClass="form-label"/>
+                            <TextField fx:id="storeEmailField"      GridPane.columnIndex="1" GridPane.rowIndex="3" styleClass="input-field"/>
+
+                            <Label text="GSTIN"          GridPane.columnIndex="0" GridPane.rowIndex="4" styleClass="form-label"/>
+                            <TextField fx:id="gstinField"           GridPane.columnIndex="1" GridPane.rowIndex="4" styleClass="input-field"/>
+
+                            <Label text="Currency Symbol" GridPane.columnIndex="0" GridPane.rowIndex="5" styleClass="form-label"/>
+                            <TextField fx:id="currencyField"        GridPane.columnIndex="1" GridPane.rowIndex="5" styleClass="input-field"/>
+
+                            <Label text="Branch"         GridPane.columnIndex="0" GridPane.rowIndex="6" styleClass="form-label"/>
+                            <Label styleClass="bold" fx:id="branchLabel"   GridPane.columnIndex="1" GridPane.rowIndex="6"
+                                   text="—"/>
+
+                            <Label text="Receipt Footer" GridPane.columnIndex="0" GridPane.rowIndex="7" styleClass="form-label"/>
+                            <TextArea  fx:id="receiptFooterArea"    GridPane.columnIndex="1" GridPane.rowIndex="7" prefRowCount="2" styleClass="input-field"/>
+
+                            <Label text="Archive Path"   GridPane.columnIndex="0" GridPane.rowIndex="8" styleClass="form-label"/>
+                            <TextField fx:id="coldArchivePathField" GridPane.columnIndex="1" GridPane.rowIndex="8" styleClass="input-field"
+                                       promptText="Path for cold Parquet archives"/>
+                        </GridPane>
+                        <HBox styleClass="pad-14-0-0-0">
+                            <Button text="Save Store Info" onAction="#handleSaveStoreInfo"
+                                    styleClass="btn-settings-save"><graphic><FontIcon iconLiteral="mdi2c-content-save-outline"/></graphic></Button>
+                        </HBox>
+                    </VBox>
+                </VBox>
+
+                <!-- ── Cloud Server ──────────────────────────────────── -->
+                <VBox styleClass="settings-section">
+                    <HBox styleClass="settings-section-header-db" alignment="CENTER_LEFT" spacing="10">
+                        <Label styleClass="text-xl"><graphic><FontIcon iconLiteral="mdi2c-cloud-outline"/></graphic></Label>
+                        <Label text="Cloud Server" styleClass="settings-section-title"/>
+                    </HBox>
+                    <VBox styleClass="pad-16-16-8-16" spacing="10">
+                        <Label styleClass="text-sm, text-strong" wrapText="true"
+                               text="All branches share one cloud server. This PC only needs the server address and an internet / Wi-Fi connection — no database is installed here."/>
+                        <HBox spacing="12" alignment="CENTER_LEFT">
+                            <Label text="Server Address" styleClass="form-label" prefWidth="140"/>
+                            <TextField fx:id="apiUrlField" HBox.hgrow="ALWAYS" styleClass="input-field"
+                                       promptText="https://your-medstore-server.example.com"/>
+                        </HBox>
+                        <HBox spacing="10" alignment="CENTER_LEFT">
+                            <Button text="Test Connection" onAction="#handleTestCloud"
+                                    styleClass="btn-settings-test"><graphic><FontIcon iconLiteral="mdi2l-lan-connect"/></graphic></Button>
+                            <Button text="Save Address" onAction="#handleSaveCloud"
+                                    styleClass="btn-settings-save"><graphic><FontIcon iconLiteral="mdi2c-content-save-outline"/></graphic></Button>
+                            <Label styleClass="text-sm, bold" fx:id="cloudStatusLabel" text=""/>
+                        </HBox>
+                        <Label styleClass="text-sm, text-muted" wrapText="true"
+                               text="Backups: the cloud database is backed up automatically by the hosting provider (see the deployment guide). Use Reports → Export for Excel copies."/>
+                    </VBox>
+                </VBox>
+
+                <!-- ── Printer Settings ──────────────────────────────── -->
+                <VBox styleClass="settings-section">
+                    <HBox styleClass="settings-section-header-teal" alignment="CENTER_LEFT" spacing="10">
+                        <Label styleClass="text-xl"><graphic><FontIcon iconLiteral="mdi2p-printer"/></graphic></Label>
+                        <Label text="Printer Settings" styleClass="settings-section-title"/>
+                    </HBox>
+                    <VBox styleClass="pad-16" spacing="12">
+
+                        <!-- Enable toggle -->
+                        <HBox styleClass="bg-success-soft, pad-12-14-12-14, bgr-8, bd-success, bw-1, bdr-8" alignment="CENTER_LEFT" spacing="14">
+                            <CheckBox styleClass="text-md, bold, text-success" fx:id="printEnabledCheck" text="Enable Printing"
+                                     />
+                            <Label styleClass="text-sm, text-muted" text="(uncheck to skip print preview after billing)"
+                                  />
+                        </HBox>
+
+                        <!-- Letterhead toggle + margins -->
+                        <VBox styleClass="bg-primary-soft, pad-12-14-12-14, bgr-8, bd-border, bw-1, bdr-8" spacing="10">
+                            <HBox alignment="CENTER_LEFT" spacing="14">
+                                <CheckBox styleClass="text-md, bold, text-primary" fx:id="letterheadCheck" text="Print on Pre-Printed Letterhead"
+                                         />
+                                <Label styleClass="text-sm, text-muted" text="(hides header &amp; footer — for Darshan Drug Agency letterhead paper)"
+                                      />
+                            </HBox>
+                            <HBox alignment="CENTER_LEFT" spacing="20">
+                                <HBox alignment="CENTER_LEFT" spacing="8">
+                                    <Label styleClass="text-sm, bold, text-primary" text="Top Margin (mm):"
+                                          />
+                                    <TextField fx:id="letterheadTopField" prefWidth="60"
+                                               styleClass="input-field" promptText="e.g. 68"/>
+                                </HBox>
+                                <HBox alignment="CENTER_LEFT" spacing="8">
+                                    <Label styleClass="text-sm, bold, text-primary" text="Bottom Margin (mm):"
+                                          />
+                                    <TextField fx:id="letterheadBottomField" prefWidth="60"
+                                               styleClass="input-field" promptText="e.g. 40"/>
+                                </HBox>
+                                <Label styleClass="text-sm, text-muted" text="Increase top if content overlaps the header. Increase bottom if content overlaps the footer."
+                                       wrapText="true"/>
+                            </HBox>
+                        </VBox>
+
+                        <!-- Printer selection row -->
+                        <HBox spacing="10" alignment="CENTER_LEFT">
+                            <Label text="Thermal Printer:" styleClass="form-label" prefWidth="130"/>
+                            <ComboBox fx:id="printerCombo" prefWidth="300" styleClass="combo-box"
+                                      promptText="— Select printer —"/>
+                            <Button text="Refresh" onAction="#handleRefreshPrinters"
+                                    styleClass="btn-secondary, text-sm, pad-7-14-7-14"><graphic><FontIcon iconLiteral="mdi2r-refresh"/></graphic></Button>
+                        </HBox>
+
+                        <!-- Paper size row -->
+                        <HBox spacing="10" alignment="CENTER_LEFT">
+                            <Label text="Paper Size:" styleClass="form-label" prefWidth="130"/>
+                            <ComboBox fx:id="paperSizeCombo" prefWidth="150" styleClass="combo-box"/>
+                            <Label text="Receipt Width (chars):" styleClass="form-label"/>
+                            <TextField fx:id="receiptWidthField" prefWidth="60"
+                                       styleClass="input-field" text="48"/>
+                        </HBox>
+
+                        <!-- Action buttons -->
+                        <HBox spacing="10">
+                            <Button text="Test Print" onAction="#handleTestPrint" styleClass="btn-teal"><graphic><FontIcon iconLiteral="mdi2p-printer"/></graphic></Button>
+                            <Button text="Save Printer Settings" onAction="#handleSavePrinter"
+                                    styleClass="btn-settings-save"><graphic><FontIcon iconLiteral="mdi2c-content-save-outline"/></graphic></Button>
+                        </HBox>
+
+                        <!-- Quotation print (shared by all branches) -->
+                        <Separator/>
+                        <Label text="Quotation" styleClass="text-md, bold"><graphic><FontIcon iconLiteral="mdi2f-file-document-edit-outline"/></graphic></Label>
+                        <HBox spacing="10" alignment="CENTER_LEFT">
+                            <Label text="Default validity:" styleClass="form-label" prefWidth="130"/>
+                            <TextField fx:id="quoteDaysField" prefWidth="60" styleClass="input-field" text="15"/>
+                            <Label text="days" styleClass="form-label"/>
+                            <Label text="Signed by:" styleClass="form-label">
+                                <padding><Insets left="20"/></padding>
+                            </Label>
+                            <TextField fx:id="quoteSignatoryField" prefWidth="200" styleClass="input-field" promptText="Aneel Kumar"/>
+                        </HBox>
+                        <HBox spacing="10">
+                            <Label text="Terms (one per line):" styleClass="form-label" prefWidth="130" wrapText="true"/>
+                            <TextArea fx:id="quoteTermsArea" prefRowCount="5" wrapText="true" HBox.hgrow="ALWAYS"
+                                      promptText="{days} is replaced by the quotation's validity"/>
+                        </HBox>
+                        <HBox spacing="10" alignment="CENTER_LEFT">
+                            <Button fx:id="saveQuoteBtn" text="Save Quotation Settings" onAction="#handleSaveQuotation"
+                                    styleClass="btn-settings-save"><graphic><FontIcon iconLiteral="mdi2c-content-save-outline"/></graphic></Button>
+                            <Label fx:id="quoteNoteLabel" styleClass="text-muted, text-sm" text="Applies to every branch. Write {days} where the number of valid days should appear."/>
+                        </HBox>
+
+                    </VBox>
+                </VBox>
+
+                <!-- ── Manager Approval (admins) ─────────────────────── -->
+                <VBox fx:id="approvalSection" styleClass="settings-section" visible="false" managed="false">
+                    <HBox styleClass="settings-section-header-orange" alignment="CENTER_LEFT" spacing="10">
+                        <Label styleClass="text-xl"><graphic><FontIcon iconLiteral="mdi2s-shield-check-outline"/></graphic></Label>
+                        <Label text="Manager Approval" styleClass="settings-section-title"/>
+                    </HBox>
+                    <VBox styleClass="pad-16" spacing="10">
+                        <Label styleClass="text-sm, text-strong" wrapText="true"
+                               text="Salesmen need a manager's ID and approval PIN to edit or cancel a bill, or to give a discount above the limit. Set your own PIN here (4–8 digits)."/>
+                        <Label styleClass="bold" fx:id="pinStatusLabel"/>
+                        <HBox spacing="12" alignment="CENTER_LEFT">
+                            <Label text="Your Password" styleClass="form-label" prefWidth="140"/>
+                            <PasswordField fx:id="pinPasswordField" styleClass="input-field" prefWidth="280"/>
+                        </HBox>
+                        <HBox spacing="12" alignment="CENTER_LEFT">
+                            <Label text="New PIN" styleClass="form-label" prefWidth="140"/>
+                            <PasswordField fx:id="pinField" styleClass="input-field" prefWidth="140"/>
+                            <Label text="Confirm" styleClass="form-label"/>
+                            <PasswordField fx:id="pinConfirmField" styleClass="input-field" prefWidth="140"/>
+                        </HBox>
+                        <HBox>
+                            <Button text="Set Approval PIN" onAction="#handleSetPin" styleClass="btn-settings-warn"><graphic><FontIcon iconLiteral="mdi2n-numeric"/></graphic></Button>
+                        </HBox>
+                        <Separator/>
+                        <HBox spacing="12" alignment="CENTER_LEFT">
+                            <Label text="Max discount without approval (%)" styleClass="form-label" prefWidth="240"/>
+                            <TextField fx:id="maxDiscountField" styleClass="input-field" prefWidth="80"/>
+                            <Button fx:id="saveDiscountBtn" text="Save" onAction="#handleSaveMaxDiscount"><graphic><FontIcon iconLiteral="mdi2c-content-save-outline"/></graphic></Button>
+                        </HBox>
+                        <Label styleClass="text-sm, text-muted" fx:id="discountNoteLabel" wrapText="true"/>
+                        <HBox spacing="12" alignment="CENTER_LEFT">
+                            <Label text="Warn when selling a batch expiring within (days)" styleClass="form-label" prefWidth="240" wrapText="true"/>
+                            <TextField fx:id="nearExpiryField" styleClass="input-field" prefWidth="80"/>
+                            <Button fx:id="saveNearExpiryBtn" text="Save" onAction="#handleSaveNearExpiry"><graphic><FontIcon iconLiteral="mdi2c-content-save-outline"/></graphic></Button>
+                        </HBox>
+                        <HBox spacing="12" alignment="CENTER_LEFT">
+                            <Label text="Returns accepted for (days after the bill date)" styleClass="form-label" prefWidth="240" wrapText="true"/>
+                            <TextField fx:id="returnDaysField" styleClass="input-field" prefWidth="80"/>
+                            <Button fx:id="saveReturnDaysBtn" text="Save" onAction="#handleSaveReturnDays"><graphic><FontIcon iconLiteral="mdi2c-content-save-outline"/></graphic></Button>
+                        </HBox>
+                        <Separator/>
+                        <HBox spacing="12" alignment="CENTER_LEFT">
+                            <Label text="Hospital tax withheld, default (%)" styleClass="form-label" prefWidth="240"/>
+                            <TextField fx:id="hospWhtField" styleClass="input-field" prefWidth="80"/>
+                            <Label text="Warn on hospital dues older than (days)" styleClass="form-label"/>
+                            <TextField fx:id="hospDueDaysField" styleClass="input-field" prefWidth="80"/>
+                            <Button fx:id="saveHospBtn" text="Save" onAction="#handleSaveHospital"><graphic><FontIcon iconLiteral="mdi2c-content-save-outline"/></graphic></Button>
+                        </HBox>
+                        <Label styleClass="text-sm, text-muted" text="Income tax hospitals deduct (s.153) when a hospital has no rate of its own: 1% for pharmaceutical distributors, 5.5% for individuals / AOPs, double if not on the Active Taxpayer List. Rates change each budget: check with your tax adviser." wrapText="true"/>
+                    </VBox>
+                </VBox>
+
+                <!-- ── Change Password ───────────────────────────────── -->
+                <VBox styleClass="settings-section">
+                    <HBox styleClass="settings-section-header-orange" alignment="CENTER_LEFT" spacing="10">
+                        <Label styleClass="text-xl"><graphic><FontIcon iconLiteral="mdi2l-lock-outline"/></graphic></Label>
+                        <Label text="Change Password" styleClass="settings-section-title"/>
+                    </HBox>
+                    <VBox styleClass="pad-16" spacing="10">
+                        <HBox spacing="12" alignment="CENTER_LEFT">
+                            <Label text="Current Password" styleClass="form-label" prefWidth="140"/>
+                            <PasswordField fx:id="currentPassField" styleClass="input-field" prefWidth="280"/>
+                        </HBox>
+                        <HBox spacing="12" alignment="CENTER_LEFT">
+                            <Label text="New Password" styleClass="form-label" prefWidth="140"/>
+                            <PasswordField fx:id="newPassField" styleClass="input-field" prefWidth="280"/>
+                        </HBox>
+                        <HBox spacing="12" alignment="CENTER_LEFT">
+                            <Label text="Confirm Password" styleClass="form-label" prefWidth="140"/>
+                            <PasswordField fx:id="confirmPassField" styleClass="input-field" prefWidth="280"/>
+                        </HBox>
+                        <HBox>
+                            <Button text="Change Password" onAction="#handleChangePassword"
+                                    styleClass="btn-settings-warn"><graphic><FontIcon iconLiteral="mdi2k-key-outline"/></graphic></Button>
+                        </HBox>
+                    </VBox>
+                </VBox>
+
+            </VBox>
+        </ScrollPane>
+    </center>
+</BorderPane>

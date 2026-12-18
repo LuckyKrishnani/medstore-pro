@@ -1,0 +1,39 @@
+# Build output
+target/
+*/target/
+dependency-reduced-pom.xml
+*/dependency-reduced-pom.xml
+
+# Local / private data — never commit
+config/app.properties
+desktop/config/app.properties
+*.sql.gz
+database/*.sql
+backups/
+server/backups/
+logs/
+*/logs/
+*.log
+*.log.gz
+archive/
+.env
+server/.env
+server/bill-scans/
+server/releases/
+bill-scans/
+
+# Notes that contain real passwords or store details
+MESSAGE.TXT
+PRODUCTION_DEPLOYMENT_GUIDE.md
+functionalities/
+memory/
+
+# Editor / assistant settings
+.claude/
+.vscode/
+.idea/
+*.iml
+
+# Release builds and signing (the private key must never be committed)
+dist/
+*private*.key

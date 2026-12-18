@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.geometry.Insets?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
+
+<BorderPane xmlns:fx="http://javafx.com/fxml"
+            fx:controller="com.medstore.controller.TablePrintPreviewController"
+            prefWidth="780" prefHeight="640"
+            styleClass="root-pane">
+
+    <!-- Title bar -->
+    <top>
+        <HBox styleClass="page-header" alignment="CENTER_LEFT" spacing="12">
+            <Label text="Print Preview" styleClass="page-title"><graphic><FontIcon iconLiteral="mdi2p-printer"/></graphic></Label>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Label text="Review before printing" styleClass="shortcut-hint, text-muted, text-sm"
+                  />
+        </HBox>
+    </top>
+
+    <!-- Preview pane (scrollable, white paper look) -->
+    <center>
+        <ScrollPane fitToWidth="true" styleClass="scroll-pane">
+            <VBox styleClass="paper, pad-24-28-24-28" fx:id="previewPane" spacing="0" alignment="TOP_CENTER">
+
+                <!-- Store header -->
+                <VBox styleClass="pad-0-0-12-0, bd-transparent_transparent_primary_transparent, bw-0-0-2-0" alignment="CENTER" spacing="3">
+                    <Label styleClass="text-xl, bold, text-primary" fx:id="storeNameLabel"
+                          />
+                    <Label fx:id="storeAddressLabel" styleClass="preview-meta"/>
+                    <Label fx:id="storePhoneLabel"   styleClass="preview-meta"/>
+                </VBox>
+
+                <!-- Report title + meta -->
+                <VBox styleClass="pad-10-0-10-0, bd-transparent_transparent_border_transparent, bw-0-0-1-0" alignment="CENTER" spacing="4">
+                    <Label styleClass="text-lg, bold, text-primary" fx:id="titleLabel"
+                          />
+                    <Label styleClass="text-sm, text-muted" fx:id="dateRangeLabel"
+                          />
+                    <Label styleClass="text-sm, text-muted, italic" fx:id="generatedLabel"
+                          />
+                </VBox>
+
+                <!-- Data table (columns populated dynamically) -->
+                <TableView fx:id="previewTable" VBox.vgrow="ALWAYS"
+                           styleClass="data-table">
+                    <VBox.margin><Insets top="14" bottom="10"/></VBox.margin>
+                </TableView>
+
+                <!-- Row count / summary -->
+                <Label styleClass="text-sm, text-muted, italic" fx:id="summaryLabel"
+                      />
+            </VBox>
+        </ScrollPane>
+    </center>
+
+    <!-- Action buttons -->
+    <bottom>
+        <HBox styleClass="bg-app, pad-14, bd-border_transparent_transparent_transparent, bw-1-0-0-0" spacing="12" alignment="CENTER">
+            <Button fx:id="printButton" text="Confirm &amp; Print"
+                    onAction="#handlePrint" styleClass="btn-success"
+                    prefWidth="190"><graphic><FontIcon iconLiteral="mdi2p-printer"/></graphic></Button>
+            <Button text="Close"
+                    onAction="#handleCancel" styleClass="btn-danger-sm"
+                    prefWidth="120"><graphic><FontIcon iconLiteral="mdi2c-close"/></graphic></Button>
+        </HBox>
+    </bottom>
+</BorderPane>

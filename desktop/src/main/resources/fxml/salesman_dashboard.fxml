@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.geometry.Insets?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
+
+<BorderPane xmlns:fx="http://javafx.com/fxml"
+            fx:id="shellRoot"
+            fx:controller="com.medstore.controller.SalesmanDashboardController"
+            styleClass="root-pane">
+
+    <!-- ── TOP BAR ──────────────────────────────────────────────────────── -->
+    <top>
+        <HBox styleClass="topbar, shell-topbar" alignment="CENTER_LEFT" spacing="12">
+            <Label fx:id="pageTitle" text="Dashboard" styleClass="shell-title" minWidth="120"/>
+            <Button onAction="#openPalette" styleClass="shell-search"
+                    text="Search screens or medicines…" prefWidth="340" minWidth="44"
+                    maxWidth="Infinity" HBox.hgrow="SOMETIMES">
+                <graphic><FontIcon iconLiteral="mdi2m-magnify"/></graphic>
+                <tooltip><Tooltip text="Ctrl+K — go to a screen or look up a medicine.&#10;F1 Billing · F2 Inventory (from any screen) · F5 Refresh (on the dashboard)"/></tooltip>
+            </Button>
+            <Label text="Ctrl+K" styleClass="kbd" minWidth="-Infinity"/>
+            <Region HBox.hgrow="ALWAYS" minWidth="8"/>
+            <Label fx:id="branchLabel" styleClass="topbar-badge" minWidth="-Infinity">
+                <graphic><FontIcon iconLiteral="mdi2s-storefront-outline"/></graphic>
+            </Label>
+            <Separator styleClass="prefh-28" orientation="VERTICAL"/>
+            <HBox styleClass="user-chip" alignment="CENTER_LEFT" spacing="8" minWidth="-Infinity">
+                <Label styleClass="user-avatar"><graphic><FontIcon iconLiteral="mdi2a-account-circle-outline"/></graphic></Label>
+                <VBox spacing="0" alignment="CENTER_LEFT">
+                    <Label fx:id="welcomeLabel" styleClass="user-name" minWidth="-Infinity"/>
+                    <Label fx:id="counterLabel" styleClass="user-role" minWidth="-Infinity"/>
+                </VBox>
+            </HBox>
+            <Button text="Logout" onAction="#handleLogout" styleClass="btn-logout-top"><graphic><FontIcon iconLiteral="mdi2p-power"/></graphic></Button>
+        </HBox>
+    </top>
+
+    <!-- ── SIDEBAR ──────────────────────────────────────────────────────── -->
+    <left>
+        <VBox fx:id="sidebarNav" styleClass="sidebar" spacing="2" prefWidth="215">
+            <HBox styleClass="sidebar-brand" alignment="CENTER_LEFT" spacing="10">
+                <Label styleClass="sidebar-brand-icon"><graphic><FontIcon iconLiteral="mdi2m-medical-bag"/></graphic></Label>
+                <VBox spacing="0">
+                    <Label text="Darshan Medical" styleClass="sidebar-brand-name"/>
+                    <Label text="MedStore Pro" styleClass="sidebar-logo-sub"/>
+                </VBox>
+            </HBox>
+
+            <Label text="MAIN MENU" styleClass="sidebar-section"/>
+
+            <Button fx:id="homeButton" text="Dashboard" onAction="#showDashboard" styleClass="sidebar-btn" maxWidth="Infinity"><graphic><FontIcon iconLiteral="mdi2v-view-dashboard-outline"/></graphic></Button>
+            <Button text="POS Billing" onAction="#openBilling" styleClass="sidebar-btn" userData="billing.fxml" maxWidth="Infinity"><graphic><FontIcon iconLiteral="mdi2r-receipt"/></graphic></Button>
+            <Button text="Inventory"  onAction="#openInventory" styleClass="sidebar-btn" userData="inventory.fxml" maxWidth="Infinity"><graphic><FontIcon iconLiteral="mdi2p-pill"/></graphic></Button>
+            <Button text="Bill Lookup" onAction="#openBillLookup" styleClass="sidebar-btn" userData="bill_lookup.fxml" maxWidth="Infinity"><graphic><FontIcon iconLiteral="mdi2c-clipboard-text-outline"/></graphic></Button>
+            <Region VBox.vgrow="ALWAYS"/>
+
+            <Label styleClass="text-sm, fg-sidebar-faint, pad-0-0-12-14" fx:id="versionLabel" text="Darshan Medical"/>
+            <Label styleClass="text-sm, fg-sidebar-faint, pad-0-0-12-14" text="Software created by Lucky"/>
+        </VBox>
+    </left>
+
+    <!-- ── CONTENT ───────────────────────────────────────────────────────── -->
+    <center>
+        <VBox spacing="0" styleClass="dashboard-bg">
+
+            <!-- Page heading -->
+            <HBox styleClass="pad-20-24-12-24" alignment="CENTER_LEFT" spacing="10">
+                <VBox spacing="2">
+                    <Label text="Salesman Dashboard" styleClass="dash-page-title"/>
+                    <Label styleClass="text-sm, text-muted" fx:id="subTitleLabel"
+                           text="Welcome — ready to serve customers"
+                          />
+                </VBox>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Button text="Refresh" onAction="#refreshDashboard"
+                        styleClass="btn-secondary, text-sm, pad-6-14-6-14"><graphic><FontIcon iconLiteral="mdi2r-refresh"/></graphic></Button>
+            </HBox>
+
+            <!-- ── Stat cards ─────────────────────────────────────────── -->
+            <HBox styleClass="pad-0-24-20-24" spacing="16">
+
+                <VBox styleClass="dash-card-green" HBox.hgrow="ALWAYS">
+                    <HBox alignment="CENTER_LEFT" spacing="10">
+                        <Label styleClass="text-2xl"><graphic><FontIcon iconLiteral="mdi2c-cash"/></graphic></Label>
+                        <VBox spacing="2">
+                            <Label text="TODAY'S SALES" styleClass="dash-card-label"/>
+                            <Label fx:id="todaySalesLabel" text="Rs. 0.00" styleClass="dash-card-value-green"/>
+                        </VBox>
+                    </HBox>
+                </VBox>
+
+                <VBox styleClass="dash-card-sm-indigo" HBox.hgrow="ALWAYS">
+                    <Label text="BILLS TODAY" styleClass="dash-card-label"/>
+                    <Label fx:id="todayBillsLabel" text="0" styleClass="dash-card-value-sm"/>
+                </VBox>
+
+                <VBox styleClass="dash-card-sm-warn" HBox.hgrow="ALWAYS">
+                    <Label text="LOW STOCK" styleClass="dash-card-label"/>
+                    <Label fx:id="lowStockLabel" text="0" styleClass="dash-card-value-warn"/>
+                </VBox>
+
+                <VBox styleClass="dash-card-sm-indigo" HBox.hgrow="ALWAYS">
+                    <Label text="COUNTER STATUS" styleClass="dash-card-label"/>
+                    <Label styleClass="text-lg, bold, text-muted" fx:id="counterStatusLabel" text="Checking..."
+                          />
+                </VBox>
+
+            </HBox>
+
+            <!-- ── Quick Actions ─────────────────────────────────────── -->
+            <HBox styleClass="pad-0-24-10-24" alignment="CENTER_LEFT" spacing="10">
+                <Label text="Quick Actions" styleClass="dash-section-label"/>
+            </HBox>
+
+            <HBox styleClass="pad-0-24-20-24" spacing="14">
+
+                <Button text="POS Billing"
+                        onAction="#openBilling"
+                        styleClass="quick-tile-blue"
+                        HBox.hgrow="ALWAYS" maxWidth="Infinity"><graphic><FontIcon iconLiteral="mdi2r-receipt"/></graphic></Button>
+
+                <Button text="Inventory"
+                        onAction="#openInventory"
+                        styleClass="quick-tile-green"
+                        HBox.hgrow="ALWAYS" maxWidth="Infinity"><graphic><FontIcon iconLiteral="mdi2p-pill"/></graphic></Button>
+
+                <Button text="Bill Lookup"
+                        onAction="#openBillLookup"
+                        styleClass="quick-tile-indigo"
+                        HBox.hgrow="ALWAYS" maxWidth="Infinity"><graphic><FontIcon iconLiteral="mdi2m-magnify"/></graphic></Button>
+
+            </HBox>
+
+        </VBox>
+    </center>
+</BorderPane>

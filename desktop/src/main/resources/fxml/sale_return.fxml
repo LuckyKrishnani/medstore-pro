@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.geometry.Insets?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
+
+<!-- Sale return: only with the bill, within the return period, uncut and undamaged strips/packs.
+     Every rule is checked again on the server. -->
+<BorderPane xmlns:fx="http://javafx.com/fxml"
+            fx:controller="com.medstore.controller.SaleReturnController"
+            styleClass="root-pane">
+
+    <top>
+        <HBox styleClass="screen-header-blue" alignment="CENTER_LEFT" spacing="14">
+            <Label styleClass="screen-header-icon, text-xl"><graphic><FontIcon iconLiteral="mdi2u-undo-variant"/></graphic></Label>
+            <VBox spacing="2">
+                <Label text="Sale Return" styleClass="screen-header-title"/>
+                <Label fx:id="policyLabel" text="Only with the bill, within 7 days, uncut and undamaged strips or packs"
+                       styleClass="screen-header-sub"/>
+            </VBox>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Label fx:id="statusLabel" text="" styleClass="billing-status"/>
+        </HBox>
+    </top>
+
+    <center>
+        <SplitPane dividerPositions="0.36" orientation="HORIZONTAL" styleClass="split-pane">
+
+            <!-- ════ LEFT: Return History ════ -->
+            <VBox spacing="0">
+                <HBox styleClass="panel-toolbar" spacing="8" alignment="CENTER_LEFT">
+                    <Label text="Return History" styleClass="section-title"/>
+                    <Region HBox.hgrow="ALWAYS"/>
+                    <TextField fx:id="historySearchField" promptText="Search…" prefWidth="150" styleClass="input-field"/>
+                </HBox>
+                <TableView fx:id="historyTable" VBox.vgrow="ALWAYS" styleClass="data-table">
+                    <columnResizePolicy><TableView fx:constant="CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN"/></columnResizePolicy>
+                    <columns>
+                        <TableColumn fx:id="hColNumber"   text="RET #"    minWidth="80"/>
+                        <TableColumn fx:id="hColDate"     text="Date"     minWidth="80"/>
+                        <TableColumn fx:id="hColInvoice"  text="Bill"     minWidth="70"/>
+                        <TableColumn fx:id="hColTotal"    text="Refund"   minWidth="70" styleClass="col-amount"/>
+                        <TableColumn fx:id="hColRefund"   text="Method"   minWidth="60"/>
+                    </columns>
+                    <placeholder><Label styleClass="text-muted" text="No returns yet."/></placeholder>
+                </TableView>
+            </VBox>
+
+            <!-- ════ RIGHT: New return (scrolls; the refund and Save stay visible) ════ -->
+            <BorderPane>
+                <center>
+                    <ScrollPane fitToWidth="true" styleClass="page-scroll">
+                        <VBox spacing="10" styleClass="form-pad">
+
+                            <!-- Step 1: the bill (there is no other way in) -->
+                            <Label text="1. Scan or enter the bill number" styleClass="section-title"/>
+                            <HBox spacing="6" alignment="CENTER_LEFT" styleClass="lookup-bar">
+                                <FontIcon iconLiteral="mdi2b-barcode-scan"/>
+                                <TextField fx:id="billField" promptText="Bill number (scan the receipt)"
+                                           onAction="#handleLoadBill" styleClass="input-field" HBox.hgrow="ALWAYS"/>
+                                <Button text="Load bill" onAction="#handleLoadBill" styleClass="btn-primary"/>
+                            </HBox>
+                            <Label fx:id="billInfoLabel" wrapText="true" styleClass="muted"/>
+
+                            <!-- Step 2: lines of the bill -->
+                            <Label text="2. Choose what is coming back" styleClass="section-title"/>
+                            <TableView fx:id="linesTable" prefHeight="200" minHeight="140" styleClass="data-table">
+                                <columnResizePolicy><TableView fx:constant="CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN"/></columnResizePolicy>
+                                <columns>
+                                    <TableColumn fx:id="lColName"     text="Medicine"   minWidth="160"/>
+                                    <TableColumn fx:id="lColSold"     text="Sold"       minWidth="70"/>
+                                    <TableColumn fx:id="lColReturned" text="Returned"   minWidth="70"/>
+                                    <TableColumn fx:id="lColLeft"     text="Can return" minWidth="80"/>
+                                    <TableColumn fx:id="lColPaid"     text="Paid each"  minWidth="70" styleClass="col-amount"/>
+                                </columns>
+                                <placeholder><Label styleClass="text-muted" text="Load a bill to see its lines."/></placeholder>
+                            </TableView>
+                            <HBox spacing="8">
+                                <Button fx:id="returnLineButton" text="Return this line…" onAction="#handleReturnLine"
+                                        styleClass="btn-danger" disable="true"><graphic><FontIcon iconLiteral="mdi2p-plus"/></graphic></Button>
+                                <Label text="Double-click a line. Each line needs the condition check." styleClass="muted"/>
+                            </HBox>
+
+                            <!-- Step 3: this return -->
+                            <Label text="3. This return" styleClass="section-title"/>
+                            <TableView fx:id="itemsTable" prefHeight="150" minHeight="110" styleClass="data-table">
+                                <columnResizePolicy><TableView fx:constant="CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN"/></columnResizePolicy>
+                                <columns>
+                                    <TableColumn fx:id="iColName"  text="Medicine" minWidth="160"/>
+                                    <TableColumn fx:id="iColQty"   text="Qty"      minWidth="70"/>
+                                    <TableColumn fx:id="iColBatch" text="Batch"    minWidth="80"/>
+                                    <TableColumn fx:id="iColTotal" text="Refund"   minWidth="70" styleClass="col-amount"/>
+                                </columns>
+                                <placeholder><Label styleClass="text-muted" text="Nothing added yet."/></placeholder>
+                            </TableView>
+                            <HBox alignment="CENTER_RIGHT">
+                                <Button text="Remove selected" onAction="#handleRemoveItem" styleClass="btn-danger-sm"><graphic><FontIcon iconLiteral="mdi2c-close"/></graphic></Button>
+                            </HBox>
+
+                            <HBox spacing="10">
+                                <VBox spacing="4" HBox.hgrow="ALWAYS">
+                                    <Label text="Reason" styleClass="form-label"/>
+                                    <TextField fx:id="reasonField" promptText="e.g. wrong medicine, doctor changed the prescription"
+                                               styleClass="input-field"/>
+                                </VBox>
+                                <VBox spacing="4">
+                                    <Label text="Refund as" styleClass="form-label"/>
+                                    <ComboBox fx:id="refundMethodCombo" prefWidth="130"/>
+                                </VBox>
+                            </HBox>
+                        </VBox>
+                    </ScrollPane>
+                </center>
+
+                <!-- Fixed footer: refund and actions always on screen -->
+                <bottom>
+                    <HBox styleClass="action-footer" spacing="10" alignment="CENTER_LEFT">
+                        <VBox spacing="0" HBox.hgrow="ALWAYS">
+                            <Label text="Refund (from what was paid on the bill)" styleClass="muted"/>
+                            <Label fx:id="totalLabel" text="Rs. 0.00" styleClass="grand-total-value, text-danger"/>
+                        </VBox>
+                        <Button text="Clear" onAction="#handleNewReturn" styleClass="btn-secondary"><graphic><FontIcon iconLiteral="mdi2c-close"/></graphic></Button>
+                        <Button fx:id="saveButton" text="Save return" onAction="#handleSaveReturn" styleClass="btn-danger" disable="true"><graphic><FontIcon iconLiteral="mdi2c-content-save-outline"/></graphic></Button>
+                    </HBox>
+                </bottom>
+            </BorderPane>
+        </SplitPane>
+    </center>
+</BorderPane>

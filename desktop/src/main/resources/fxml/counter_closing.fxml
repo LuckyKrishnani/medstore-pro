@@ -1,0 +1,261 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.geometry.Insets?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
+
+<BorderPane xmlns:fx="http://javafx.com/fxml"
+            fx:controller="com.medstore.controller.CounterClosingController"
+            styleClass="root-pane">
+
+    <!-- Header -->
+    <top>
+        <VBox styleClass="screen-header-purple" spacing="6">
+            <HBox alignment="CENTER_LEFT" spacing="14">
+                <Label styleClass="screen-header-icon, text-xl"><graphic><FontIcon iconLiteral="mdi2l-lock-outline"/></graphic></Label>
+                <VBox spacing="2">
+                    <Label text="Counter Closing" styleClass="screen-header-title"/>
+                    <Label fx:id="subHeadLabel"
+                           text="End-of-day closing for this counter"
+                           styleClass="screen-header-sub"/>
+                </VBox>
+                <Region HBox.hgrow="ALWAYS"/>
+                <!-- Counter status badge -->
+                <Label styleClass="text-sm, bold, pill, pill-ok" fx:id="counterStatusBadge" text="● OPEN"
+                       />
+                <Label styleClass="text-md, bold, text-strong" fx:id="dateLabel"
+                       />
+            </HBox>
+
+            <!-- Counter selector + Shift selector row -->
+            <HBox styleClass="pad-2-0-0-36" spacing="20" alignment="CENTER_LEFT">
+                <Label styleClass="text-sm, muted" text="Counter:"/>
+                <ComboBox styleClass="text-sm" fx:id="counterSelectCombo" prefWidth="110"
+                         />
+                <Label styleClass="text-sm, muted" text="Shift:"/>
+                <ToggleButton styleClass="text-sm, clickable, pad-4-14-4-14, bgr-20-0-0-20" fx:id="morningToggle" text="Morning"><graphic><FontIcon iconLiteral="mdi2w-weather-sunset-up"/></graphic></ToggleButton>
+                <ToggleButton styleClass="text-sm, clickable, pad-4-14-4-14, bgr-0-20-20-0" fx:id="nightToggle"   text="Night Shift"><graphic><FontIcon iconLiteral="mdi2w-weather-night"/></graphic></ToggleButton>
+            </HBox>
+        </VBox>
+    </top>
+
+    <center>
+        <ScrollPane styleClass="bg-app, scroll-bg-app, bd-transparent" fitToWidth="true" hbarPolicy="NEVER">
+            <VBox styleClass="pad-16-20-16-20" spacing="16">
+
+                <!-- ── OPEN COUNTER panel (shown when counter is closed) ─── -->
+                <VBox styleClass="bg-success-soft, pad-22-20-22-20, bgr-12, bd-success, bw-2, bdr-12" fx:id="openCounterPanel" managed="false" visible="false"
+                      spacing="14" alignment="CENTER">
+                    <Label styleClass="text-xl, bold, text-success" text="Counter is Closed"
+                          ><graphic><FontIcon iconLiteral="mdi2l-lock-open-variant-outline"/></graphic></Label>
+                    <Label styleClass="text-md, text-success" fx:id="openCounterInfoLabel"
+                           text="Select shift and click Open Counter to begin."
+                          />
+                    <HBox spacing="10" alignment="CENTER">
+                        <ToggleButton styleClass="text-sm, clickable, pad-7-18-7-18, bgr-20-0-0-20" fx:id="openMorningToggle" text="Open Morning Shift"><graphic><FontIcon iconLiteral="mdi2w-weather-sunset-up"/></graphic></ToggleButton>
+                        <ToggleButton styleClass="text-sm, clickable, pad-7-18-7-18, bgr-0-20-20-0" fx:id="openNightToggle"   text="Open Night Shift"><graphic><FontIcon iconLiteral="mdi2w-weather-night"/></graphic></ToggleButton>
+                    </HBox>
+                    <Button fx:id="openCounterBtn" text="Open Counter"
+                            onAction="#handleOpenCounter" styleClass="btn-open-counter"><graphic><FontIcon iconLiteral="mdi2l-lock-open-variant-outline"/></graphic></Button>
+                </VBox>
+
+                <!-- ── CLOSING FORM (shown when counter is open) ─────────── -->
+                <VBox fx:id="closingFormPanel" spacing="16">
+
+                    <!-- ── Sales Summary ────────────────────────────────── -->
+                    <TitledPane text="Sales Summary (Today)" expanded="true"
+                                collapsible="false" styleClass="titled-pane"><graphic><FontIcon iconLiteral="mdi2c-chart-bar"/></graphic>
+                        <GridPane styleClass="pad-10" hgap="20" vgap="10">
+                            <columnConstraints>
+                                <ColumnConstraints prefWidth="180"/>
+                                <ColumnConstraints prefWidth="160"/>
+                                <ColumnConstraints prefWidth="180"/>
+                                <ColumnConstraints prefWidth="160"/>
+                            </columnConstraints>
+
+                            <Label text="Total Bills"    styleClass="form-label" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
+                            <Label fx:id="totalBillsLbl" text="0"               styleClass="preview-invoice-no"
+                                   GridPane.rowIndex="0" GridPane.columnIndex="1"/>
+
+                            <Label text="Total Sales"    styleClass="form-label" GridPane.rowIndex="0" GridPane.columnIndex="2"/>
+                            <Label styleClass="text-lg, bold, text-success" fx:id="totalSalesLbl" text="Rs. 0.00"
+                                  
+                                   GridPane.rowIndex="0" GridPane.columnIndex="3"/>
+
+                            <Label text="Total Discounts" styleClass="form-label" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
+                            <Label fx:id="totalDiscLbl"   text="Rs. 0.00" styleClass="preview-val"
+                                   GridPane.rowIndex="1" GridPane.columnIndex="1"/>
+
+                            <Label text="Cash Sales"      styleClass="form-label" GridPane.rowIndex="1" GridPane.columnIndex="2"/>
+                            <Label fx:id="cashSalesLbl"   text="Rs. 0.00" styleClass="preview-val"
+                                   GridPane.rowIndex="1" GridPane.columnIndex="3"/>
+
+                            <Label text="Easypaisa Sales" styleClass="form-label" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
+                            <Label fx:id="cardSalesLbl"   text="Rs. 0.00" styleClass="preview-val"
+                                   GridPane.rowIndex="2" GridPane.columnIndex="1"/>
+
+                            <Label text="" styleClass="form-label" GridPane.rowIndex="2" GridPane.columnIndex="2"/>
+                            <Label fx:id="upiSalesLbl"    text="" styleClass="preview-val"
+                                   GridPane.rowIndex="2" GridPane.columnIndex="3"/>
+
+                            <Label text="Credit Sales"    styleClass="form-label" GridPane.rowIndex="3" GridPane.columnIndex="0"/>
+                            <Label fx:id="creditSalesLbl" text="Rs. 0.00" styleClass="preview-val"
+                                   GridPane.rowIndex="3" GridPane.columnIndex="1"/>
+                        </GridPane>
+                    </TitledPane>
+
+                    <!-- ── Udhar Summary ─────────────────────────────────── -->
+                    <TitledPane text="Udhar (Credit) Summary" expanded="true"
+                                collapsible="false" styleClass="titled-pane"><graphic><FontIcon iconLiteral="mdi2n-notebook-outline"/></graphic>
+                        <VBox styleClass="pad-10" spacing="10">
+                            <HBox spacing="0">
+                                <VBox styleClass="dash-card-sm-danger, bg-danger-soft, pad-12-16-12-16, bgr-10-0-0-10, bd-danger, bw-1" HBox.hgrow="ALWAYS" spacing="4">
+                                    <Label styleClass="text-sm, text-danger, bold" text="TODAY'S CREDIT SALES"
+                                          />
+                                    <Label styleClass="text-xl, bold, text-danger" fx:id="udharNewCreditLbl" text="Rs. 0.00"
+                                          />
+                                    <Label styleClass="text-sm, text-danger" fx:id="udharNewCreditCountLbl" text="0 bills"
+                                          />
+                                </VBox>
+                                <VBox styleClass="dash-card-sm-indigo, bg-success-soft, pad-12-16-12-16, bd-success, bw-1-1-1-0" HBox.hgrow="ALWAYS" spacing="4">
+                                    <Label styleClass="text-sm, text-success, bold" text="TODAY'S PAYMENTS RECEIVED"
+                                          />
+                                    <Label styleClass="text-xl, bold, text-success" fx:id="udharPaidTodayLbl" text="Rs. 0.00"
+                                          />
+                                    <Label styleClass="text-sm, text-success" fx:id="udharPaidCountLbl" text="0 receipts"
+                                          />
+                                </VBox>
+                                <VBox styleClass="bg-warning-soft, pad-12-16-12-16, bd-warning, bw-1-1-1-0" HBox.hgrow="ALWAYS" spacing="4">
+                                    <Label styleClass="text-sm, text-warning, bold" text="NET UDHAR CHANGE TODAY"
+                                          />
+                                    <Label styleClass="text-xl, bold, text-warning" fx:id="udharNetChangeLbl" text="Rs. 0.00"
+                                          />
+                                    <Label styleClass="text-sm, text-warning" text="(credit added − received)"
+                                          />
+                                </VBox>
+                                <VBox styleClass="bg-primary-soft, pad-12-16-12-16, bgr-0-10-10-0, bd-border, bw-1-1-1-0" HBox.hgrow="ALWAYS" spacing="4">
+                                    <Label styleClass="text-sm, text-primary, bold" text="TOTAL OUTSTANDING"
+                                          />
+                                    <Label styleClass="text-xl, bold, text-primary" fx:id="udharTotalOutstandingLbl" text="Rs. 0.00"
+                                          />
+                                    <Label styleClass="text-sm, text-primary" fx:id="udharOutstandingCustomersLbl" text="0 customers"
+                                          />
+                                </VBox>
+                            </HBox>
+                            <Label styleClass="text-sm, bold, text-strong" text="Payments collected today:"
+                                  />
+                            <TableView fx:id="udharPaymentsTable" prefHeight="130" styleClass="data-table">
+                                <columns>
+                                    <TableColumn fx:id="upColTime"     text="Time"        prefWidth="110"/>
+                                    <TableColumn fx:id="upColCustomer" text="Customer"    prefWidth="160"/>
+                                    <TableColumn fx:id="upColAmount"   text="Amount"      prefWidth="100"/>
+                                    <TableColumn fx:id="upColMode"     text="Mode"        prefWidth="80"/>
+                                    <TableColumn fx:id="upColBy"       text="Received By" prefWidth="120"/>
+                                    <TableColumn fx:id="upColNotes"    text="Notes"       prefWidth="160"/>
+                                </columns>
+                                <placeholder>
+                                    <Label styleClass="text-muted, text-sm" text="No Udhar payments collected today."
+                                          />
+                                </placeholder>
+                            </TableView>
+                        </VBox>
+                    </TitledPane>
+
+                    <!-- ── Cash Count ─────────────────────────────────────── -->
+                    <TitledPane text="Cash Count" expanded="true"
+                                collapsible="false" styleClass="titled-pane"><graphic><FontIcon iconLiteral="mdi2c-cash"/></graphic>
+                        <GridPane styleClass="pad-10" hgap="20" vgap="10">
+                            <columnConstraints>
+                                <ColumnConstraints prefWidth="200"/>
+                                <ColumnConstraints prefWidth="200"/>
+                                <ColumnConstraints prefWidth="200"/>
+                                <ColumnConstraints prefWidth="200"/>
+                            </columnConstraints>
+
+                            <Label text="Opening Balance (Rs.)" styleClass="form-label"
+                                   GridPane.rowIndex="0" GridPane.columnIndex="0"/>
+                            <TextField fx:id="openingField" text="0.00" prefWidth="180"
+                                       styleClass="input-field" promptText="Enter opening cash"
+                                       GridPane.rowIndex="0" GridPane.columnIndex="1"/>
+
+                            <Label text="+ Cash Sales" styleClass="form-label"
+                                   GridPane.rowIndex="0" GridPane.columnIndex="2"/>
+                            <Label fx:id="cashSalesCalcLbl" text="Rs. 0.00" styleClass="preview-val"
+                                   GridPane.rowIndex="0" GridPane.columnIndex="3"/>
+
+                            <Label text="= Expected Cash" styleClass="form-label, bold"
+                                  
+                                   GridPane.rowIndex="1" GridPane.columnIndex="0"/>
+                            <Label styleClass="text-md, bold, text-primary" fx:id="expectedCashLbl" text="Rs. 0.00"
+                                  
+                                   GridPane.rowIndex="1" GridPane.columnIndex="1"/>
+
+                            <Label text="Actual Cash in Drawer (Rs.)" styleClass="form-label"
+                                   GridPane.rowIndex="2" GridPane.columnIndex="0"/>
+                            <TextField fx:id="actualCashField" text="0.00" prefWidth="180"
+                                       styleClass="input-field" promptText="Count and enter cash"
+                                       GridPane.rowIndex="2" GridPane.columnIndex="1"/>
+
+                            <Label text="Difference" styleClass="form-label, bold"
+                                  
+                                   GridPane.rowIndex="2" GridPane.columnIndex="2"/>
+                            <Label styleClass="text-md, bold" fx:id="differenceLbl" text="Rs. 0.00"
+                                  
+                                   GridPane.rowIndex="2" GridPane.columnIndex="3"/>
+                        </GridPane>
+                    </TitledPane>
+
+                    <!-- ── Notes ──────────────────────────────────────────── -->
+                    <TitledPane text="Notes / Remarks" expanded="false" styleClass="titled-pane"><graphic><FontIcon iconLiteral="mdi2p-pencil-box-outline"/></graphic>
+                        <TextArea fx:id="notesArea" promptText="Optional remarks for this closing…"
+                                  prefHeight="80" wrapText="true" styleClass="input-field, text-sm"
+                                 />
+                    </TitledPane>
+
+                    <!-- Already-closed banner -->
+                    <HBox styleClass="bg-success-soft, pad-10-16-10-16, bgr-8, bd-success, bw-1, bdr-8" fx:id="alreadyClosedBanner" managed="false" visible="false"
+                          alignment="CENTER" spacing="10">
+                        <Label styleClass="text-xl"><graphic><FontIcon iconLiteral="mdi2c-check-circle-outline"/></graphic></Label>
+                        <Label styleClass="text-md, bold, text-success" fx:id="alreadyClosedLabel"
+                               text="Counter already closed today."
+                              />
+                    </HBox>
+
+                </VBox>
+
+                <!-- ── History ────────────────────────────────────────────── -->
+                <TitledPane text="All Counter Records (Admin View — Every Cashier)" expanded="true" styleClass="titled-pane"><graphic><FontIcon iconLiteral="mdi2c-clipboard-text-outline"/></graphic>
+                    <TableView fx:id="historyTable" prefHeight="280" styleClass="data-table">
+                        <columns>
+                            <TableColumn fx:id="hColDate"    text="Date"         prefWidth="100"/>
+                            <TableColumn fx:id="hColShift"   text="Shift"        prefWidth="80"/>
+                            <TableColumn fx:id="hColCounter" text="Counter"      prefWidth="72"/>
+                            <TableColumn fx:id="hColUser"    text="Cashier"      prefWidth="120"/>
+                            <TableColumn fx:id="hColBills"   text="Bills"        prefWidth="50"/>
+                            <TableColumn fx:id="hColSales"   text="Total Sales"  prefWidth="110"/>
+                            <TableColumn fx:id="hColCash"    text="Actual Cash"  prefWidth="110"/>
+                            <TableColumn fx:id="hColDiff"    text="Difference"   prefWidth="100"/>
+                            <TableColumn fx:id="hColTime"    text="Closed At"    prefWidth="130"/>
+                        </columns>
+                        <placeholder>
+                            <Label styleClass="text-muted" text="No counter closings recorded yet."
+                                  />
+                        </placeholder>
+                    </TableView>
+                </TitledPane>
+
+                <Label fx:id="statusLabel" styleClass="status-label"/>
+            </VBox>
+        </ScrollPane>
+    </center>
+
+    <!-- Action bar -->
+    <bottom>
+        <HBox styleClass="bg-app, pad-12-20-12-20, bd-border_transparent_transparent_transparent, bw-1-0-0-0" spacing="12" alignment="CENTER_RIGHT">
+            <Button fx:id="recalcBtn"    text="Recalculate"    onAction="#handleRecalculate" styleClass="btn-secondary"><graphic><FontIcon iconLiteral="mdi2r-refresh"/></graphic></Button>
+            <Button fx:id="savePrintBtn" text="Save &amp; Print" onAction="#handleSaveAndPrint" styleClass="btn-success" prefWidth="170"><graphic><FontIcon iconLiteral="mdi2p-printer"/></graphic></Button>
+            <Button fx:id="saveBtn"      text="Save Only"       onAction="#handleSaveOnly"    styleClass="btn-secondary" prefWidth="130"><graphic><FontIcon iconLiteral="mdi2c-content-save-outline"/></graphic></Button>
+            <Button text="Close"                                  onAction="#handleClose"       styleClass="btn-danger-sm" prefWidth="100"><graphic><FontIcon iconLiteral="mdi2c-close"/></graphic></Button>
+        </HBox>
+    </bottom>
+</BorderPane>

@@ -1,0 +1,271 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.geometry.Insets?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
+
+<BorderPane xmlns:fx="http://javafx.com/fxml"
+            fx:controller="com.medstore.controller.PurchaseAnalyticsController"
+            styleClass="root-pane">
+
+    <!-- ── HEADER ── -->
+    <top>
+        <HBox styleClass="screen-header-blue" alignment="CENTER_LEFT" spacing="14">
+            <Label styleClass="screen-header-icon, text-xl"><graphic><FontIcon iconLiteral="mdi2c-chart-bar"/></graphic></Label>
+            <VBox spacing="2">
+                <Label text="Purchase Analytics" styleClass="screen-header-title"/>
+                <Label text="Smart search • Distributor totals • Medicine-wise analysis • Expiry tracking"
+                       styleClass="screen-header-sub"/>
+            </VBox>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Label fx:id="statusLabel" text="" styleClass="billing-status"/>
+        </HBox>
+    </top>
+
+    <center>
+        <ScrollPane fitToWidth="true" fitToHeight="true" styleClass="page-scroll">
+        <VBox spacing="0">
+
+            <!-- ── SUMMARY CARDS ── -->
+            <HBox styleClass="pad-10-14-8-14, bg-primary-soft" spacing="10">
+                <!-- Card: Total Invoices -->
+                <VBox styleClass="stat-card" alignment="CENTER" prefWidth="175" spacing="4">
+                    <Label styleClass="text-sm, text-muted" text="Total Invoices"><graphic><FontIcon iconLiteral="mdi2c-clipboard-text-outline"/></graphic></Label>
+                    <Label styleClass="text-2xl, bold, text-primary" fx:id="cardTotalInvoices" text="0"
+                          />
+                    <Label styleClass="text-sm, text-muted" fx:id="cardMonthCount" text="this month: 0"
+                          />
+                </VBox>
+                <!-- Card: Total Amount -->
+                <VBox styleClass="stat-card" alignment="CENTER" prefWidth="200" spacing="4">
+                    <Label styleClass="text-sm, text-muted" text="Total Purchase"><graphic><FontIcon iconLiteral="mdi2c-cash-multiple"/></graphic></Label>
+                    <Label styleClass="text-xl, bold, text-success" fx:id="cardTotalAmount" text="₨ 0"
+                          />
+                    <Label styleClass="text-sm, text-muted" fx:id="cardAvgInvoice" text="avg: ₨ 0"
+                          />
+                </VBox>
+                <!-- Card: This Month -->
+                <VBox styleClass="stat-card" alignment="CENTER" prefWidth="200" spacing="4">
+                    <Label styleClass="text-sm, text-muted" text="This Month"><graphic><FontIcon iconLiteral="mdi2c-calendar-month-outline"/></graphic></Label>
+                    <Label styleClass="text-xl, bold, text-warning" fx:id="cardThisMonth" text="₨ 0"
+                          />
+                    <Label styleClass="text-sm, text-muted" text="current month purchases"/>
+                </VBox>
+                <!-- Card: Top Distributor -->
+                <VBox styleClass="stat-card" alignment="CENTER" HBox.hgrow="ALWAYS" spacing="4">
+                    <Label styleClass="text-sm, text-muted" text="Top Distributor"><graphic><FontIcon iconLiteral="mdi2f-factory"/></graphic></Label>
+                    <Label styleClass="text-lg, bold, text-primary, text-overrun-ellipsis, wrap-text-false" fx:id="cardTopDistributor" text="—"/>
+                    <Label styleClass="text-sm, text-muted" text="by invoice count"/>
+                </VBox>
+                <!-- Card: Expiry Alert -->
+                <VBox styleClass="stat-card, bg-warning-soft, bd-border, bw-1, bdr-8, bgr-8" alignment="CENTER" prefWidth="160" spacing="4">
+                    <Label styleClass="text-sm, text-warning" text="Expiring ≤30d"><graphic><FontIcon iconLiteral="mdi2a-alert-outline"/></graphic></Label>
+                    <Label styleClass="text-2xl, bold, text-warning" fx:id="cardExpiring" text="0"
+                          />
+                    <Label styleClass="text-sm, text-muted" text="batches to watch"/>
+                </VBox>
+            </HBox>
+
+            <!-- ── FILTER BAR ── -->
+            <HBox styleClass="pad-8-14-8-14, bg-primary-soft, bd-border, bw-0-0-1-0" spacing="8" alignment="CENTER_LEFT">
+                <!-- Universal search -->
+                <TextField fx:id="searchField" promptText="Search medicine, distributor, company, batch, invoice, date…"
+                           prefWidth="320" styleClass="input-field, text-sm, pad-6-12-6-12"/>
+                <!-- Date from -->
+                <Label styleClass="text-sm, text-muted" text="From:"/>
+                <DatePicker fx:id="fromDate" prefWidth="130"/>
+                <!-- Date to -->
+                <Label styleClass="text-sm, text-muted" text="To:"/>
+                <DatePicker fx:id="toDate" prefWidth="130"/>
+                <!-- Quick date buttons -->
+                <Button fx:id="btnToday"     text="Today"      onAction="#setToday"     styleClass="quick-btn"/>
+                <Button fx:id="btnThisWeek"  text="Week"       onAction="#setThisWeek"  styleClass="quick-btn"/>
+                <Button fx:id="btnThisMonth" text="Month"      onAction="#setThisMonth" styleClass="quick-btn"/>
+                <Button fx:id="btnThisYear"  text="Year"       onAction="#setThisYear"  styleClass="quick-btn"/>
+                <Button fx:id="btnAllTime"   text="All"        onAction="#setAllTime"   styleClass="quick-btn"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Button text="Refresh"  onAction="#loadAll"     styleClass="btn-secondary"><graphic><FontIcon iconLiteral="mdi2r-refresh"/></graphic></Button>
+                <Button text="Excel"    onAction="#exportExcel" styleClass="btn-secondary"><graphic><FontIcon iconLiteral="mdi2d-download"/></graphic></Button>
+                <Button text="Print"    onAction="#exportPdf"   styleClass="btn-primary"><graphic><FontIcon iconLiteral="mdi2p-printer"/></graphic></Button>
+            </HBox>
+
+            <!-- ── TABS ── -->
+            <TabPane styleClass="tab-min-width-140px" minHeight="260" fx:id="tabPane" VBox.vgrow="ALWAYS" tabClosingPolicy="UNAVAILABLE">
+
+                <!-- ═══ TAB 1: ALL PURCHASES ═══ -->
+                <Tab text="All Purchases" fx:id="tabAll"><graphic><FontIcon iconLiteral="mdi2c-clipboard-text-outline"/></graphic>
+                    <VBox spacing="0">
+                        <TableView fx:id="allTable" VBox.vgrow="ALWAYS" styleClass="data-table">
+                            <columns>
+                                <TableColumn fx:id="aColNum"       text="Invoice #"      prefWidth="110"/>
+                                <TableColumn fx:id="aColDate"      text="Date"           prefWidth="95"/>
+                                <TableColumn fx:id="aColSupplier"  text="Distributor"    prefWidth="170"/>
+                                <TableColumn fx:id="aColRef"       text="Invoice Ref"    prefWidth="110"/>
+                                <TableColumn fx:id="aColItems"     text="Items"          prefWidth="55"/>
+                                <TableColumn fx:id="aColSubtotal"  text="Subtotal"       prefWidth="95"/>
+                                <TableColumn fx:id="aColDisc"      text="Disc"           prefWidth="70"/>
+                                <TableColumn fx:id="aColTotal"     text="Total ₨"        prefWidth="100"/>
+                                <TableColumn fx:id="aColPaid"      text="Paid ₨"         prefWidth="95"/>
+                                <TableColumn fx:id="aColBalance"   text="Balance"        prefWidth="95"/>
+                                <TableColumn fx:id="aColStatus"    text="Status"         prefWidth="80"/>
+                                <TableColumn fx:id="aColPayment"   text="Payment"        prefWidth="75"/>
+                            </columns>
+                            <placeholder>
+                                <Label styleClass="text-muted, text-md" text="No purchases found. Adjust filters or date range."
+                                      />
+                            </placeholder>
+                        </TableView>
+                        <!-- Bottom status bar -->
+                        <HBox styleClass="bg-app, pad-6-14-6-14, bd-border, bw-1-0-0-0"
+                              alignment="CENTER_LEFT" spacing="20">
+                            <Label styleClass="text-sm, text-muted" fx:id="allCountLabel" text="0 invoices"
+                                  />
+                            <Region HBox.hgrow="ALWAYS"/>
+                            <Label styleClass="text-sm, text-muted" text="Total:"/>
+                            <Label styleClass="text-sm, bold, text-success" fx:id="allTotalLabel" text="₨ 0"
+                                  />
+                            <Label styleClass="text-sm, text-muted" text="  Paid:"/>
+                            <Label styleClass="text-sm, bold, text-primary" fx:id="allPaidLabel" text="₨ 0"
+                                  />
+                            <Label styleClass="text-sm, text-muted" text="  Balance:"/>
+                            <Label styleClass="text-sm, bold, text-danger" fx:id="allBalanceLabel" text="₨ 0"
+                                  />
+                        </HBox>
+                    </VBox>
+                </Tab>
+
+                <!-- ═══ TAB 2: BY DISTRIBUTOR ═══ -->
+                <Tab text="By Distributor" fx:id="tabDist"><graphic><FontIcon iconLiteral="mdi2f-factory"/></graphic>
+                    <VBox spacing="0">
+                        <TableView fx:id="distTable" VBox.vgrow="ALWAYS" styleClass="data-table">
+                            <columns>
+                                <TableColumn fx:id="dColName"     text="Distributor"     prefWidth="220"/>
+                                <TableColumn fx:id="dColInvoices" text="Invoices"        prefWidth="75"/>
+                                <TableColumn fx:id="dColTotal"    text="Total ₨"         prefWidth="130"/>
+                                <TableColumn fx:id="dColPaid"     text="Paid ₨"          prefWidth="130"/>
+                                <TableColumn fx:id="dColBalance"  text="Balance ₨"       prefWidth="130"/>
+                                <TableColumn fx:id="dColLast"     text="Last Invoice"    prefWidth="110"/>
+                                <TableColumn fx:id="dColTop"      text="Top Medicine"    prefWidth="200"/>
+                            </columns>
+                            <placeholder>
+                                <Label styleClass="text-muted" text="No distributor data for selected period."
+                                      />
+                            </placeholder>
+                        </TableView>
+                        <HBox styleClass="bg-app, pad-6-14-6-14, bd-border, bw-1-0-0-0"
+                              alignment="CENTER_LEFT" spacing="20">
+                            <Label styleClass="text-sm, text-muted" fx:id="distCountLabel" text="0 distributors"
+                                  />
+                            <Region HBox.hgrow="ALWAYS"/>
+                            <Label styleClass="text-sm, text-muted" text="Grand Total:"/>
+                            <Label styleClass="text-sm, bold, text-success" fx:id="distTotalLabel" text="₨ 0"
+                                  />
+                        </HBox>
+                    </VBox>
+                </Tab>
+
+                <!-- ═══ TAB 3: BY MEDICINE ═══ -->
+                <Tab text="By Medicine" fx:id="tabMed"><graphic><FontIcon iconLiteral="mdi2p-pill"/></graphic>
+                    <VBox spacing="0">
+                        <!-- Medicine sub-search -->
+                        <HBox styleClass="pad-6-10-6-10, bg-primary-soft"
+                              spacing="8" alignment="CENTER_LEFT">
+                            <TextField fx:id="medSearchField" promptText="Filter medicine…"
+                                       prefWidth="250" styleClass="input-field, pad-4-10-4-10"/>
+                        </HBox>
+                        <TableView fx:id="medTable" VBox.vgrow="ALWAYS" styleClass="data-table">
+                            <columns>
+                                <TableColumn fx:id="mColName"     text="Medicine"        prefWidth="220"/>
+                                <TableColumn fx:id="mColCompany"  text="Company"         prefWidth="150"/>
+                                <TableColumn fx:id="mColQty"      text="Total Packs"     prefWidth="95"/>
+                                <TableColumn fx:id="mColBonus"    text="Bonus Packs"     prefWidth="90"/>
+                                <TableColumn fx:id="mColAmount"   text="Total ₨"         prefWidth="110"/>
+                                <TableColumn fx:id="mColAvgPrice" text="Avg TP"          prefWidth="90"/>
+                                <TableColumn fx:id="mColCount"    text="Purchases"       prefWidth="80"/>
+                                <TableColumn fx:id="mColBatch"    text="Last Batch"      prefWidth="100"/>
+                                <TableColumn fx:id="mColExpiry"   text="Last Expiry"     prefWidth="95"/>
+                            </columns>
+                            <placeholder>
+                                <Label styleClass="text-muted" text="No medicine data for selected period."
+                                      />
+                            </placeholder>
+                        </TableView>
+                        <HBox styleClass="bg-app, pad-6-14-6-14, bd-border, bw-1-0-0-0"
+                              alignment="CENTER_LEFT" spacing="20">
+                            <Label styleClass="text-sm, text-muted" fx:id="medCountLabel" text="0 medicines"
+                                  />
+                            <Region HBox.hgrow="ALWAYS"/>
+                            <Label styleClass="text-sm, text-muted" text="Total Spend:"/>
+                            <Label styleClass="text-sm, bold, text-success" fx:id="medTotalLabel" text="₨ 0"
+                                  />
+                        </HBox>
+                    </VBox>
+                </Tab>
+
+                <!-- ═══ TAB 4: EXPIRY ALERTS ═══ -->
+                <Tab text="Expiry Alerts" fx:id="tabExpiry"><graphic><FontIcon iconLiteral="mdi2a-alert-outline"/></graphic>
+                    <VBox spacing="0">
+                        <HBox styleClass="pad-6-10-6-10, bg-warning-soft"
+                              spacing="10" alignment="CENTER_LEFT">
+                            <Label styleClass="text-sm" text="Show items expiring within:"/>
+                            <Button text="30 Days"  onAction="#expiry30"  styleClass="quick-btn"/>
+                            <Button text="60 Days"  onAction="#expiry60"  styleClass="quick-btn"/>
+                            <Button text="90 Days"  onAction="#expiry90"  styleClass="quick-btn"/>
+                            <Button text="6 Months" onAction="#expiry180" styleClass="quick-btn"/>
+                            <Button text="1 Year"   onAction="#expiry365" styleClass="quick-btn"/>
+                        </HBox>
+                        <TableView fx:id="expiryTable" VBox.vgrow="ALWAYS" styleClass="data-table">
+                            <columns>
+                                <TableColumn fx:id="eColMed"      text="Medicine"        prefWidth="250"/>
+                                <TableColumn fx:id="eColBatch"    text="Batch"           prefWidth="110"/>
+                                <TableColumn fx:id="eColExpiry"   text="Expiry Date"     prefWidth="110"/>
+                                <TableColumn fx:id="eColDays"     text="Days Left"       prefWidth="90"/>
+                                <TableColumn fx:id="eColQty"      text="Quantity"        prefWidth="90"/>
+                                <TableColumn fx:id="eColSupplier" text="Distributor"     prefWidth="200"/>
+                                <TableColumn fx:id="eColStatus"   text="Status"          prefWidth="100"/>
+                            </columns>
+                            <placeholder>
+                                <Label styleClass="text-success, text-md" text="No items expiring in this period. Stock is safe."
+                                      />
+                            </placeholder>
+                        </TableView>
+                        <HBox styleClass="pad-6-14-6-14, bg-warning-soft, bd-warning, bw-1-0-0-0"
+                              alignment="CENTER_LEFT" spacing="20">
+                            <Label styleClass="text-sm, text-warning" fx:id="expiryCountLabel" text="0 batches"
+                                  />
+                            <Region HBox.hgrow="ALWAYS"/>
+                            <Label styleClass="text-sm, text-danger, bold" fx:id="expiryCriticalLabel" text=""
+                                  />
+                        </HBox>
+                    </VBox>
+                </Tab>
+
+                <!-- ═══ TAB 5: MONTHLY TRENDS ═══ -->
+                <Tab text="Monthly Trends" fx:id="tabTrends"><graphic><FontIcon iconLiteral="mdi2c-chart-line"/></graphic>
+                    <VBox spacing="0">
+                        <HBox styleClass="pad-6-10-6-10, bg-primary-soft"
+                              spacing="10" alignment="CENTER_LEFT">
+                            <Label styleClass="text-sm" text="Year:"/>
+                            <ComboBox fx:id="yearCombo" prefWidth="100"/>
+                        </HBox>
+                        <TableView fx:id="trendsTable" VBox.vgrow="ALWAYS" styleClass="data-table">
+                            <columns>
+                                <TableColumn fx:id="tColMonth"   text="Month"        prefWidth="150"/>
+                                <TableColumn fx:id="tColCount"   text="Invoices"     prefWidth="100"/>
+                                <TableColumn fx:id="tColAmount"  text="Total ₨"      prefWidth="160"/>
+                                <TableColumn fx:id="tColBar"     text="Trend"        prefWidth="300"/>
+                            </columns>
+                            <placeholder>
+                                <Label styleClass="text-muted" text="No data for selected year."
+                                      />
+                            </placeholder>
+                        </TableView>
+                    </VBox>
+                </Tab>
+
+            </TabPane>
+        </VBox>
+        </ScrollPane>
+    </center>
+
+</BorderPane>

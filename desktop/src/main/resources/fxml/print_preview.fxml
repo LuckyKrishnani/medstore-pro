@@ -1,0 +1,194 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.scene.image.ImageView?>
+<?import javafx.geometry.Insets?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
+
+<!--
+  Thermal Receipt Print Preview (80 mm paper)
+  Width 330 px ≈ 80 mm at 96 dpi
+  Font: Courier New 12 px throughout
+-->
+<BorderPane styleClass="bg-surface-alt" xmlns:fx="http://javafx.com/fxml"
+            fx:controller="com.medstore.controller.PrintPreviewController"
+            prefWidth="420" prefHeight="720">
+
+    <!-- ── Title bar (UI chrome, not printed) ─────────────────────────── -->
+    <top>
+        <HBox styleClass="bg-sidebar, pad-10-16-10-16" alignment="CENTER_LEFT" spacing="12">
+            <Label styleClass="text-md, bold, text-white" text="Thermal Receipt Preview"
+                  ><graphic><FontIcon iconLiteral="mdi2p-printer"/></graphic></Label>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Label styleClass="text-sm, text-muted" text="80 mm paper"
+                  />
+        </HBox>
+    </top>
+
+    <!-- ── Receipt paper area ─────────────────────────────────────────── -->
+    <center>
+        <ScrollPane styleClass="bg-surface-alt, vp-surface-alt, bd-transparent" fitToWidth="false" hbarPolicy="AS_NEEDED">
+            <VBox styleClass="pad-20-0-20-0" alignment="CENTER">
+
+                <!-- ══ Paper (white) ══ -->
+                <VBox styleClass="paper, pad-14-12-18-12, shadow-sm" fx:id="previewPane"
+                      prefWidth="330" maxWidth="330" minWidth="330"
+                      spacing="0" alignment="TOP_CENTER">
+
+                    <!-- Store name -->
+                    <Label styleClass="mono, text-md, bold, text-black, align-center" fx:id="storeNameLabel" maxWidth="306" wrapText="true"
+                           alignment="CENTER"
+                          />
+
+                    <!-- Address -->
+                    <Label styleClass="mono, text-sm, text-black, align-center" fx:id="storeAddressLabel" maxWidth="306" wrapText="true"
+                           alignment="CENTER"
+                          />
+
+                    <!-- Phone -->
+                    <Label styleClass="mono, text-sm, text-black, align-center, pad-0-0-4-0" fx:id="storePhoneLabel" maxWidth="306"
+                           alignment="CENTER"/>
+
+                    <Label styleClass="mono, text-sm, text-black" text="================================"
+                          />
+
+                    <!-- Invoice meta rows -->
+                    <HBox>
+                        <Label styleClass="mono, text-sm, bold, text-black" text="Invoice : " prefWidth="80"
+                              />
+                        <Label styleClass="mono, text-sm, bold, text-black" fx:id="invoiceLabel"
+                              />
+                    </HBox>
+                    <HBox>
+                        <Label styleClass="mono, text-sm, text-black" text="Date    : " prefWidth="80"
+                              />
+                        <Label styleClass="mono, text-sm, text-black" fx:id="dateLabel"
+                              />
+                    </HBox>
+                    <HBox>
+                        <Label styleClass="mono, text-sm, text-black" text="Customer: " prefWidth="80"
+                              />
+                        <Label styleClass="mono, text-sm, text-black" fx:id="custLabel" maxWidth="220" wrapText="true"
+                              />
+                    </HBox>
+                    <HBox>
+                        <Label styleClass="mono, text-sm, text-black" text="Cashier : " prefWidth="80"
+                              />
+                        <Label styleClass="mono, text-sm, text-black" fx:id="cashierLabel"
+                              />
+                    </HBox>
+                    <HBox styleClass="pad-0-0-4-0">
+                        <Label styleClass="mono, text-sm, text-black" text="Payment : " prefWidth="80"
+                              />
+                        <Label styleClass="mono, text-sm, text-black" fx:id="paymentLabel"
+                              />
+                    </HBox>
+
+                    <!-- Column header row — widths MUST match buildItemRow() in controller -->
+                    <!-- Name is on its own line; this header covers only the detail columns -->
+                    <HBox styleClass="pad-2-0-2-0">
+                        <Label styleClass="mono, text-sm, bold, text-black, align-right" text="Qty" prefWidth="40" minWidth="40"
+                              />
+                        <Label styleClass="mono, text-sm, bold, text-black, align-center" text="L/P" prefWidth="36" minWidth="36"
+                              />
+                        <Label styleClass="mono, text-sm, bold, text-black, align-right" text="Unit Price" prefWidth="72" minWidth="72"
+                              />
+                        <Label styleClass="mono, text-sm, bold, text-black, align-right" text="Disc%" prefWidth="44" minWidth="44"
+                              />
+                        <Label styleClass="mono, text-sm, bold, text-black, align-right" text="Total" prefWidth="80" minWidth="80"
+                              />
+                    </HBox>
+
+                    <Label styleClass="mono, text-sm, text-black" text="--------------------------------"
+                          />
+
+                    <!-- ─ Item rows built dynamically in controller ─ -->
+                    <VBox styleClass="pad-2-0-2-0" fx:id="itemsVBox" spacing="2"/>
+
+                    <Label styleClass="mono, text-sm, text-black, pad-2-0-0-0" text="--------------------------------"/>
+
+                    <!-- Subtotals -->
+                    <HBox>
+                        <Region HBox.hgrow="ALWAYS"/>
+                        <Label styleClass="mono, text-sm, text-black" text="Subtotal : " prefWidth="90"
+                              />
+                        <Label styleClass="mono, text-sm, text-black, align-right" fx:id="subtotalLabel" prefWidth="110" alignment="CENTER_RIGHT"
+                              />
+                    </HBox>
+                    <HBox>
+                        <Region HBox.hgrow="ALWAYS"/>
+                        <Label styleClass="mono, text-sm, text-black" text="Discount : " prefWidth="90"
+                              />
+                        <Label styleClass="mono, text-sm, text-black, align-right" fx:id="discLabel" prefWidth="110" alignment="CENTER_RIGHT"
+                              />
+                    </HBox>
+                    <HBox>
+                        <Region HBox.hgrow="ALWAYS"/>
+                        <Label styleClass="mono, text-sm, text-black" text="Tax      : " prefWidth="90"
+                              />
+                        <Label styleClass="mono, text-sm, text-black, align-right" fx:id="taxLabel" prefWidth="110" alignment="CENTER_RIGHT"
+                              />
+                    </HBox>
+
+                    <Label styleClass="mono, text-sm, text-black, pad-2-0-2-0" text="================================"/>
+
+                    <!-- TOTAL (big) -->
+                    <HBox styleClass="pad-2-0-2-0" alignment="CENTER_RIGHT">
+                        <Label styleClass="mono, text-lg, bold, text-black" text="TOTAL : " prefWidth="90"
+                              />
+                        <Label styleClass="mono, text-lg, bold, text-black, align-right" fx:id="totalLabel" prefWidth="140" alignment="CENTER_RIGHT"
+                              />
+                    </HBox>
+
+                    <Label styleClass="mono, text-sm, text-black, pad-0-0-2-0" text="================================"/>
+
+                    <!-- Paid / Change -->
+                    <HBox>
+                        <Region HBox.hgrow="ALWAYS"/>
+                        <Label styleClass="mono, text-sm, text-black" text="Paid     : " prefWidth="90"
+                              />
+                        <Label styleClass="mono, text-sm, text-black, align-right" fx:id="paidLabel" prefWidth="110" alignment="CENTER_RIGHT"
+                              />
+                    </HBox>
+                    <HBox styleClass="pad-0-0-6-0">
+                        <Region HBox.hgrow="ALWAYS"/>
+                        <Label styleClass="mono, text-sm, text-black" text="Change   : " prefWidth="90"
+                              />
+                        <Label styleClass="mono, text-sm, text-black, align-right" fx:id="changeLabel" prefWidth="110" alignment="CENTER_RIGHT"
+                              />
+                    </HBox>
+
+                    <Label styleClass="mono, text-sm, text-black" text="--------------------------------"
+                          />
+
+                    <!-- Barcode -->
+                    <VBox styleClass="pad-6-0-2-0" alignment="CENTER">
+                        <ImageView fx:id="barcodeImage" fitWidth="280" fitHeight="64"
+                                   preserveRatio="true"/>
+                        <Label styleClass="mono, text-sm, text-black, align-center" fx:id="barcodeLabel" alignment="CENTER"/>
+                    </VBox>
+
+                    <Label styleClass="mono, text-sm, text-black, pad-2-0-4-0" text="--------------------------------"/>
+
+                    <!-- Footer -->
+                    <Label styleClass="mono, text-sm, italic, text-black, align-center" fx:id="footerLabel" maxWidth="306" wrapText="true"
+                           alignment="CENTER"
+                          />
+
+                </VBox>
+            </VBox>
+        </ScrollPane>
+    </center>
+
+    <!-- ── Action buttons (UI chrome, not printed) ────────────────────── -->
+    <bottom>
+        <HBox styleClass="pad-12, bg-sidebar, bd-border_transparent_transparent_transparent, bw-1-0-0-0" spacing="12" alignment="CENTER">
+            <Button fx:id="printButton" text="Confirm &amp; Print"
+                    onAction="#handlePrint" styleClass="btn-success"
+                    prefWidth="190"><graphic><FontIcon iconLiteral="mdi2p-printer"/></graphic></Button>
+            <Button text="Cancel"
+                    onAction="#handleCancel" styleClass="btn-danger-sm"
+                    prefWidth="120"><graphic><FontIcon iconLiteral="mdi2c-close"/></graphic></Button>
+        </HBox>
+    </bottom>
+</BorderPane>

@@ -1,0 +1,498 @@
+package com.medstore.controller;
+
+import com.medstore.util.Styles;
+import com.medstore.config.AppConfig;
+import com.medstore.dao.SettingsDAO;
+import com.medstore.remote.Remote;
+import com.medstore.service.AuthService;
+import com.medstore.service.PrintService;
+import com.medstore.util.AlertUtil;
+import com.medstore.util.SessionManager;
+import javafx.application.Platform;
+import javafx.collections.FXCollections;
+import javafx.fxml.FXML;
+import javafx.scene.control.*;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+public class SettingsController {
+
+    private static final Logger log = LoggerFactory.getLogger(SettingsController.class);
+
+    // ── Store info (shared by all branches, stored on the cloud server) ───────
+    @FXML private TextField storeNameField;
+    @FXML private TextField storeAddressField;
+    @FXML private TextField storePhoneField;
+    @FXML private TextField storeEmailField;
+    @FXML private TextField gstinField;
+    @FXML private TextField currencyField;
+    @FXML private TextArea  receiptFooterArea;
+    @FXML private Label     branchLabel;
+    @FXML private TextField coldArchivePathField;
+
+    // ── Cloud server ──────────────────────────────────────────────────────────
+    @FXML private TextField apiUrlField;
+    @FXML private Label     cloudStatusLabel;
+
+    // ── Printer (local to this PC) ────────────────────────────────────────────
+    @FXML private CheckBox         printEnabledCheck;
+    @FXML private CheckBox         letterheadCheck;
+    @FXML private TextField        letterheadTopField;
+    @FXML private TextField        letterheadBottomField;
+    @FXML private ComboBox<String> printerCombo;
+    @FXML private ComboBox<String> paperSizeCombo;
+    @FXML private TextField        receiptWidthField;
+
+    // ── Password change ───────────────────────────────────────────────────────
+    @FXML private PasswordField currentPassField;
+    @FXML private PasswordField newPassField;
+    @FXML private PasswordField confirmPassField;
+
+    @FXML private Label statusLabel;
+
+    // Manager approval
+    @FXML private javafx.scene.layout.VBox approvalSection;
+    @FXML private Label         pinStatusLabel;
+    @FXML private PasswordField pinPasswordField;
+    @FXML private PasswordField pinField;
+    @FXML private PasswordField pinConfirmField;
+    @FXML private TextField     maxDiscountField;
+    @FXML private TextField     nearExpiryField;
+    @FXML private TextField     returnDaysField;
+    @FXML private Button        saveNearExpiryBtn;
+    @FXML private Button        saveReturnDaysBtn;
+    @FXML private TextField     hospWhtField, hospDueDaysField;
+    @FXML private Button        saveHospBtn;
+    @FXML private TextField     quoteDaysField;
+    @FXML private TextField     quoteSignatoryField;
+    @FXML private TextArea      quoteTermsArea;
+    @FXML private Button        saveQuoteBtn;
+    @FXML private Label         quoteNoteLabel;
+    @FXML private Button        saveDiscountBtn;
+    @FXML private Label         discountNoteLabel;
+
+
+    // ── Appearance (this PC only) ─────────────────────────────────────────────
+    @FXML private ToggleButton themeLight, themeDark, scale100, scale115, scale130;
+    @FXML private Label        scaleNote;
+
+    private void initAppearance() {
+        ToggleGroup tg = new ToggleGroup();
+        themeLight.setToggleGroup(tg);
+        themeDark.setToggleGroup(tg);
+        (com.medstore.util.Theme.isDark() ? themeDark : themeLight).setSelected(true);
+        tg.selectedToggleProperty().addListener((o, was, now) -> {
+            if (now == null) { was.setSelected(true); return; }      // keep one selected
+            com.medstore.util.Theme.setDark(now == themeDark);
+        });
+
+        ToggleGroup sg = new ToggleGroup();
+        ToggleButton[] btns = {scale100, scale115, scale130};
+        int current = com.medstore.util.Theme.scalePercent();
+        for (int i = 0; i < btns.length; i++) {
+            btns[i].setToggleGroup(sg);
+            btns[i].setUserData(com.medstore.util.Theme.SCALES[i]);
+            if (com.medstore.util.Theme.SCALES[i] == current) btns[i].setSelected(true);
+        }
+        sg.selectedToggleProperty().addListener((o, was, now) -> {
+            if (now == null) { was.setSelected(true); return; }
+            int pct = (Integer) now.getUserData();
+            com.medstore.util.Theme.setScalePercent(pct);
+            scaleNote.setText(pct == current ? "  Applies the next time the app starts"
+                                             : "  Saved — close and reopen the app to apply " + pct + "%");
+            scaleNote.getStyleClass().remove("text-primary");
+            if (pct != current) scaleNote.getStyleClass().add("text-primary");
+        });
+    }
+    private final PrintService printService = new PrintService();
+    private final AuthService  authService  = new AuthService();
+    private final SettingsDAO  settingsDAO  = new SettingsDAO();
+
+    @FXML
+    public void initialize() {
+        initAppearance();
+        loadFromConfig();
+        loadPrinters();
+        apiUrlField.setText(AppConfig.getApiUrl());
+        loadStoreInfoFromServer();
+        initApproval();
+        initQuotation();
+    }
+
+    private void loadFromConfig() {
+        storeNameField.setText(AppConfig.get("store_name", "MedStore Pro"));
+        storeAddressField.setText(AppConfig.get("store_address", ""));
+        storePhoneField.setText(AppConfig.get("store_phone", ""));
+        storeEmailField.setText(AppConfig.get("store_email", ""));
+        gstinField.setText(AppConfig.get("gstin", ""));
+        currencyField.setText(AppConfig.get("currency_symbol", "Rs."));
+        receiptFooterArea.setText(AppConfig.get("receipt_footer", "Thank you!"));
+        String code = AppConfig.getActiveBranchCode();
+        branchLabel.setText(SessionManager.branchLabel(code) + "   (set by your login)");
+        coldArchivePathField.setText(AppConfig.getColdArchivePath());
+    }
+
+    /** Server values win over the local cache so every branch prints the same header. */
+    private void loadStoreInfoFromServer() {
+        new Thread(() -> {
+            try {
+                Map<String, String> s = settingsDAO.getAll();
+                Platform.runLater(() -> {
+                    setIfPresent(storeNameField,    s.get("store_name"));
+                    setIfPresent(storeAddressField, s.get("store_address"));
+                    setIfPresent(storePhoneField,   s.get("store_phone"));
+                    setIfPresent(gstinField,        s.get("gstin"));
+                    setIfPresent(currencyField,     s.get("currency_symbol"));
+                    if (s.get("receipt_footer") != null) receiptFooterArea.setText(s.get("receipt_footer"));
+                    maxDiscountField.setText(s.getOrDefault("max_discount_percent", "10"));
+                    nearExpiryField.setText(s.getOrDefault("near_expiry_days", "30"));
+                    returnDaysField.setText(s.getOrDefault("return.days", "7"));
+                    hospWhtField.setText(s.getOrDefault("hospital_wht_rate", "1"));
+                    hospDueDaysField.setText(s.getOrDefault("hospital_max_due_days", "120"));
+                    quoteDaysField.setText(s.getOrDefault(com.medstore.service.QuotationPrintService.KEY_VALID_DAYS, "15"));
+                    String signatory = s.get(com.medstore.service.QuotationPrintService.KEY_SIGNATORY);
+                    quoteSignatoryField.setText(signatory == null || signatory.isBlank() ? com.medstore.service.QuotationPrintService.DEFAULT_SIGNATORY : signatory);
+                    String terms = s.get(com.medstore.service.QuotationPrintService.KEY_TERMS);
+                    quoteTermsArea.setText(terms == null || terms.isBlank() ? com.medstore.service.QuotationPrintService.DEFAULT_TERMS : terms);
+                });
+            } catch (Exception e) {
+                log.warn("Could not load store settings from server: {}", e.getMessage());
+            }
+        }, "settings-load").start();
+    }
+
+    private static void setIfPresent(TextField f, String v) { if (v != null) f.setText(v); }
+
+    private void loadPrinters() {
+        printEnabledCheck.setSelected(Boolean.parseBoolean(AppConfig.get("print_enabled", "true")));
+        letterheadCheck.setSelected(Boolean.parseBoolean(AppConfig.get("print_on_letterhead", "false")));
+        letterheadTopField.setText(AppConfig.get("letterhead.top.mm", "68"));
+        letterheadBottomField.setText(AppConfig.get("letterhead.bottom.mm", "40"));
+        paperSizeCombo.setItems(FXCollections.observableArrayList("A4", "A5", "Thermal 80mm", "Thermal 58mm"));
+        paperSizeCombo.setValue(AppConfig.get("print_paper_size", "A4"));
+        receiptWidthField.setText(AppConfig.get("printer.receipt.width", "48"));
+        try {
+            List<String> printers = printService.getAvailablePrinters();
+            printerCombo.setItems(FXCollections.observableArrayList(printers));
+            String saved = AppConfig.get("thermal_printer_name", "");
+            if (!saved.isEmpty() && printers.contains(saved)) printerCombo.setValue(saved);
+            else if (!printers.isEmpty()) printerCombo.setValue(printers.get(0));
+        } catch (Exception e) {
+            log.warn("Could not enumerate printers: {}", e.getMessage());
+        }
+    }
+
+    @FXML
+    private void handleSaveStoreInfo() {
+        Map<String, String> values = new LinkedHashMap<>();
+        values.put("store_name",      storeNameField.getText().trim());
+        values.put("store_address",   storeAddressField.getText().trim());
+        values.put("store_phone",     storePhoneField.getText().trim());
+        values.put("gstin",           gstinField.getText().trim());
+        values.put("currency_symbol", currencyField.getText().trim());
+        values.put("receipt_footer",  receiptFooterArea.getText().trim());
+
+        // Local cache (used by receipts when offline-printing headers)
+        values.forEach(AppConfig::set);
+        AppConfig.set("store_email", storeEmailField.getText().trim());
+        AppConfig.set("archive.cold.path", coldArchivePathField.getText().trim());
+
+        new Thread(() -> {
+            try {
+                AppConfig.save();
+                settingsDAO.putAll(values);
+                Platform.runLater(() -> statusLabel.setText("Store info saved to the cloud server."));
+            } catch (Exception e) {
+                Platform.runLater(() -> AlertUtil.error("Save Error", e.getMessage()));
+            }
+        }, "settings-save").start();
+    }
+
+    // Manager approval PIN + discount limit
+
+    private void initApproval() {
+        boolean admin = SessionManager.role() != null && SessionManager.role().canApprove();
+        approvalSection.setVisible(admin);
+        approvalSection.setManaged(admin);
+        if (!admin) return;
+        boolean headOffice = SessionManager.can(com.medstore.model.Permission.SETTINGS_STORE);
+        maxDiscountField.setDisable(!headOffice);
+        saveDiscountBtn.setDisable(!headOffice);
+        nearExpiryField.setDisable(!headOffice);
+        returnDaysField.setDisable(!headOffice);
+        saveNearExpiryBtn.setDisable(!headOffice);
+        saveReturnDaysBtn.setDisable(!headOffice);
+        hospWhtField.setDisable(!headOffice);
+        hospDueDaysField.setDisable(!headOffice);
+        saveHospBtn.setDisable(!headOffice);
+        discountNoteLabel.setText(headOffice
+            ? "Applies to every branch. Admins are never limited."
+            : "Set by the head office (applies to every branch).");
+        if (maxDiscountField.getText().isBlank()) maxDiscountField.setText("10");
+        new Thread(() -> {
+            try {
+                boolean has = new com.medstore.service.AccountService().hasApprovalPin();
+                Platform.runLater(() -> { if (has) { pinStatusLabel.setText("Your approval PIN is set."); pinStatusLabel.setGraphic(null); }
+                    else com.medstore.util.Icons.warn(pinStatusLabel, "You have not set an approval PIN yet."); });
+            } catch (Exception e) {
+                log.warn("Could not check approval PIN: {}", e.getMessage());
+            }
+        }, "pin-check").start();
+    }
+
+    @FXML
+    private void handleSetPin() {
+        String pass = pinPasswordField.getText(), pin = pinField.getText().trim();
+        if (pass.isEmpty()) { AlertUtil.warn("Approval PIN", "Enter your login password."); return; }
+        if (!pin.matches("\\d{4,8}")) { AlertUtil.warn("Approval PIN", "The PIN must be 4 to 8 digits."); return; }
+        if (!pin.equals(pinConfirmField.getText().trim())) { AlertUtil.warn("Approval PIN", "The two PINs do not match."); return; }
+        new Thread(() -> {
+            try {
+                new com.medstore.service.AccountService().setOwnApprovalPin(pass, pin);
+                Platform.runLater(() -> {
+                    pinPasswordField.clear(); pinField.clear(); pinConfirmField.clear();
+                    pinStatusLabel.setText("Your approval PIN is set.");
+                    statusLabel.setText("Approval PIN saved.");
+                });
+            } catch (Exception e) {
+                Platform.runLater(() -> AlertUtil.error("Approval PIN", e.getMessage()));
+            }
+        }, "pin-set").start();
+    }
+
+    @FXML
+    private void handleSaveMaxDiscount() {
+        String v = maxDiscountField.getText().trim();
+        try {
+            java.math.BigDecimal p = new java.math.BigDecimal(v);
+            if (p.signum() < 0 || p.compareTo(java.math.BigDecimal.valueOf(100)) > 0) throw new NumberFormatException();
+        } catch (NumberFormatException e) {
+            AlertUtil.warn("Discount limit", "Enter a percentage from 0 to 100."); return;
+        }
+        new Thread(() -> {
+            try {
+                settingsDAO.putAll(Map.of("max_discount_percent", v));
+                Platform.runLater(() -> statusLabel.setText("Discount limit saved: " + v + "%"));
+            } catch (Exception e) {
+                Platform.runLater(() -> AlertUtil.error("Discount limit", e.getMessage()));
+            }
+        }, "discount-save").start();
+    }
+
+    @FXML
+    private void handleSaveNearExpiry() {
+        String v = nearExpiryField.getText().trim();
+        try {
+            int d = Integer.parseInt(v);
+            if (d < 0 || d > 365) throw new NumberFormatException();
+        } catch (NumberFormatException e) {
+            AlertUtil.warn("Near expiry", "Enter a number of days from 0 (no warning) to 365."); return;
+        }
+        new Thread(() -> {
+            try {
+                settingsDAO.putAll(Map.of("near_expiry_days", v));
+                Platform.runLater(() -> statusLabel.setText("Near-expiry warning saved: " + v + " days"));
+            } catch (Exception e) {
+                Platform.runLater(() -> AlertUtil.error("Near expiry", e.getMessage()));
+            }
+        }, "near-expiry-save").start();
+    }
+
+    @FXML
+    private void handleSaveReturnDays() {
+        String v = returnDaysField.getText().trim();
+        try {
+            int d = Integer.parseInt(v);
+            if (d < 0 || d > 365) throw new NumberFormatException();
+        } catch (NumberFormatException e) {
+            AlertUtil.warn("Return period", "Enter a number of days from 0 (same day only) to 365."); return;
+        }
+        new Thread(() -> {
+            try {
+                settingsDAO.putAll(Map.of("return.days", v));
+                Platform.runLater(() -> statusLabel.setText("Return period saved: " + v + " days after the bill date"));
+            } catch (Exception e) {
+                Platform.runLater(() -> AlertUtil.error("Return period", e.getMessage()));
+            }
+        }, "return-days-save").start();
+    }
+
+    // Quotation print settings (server, shared by all branches)
+
+    private void initQuotation() {
+        boolean headOffice = SessionManager.can(com.medstore.model.Permission.SETTINGS_STORE);
+        for (javafx.scene.Node n : List.of(quoteDaysField, quoteSignatoryField, quoteTermsArea, saveQuoteBtn))
+            n.setDisable(!headOffice);
+        if (!headOffice) quoteNoteLabel.setText("Set by the head office (applies to every branch).");
+        quoteTermsArea.setText(com.medstore.service.QuotationPrintService.DEFAULT_TERMS);
+        quoteSignatoryField.setText(com.medstore.service.QuotationPrintService.DEFAULT_SIGNATORY);
+    }
+
+    @FXML
+    private void handleSaveQuotation() {
+        String days = quoteDaysField.getText().trim();
+        try {
+            int d = Integer.parseInt(days);
+            if (d < 1 || d > 365) throw new NumberFormatException();
+        } catch (NumberFormatException e) {
+            AlertUtil.warn("Quotation", "Enter a default validity from 1 to 365 days."); return;
+        }
+        Map<String, String> values = new LinkedHashMap<>();
+        values.put(com.medstore.service.QuotationPrintService.KEY_VALID_DAYS, days);
+        values.put(com.medstore.service.QuotationPrintService.KEY_SIGNATORY, quoteSignatoryField.getText().trim());
+        values.put(com.medstore.service.QuotationPrintService.KEY_TERMS, quoteTermsArea.getText().trim());
+        new Thread(() -> {
+            try {
+                settingsDAO.putAll(values);
+                Platform.runLater(() -> statusLabel.setText("Quotation settings saved."));
+            } catch (Exception e) {
+                Platform.runLater(() -> AlertUtil.error("Quotation", e.getMessage()));
+            }
+        }, "quotation-settings-save").start();
+    }
+
+    @FXML
+    private void handleSaveHospital() {
+        String rate = hospWhtField.getText().trim(), days = hospDueDaysField.getText().trim();
+        try {
+            java.math.BigDecimal r = new java.math.BigDecimal(rate);
+            int d = Integer.parseInt(days);
+            if (r.signum() < 0 || r.compareTo(java.math.BigDecimal.valueOf(50)) > 0 || d < 1) throw new NumberFormatException();
+        } catch (NumberFormatException e) {
+            AlertUtil.warn("Hospital settings", "Enter a tax rate from 0 to 50 and a number of days."); return;
+        }
+        new Thread(() -> {
+            try {
+                settingsDAO.putAll(Map.of("hospital_wht_rate", rate, "hospital_max_due_days", days));
+                Platform.runLater(() -> statusLabel.setText("Hospital settings saved."));
+            } catch (Exception e) {
+                Platform.runLater(() -> AlertUtil.error("Hospital settings", e.getMessage()));
+            }
+        }, "hospital-settings-save").start();
+    }
+
+    // ── Cloud server ──────────────────────────────────────────────────────────
+
+    @FXML
+    private void handleTestCloud() {
+        String url = apiUrlField.getText().trim();
+        if (url.isEmpty()) { AlertUtil.warn("Server Address", "Enter the cloud server address first."); return; }
+        cloudStatusLabel.setText("Testing…");
+        Styles.set(cloudStatusLabel, "fs-12", "fw-bold", "fg-text-muted");
+        new Thread(() -> {
+            String previous = Remote.getBaseUrl();
+            Remote.setBaseUrl(url);
+            boolean ok = Remote.ping();
+            Remote.setBaseUrl(previous);
+            Platform.runLater(() -> {
+                cloudStatusLabel.setText(ok ? "Server reachable" : "Server not reachable");
+                Styles.set(cloudStatusLabel, "fs-12", "fw-bold", ok ? "fg-success" : "fg-danger");
+            });
+        }, "cloud-test").start();
+    }
+
+    @FXML
+    private void handleSaveCloud() {
+        String url = apiUrlField.getText().trim();
+        if (url.isEmpty()) { AlertUtil.warn("Server Address", "Enter the cloud server address first."); return; }
+        if (!url.startsWith("http://") && !url.startsWith("https://")) {
+            AlertUtil.warn("Server Address", "The address must start with https:// (or http:// for a local test server).");
+            return;
+        }
+        AppConfig.setApiUrl(url);
+        try {
+            AppConfig.save();
+            statusLabel.setText("Server address saved. Log out and log in again to use it.");
+        } catch (Exception e) { AlertUtil.error("Save Error", e.getMessage()); }
+    }
+
+    @FXML
+    private void handleSavePrinter() {
+        String printer = printerCombo.getValue();
+        AppConfig.set("thermal_printer_name",  printer != null ? printer : "");
+        AppConfig.set("print_enabled",         String.valueOf(printEnabledCheck.isSelected()));
+        AppConfig.set("print_on_letterhead",   String.valueOf(letterheadCheck.isSelected()));
+        AppConfig.set("letterhead.top.mm",     letterheadTopField.getText().trim().isEmpty() ? "68" : letterheadTopField.getText().trim());
+        AppConfig.set("letterhead.bottom.mm",  letterheadBottomField.getText().trim().isEmpty() ? "40" : letterheadBottomField.getText().trim());
+        AppConfig.set("print_paper_size",      paperSizeCombo.getValue() != null ? paperSizeCombo.getValue() : "A4");
+        try {
+            String width = receiptWidthField.getText().trim();
+            Integer.parseInt(width); // validate
+            AppConfig.set("printer.receipt.width", width);
+        } catch (NumberFormatException ignored) {}
+        try {
+            AppConfig.save();
+            statusLabel.setText("Printer settings saved. Printing " +
+                (printEnabledCheck.isSelected() ? "ENABLED" : "DISABLED") + ".");
+        } catch (Exception e) { AlertUtil.error("Save Error", e.getMessage()); }
+    }
+
+    @FXML
+    private void handleRefreshPrinters() {
+        loadPrinters();
+        statusLabel.setText("Printer list refreshed.");
+    }
+
+    @FXML
+    private void handleTestPrint() {
+        String printer = printerCombo.getValue();
+        if (printer == null || printer.isBlank()) {
+            AlertUtil.warn("No Printer", "Please select a printer first."); return;
+        }
+        try {
+            // Send a test page via JavaFX PrinterJob
+            javafx.print.Printer found = null;
+            for (javafx.print.Printer p : javafx.print.Printer.getAllPrinters()) {
+                if (p.getName().equalsIgnoreCase(printer)) { found = p; break; }
+            }
+            if (found == null) found = javafx.print.Printer.getDefaultPrinter();
+            if (found == null) { AlertUtil.warn("Test Print", "No printer available."); return; }
+
+            javafx.print.PrinterJob job = javafx.print.PrinterJob.createPrinterJob(found);
+            if (job != null && job.showPrintDialog(null)) {
+                // Print a test label node
+                javafx.scene.control.Label testNode = new javafx.scene.control.Label(
+                    "TEST PRINT\nDarshan Medical Store\nPrinter: " + found.getName() + "\nOK");
+                Styles.set(testNode, "fs-16", "fw-bold", "pad-20");
+                boolean ok = job.printPage(testNode);
+                if (ok) { job.endJob(); statusLabel.setText("Test page sent to: " + found.getName()); }
+                else    { statusLabel.setText("Test print failed."); }
+            }
+        } catch (Exception e) {
+            AlertUtil.error("Test Print Error", e.getMessage());
+        }
+    }
+
+    @FXML
+    private void handleChangePassword() {
+        String current = currentPassField.getText();
+        String newPass = newPassField.getText();
+        String confirm = confirmPassField.getText();
+
+        if (current.isEmpty() || newPass.isEmpty()) {
+            AlertUtil.warn("Validation", "Current and new password are required."); return;
+        }
+        if (!newPass.equals(confirm)) {
+            AlertUtil.warn("Validation", "New passwords do not match."); return;
+        }
+        if (newPass.length() < 6) {
+            AlertUtil.warn("Validation", "Password must be at least 6 characters."); return;
+        }
+
+        new Thread(() -> {
+            try {
+                authService.changeOwnPassword(current, newPass);
+                Platform.runLater(() -> {
+                    statusLabel.setText("Password changed.");
+                    currentPassField.clear(); newPassField.clear(); confirmPassField.clear();
+                });
+            } catch (Exception e) {
+                Platform.runLater(() -> AlertUtil.error("Password Not Changed", e.getMessage()));
+            }
+        }, "change-pass").start();
+    }
+}

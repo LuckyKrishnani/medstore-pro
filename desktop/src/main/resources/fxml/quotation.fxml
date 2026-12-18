@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.geometry.Insets?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
+
+<!-- Quick quotation: medicine names and a price each ("Quotation format", 18-Dec-2026). -->
+<BorderPane xmlns:fx="http://javafx.com/fxml"
+            fx:id="root"
+            fx:controller="com.medstore.controller.QuotationController"
+            styleClass="root-pane">
+
+    <top>
+        <VBox>
+            <HBox styleClass="page-header" alignment="CENTER_LEFT" spacing="12">
+                <Label styleClass="page-title" text="Quotation"><graphic><FontIcon iconLiteral="mdi2f-file-document-edit-outline"/></graphic></Label>
+                <Label fx:id="numberLabel" styleClass="quote-number" text="QT-…"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Button text="New" onAction="#handleNew" styleClass="btn-secondary">
+                    <graphic><FontIcon iconLiteral="mdi2f-file-outline"/></graphic>
+                    <tooltip><Tooltip text="Start a new quotation (Ctrl+N)"/></tooltip>
+                </Button>
+                <Button text="Saved quotations" onAction="#handleSaved" styleClass="btn-secondary">
+                    <graphic><FontIcon iconLiteral="mdi2f-folder-open-outline"/></graphic>
+                </Button>
+            </HBox>
+
+            <VBox spacing="10" styleClass="form-pad">
+                <!-- details row -->
+                <HBox spacing="10" alignment="CENTER_LEFT">
+                    <Label text="Date" styleClass="form-label"/>
+                    <DatePicker fx:id="datePicker" prefWidth="140"/>
+                    <Label text="Valid for" styleClass="form-label">
+                        <padding><Insets left="14"/></padding>
+                    </Label>
+                    <ComboBox fx:id="validCombo" prefWidth="110"/>
+                    <Label text="Valid till" styleClass="form-label">
+                        <padding><Insets left="14"/></padding>
+                    </Label>
+                    <Label fx:id="validTillLabel" styleClass="bold" text="—"/>
+                </HBox>
+                <!-- optional row -->
+                <HBox spacing="10" alignment="CENTER_LEFT">
+                    <Label text="To" styleClass="form-label" minWidth="24"/>
+                    <TextField fx:id="toField" promptText="Hospital or clinic (optional)" HBox.hgrow="ALWAYS"/>
+                    <Label text="Reference" styleClass="form-label">
+                        <padding><Insets left="14"/></padding>
+                    </Label>
+                    <TextField fx:id="refField" promptText="Their letter / enquiry no. (optional)" prefWidth="260"/>
+                </HBox>
+
+                <!-- entry line -->
+                <VBox spacing="4" styleClass="lookup-bar">
+                    <HBox spacing="8" alignment="CENTER_LEFT">
+                        <TextField fx:id="nameField" promptText="Medicine name — type to search the catalogue, or write any name" HBox.hgrow="ALWAYS"/>
+                        <TextField fx:id="pakField" promptText="Pak size (e.g. 1x10, 90ml)" prefWidth="170" maxWidth="170"/>
+                        <TextField fx:id="priceField" promptText="Price (Rs)" prefWidth="150" maxWidth="150" styleClass="col-amount"/>
+                        <Button fx:id="addButton" text="Add" onAction="#handleAdd" styleClass="btn-primary" defaultButton="false">
+                            <graphic><FontIcon iconLiteral="mdi2p-plus"/></graphic>
+                        </Button>
+                    </HBox>
+                    <Label fx:id="entryMessage" styleClass="inline-msg, error" visible="false" managed="false"/>
+                </VBox>
+            </VBox>
+        </VBox>
+    </top>
+
+    <center>
+        <VBox spacing="4">
+            <padding><Insets left="14" right="14"/></padding>
+            <TableView fx:id="table" VBox.vgrow="ALWAYS" editable="true">
+                <columns>
+                    <TableColumn fx:id="colNo"     text="S#"            prefWidth="60"  styleClass="align-center" sortable="false"/>
+                    <TableColumn fx:id="colName"   text="Medicine name" prefWidth="460" sortable="false"/>
+                    <TableColumn fx:id="colPak"    text="Pak Size"      prefWidth="130" styleClass="align-center" sortable="false"/>
+                    <TableColumn fx:id="colPrice"  text="Price (Rs)"    prefWidth="150" styleClass="align-right" sortable="false"/>
+                    <TableColumn fx:id="colRemove" text=""              prefWidth="50"  styleClass="align-center" sortable="false"/>
+                </columns>
+                <columnResizePolicy><TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/></columnResizePolicy>
+                <placeholder>
+                    <Label styleClass="text-muted, text-sm"
+                           text="Type a medicine name, Enter, pak size (optional), Enter, price, Enter. Double-click a line to change it."/>
+                </placeholder>
+            </TableView>
+            <Label fx:id="countLabel" styleClass="bold" text="Items quoted: 0">
+                <padding><Insets top="2" bottom="4"/></padding>
+            </Label>
+        </VBox>
+    </center>
+
+    <bottom>
+        <HBox styleClass="action-footer" spacing="10" alignment="CENTER_LEFT">
+            <Label styleClass="text-muted, text-sm" text="Enter = next / add   ·   Esc = clear entry   ·   Ctrl+S = Save   ·   F10 = Save &amp; Print   ·   Ctrl+N = New"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Button text="Copy for WhatsApp" onAction="#handleWhatsApp" styleClass="btn-secondary">
+                <graphic><FontIcon iconLiteral="mdi2w-whatsapp"/></graphic>
+            </Button>
+            <Button text="Clear" onAction="#handleClear" styleClass="btn-secondary">
+                <graphic><FontIcon iconLiteral="mdi2e-eraser"/></graphic>
+            </Button>
+            <Button text="Save" onAction="#handleSave" styleClass="btn-secondary">
+                <graphic><FontIcon iconLiteral="mdi2c-content-save-outline"/></graphic>
+                <tooltip><Tooltip text="Ctrl+S"/></tooltip>
+            </Button>
+            <Button text="Save &amp; Print" onAction="#handleSavePrint" styleClass="btn-primary">
+                <graphic><FontIcon iconLiteral="mdi2p-printer"/></graphic>
+                <tooltip><Tooltip text="F10"/></tooltip>
+            </Button>
+        </HBox>
+    </bottom>
+</BorderPane>

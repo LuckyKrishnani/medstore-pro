@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
+
+<BorderPane xmlns:fx="http://javafx.com/fxml"
+            fx:controller="com.medstore.controller.CompanyController"
+            styleClass="root-pane">
+
+    <top>
+        <HBox styleClass="screen-header-green" alignment="CENTER_LEFT" spacing="14">
+            <Label styleClass="screen-header-icon, text-xl"><graphic><FontIcon iconLiteral="mdi2f-factory"/></graphic></Label>
+            <VBox spacing="2">
+                <Label text="Companies" styleClass="screen-header-title"/>
+                <Label text="Register pharmaceutical manufacturers / companies"
+                       styleClass="screen-header-sub"/>
+            </VBox>
+            <Region HBox.hgrow="ALWAYS"/>
+            <TextField fx:id="searchField" promptText="Search companies…"
+                       prefWidth="220" styleClass="input-field header-search"/>
+            <Button text="Refresh" onAction="#handleRefresh" styleClass="btn-secondary"><graphic><FontIcon iconLiteral="mdi2r-refresh"/></graphic></Button>
+        </HBox>
+    </top>
+
+    <center>
+        <SplitPane dividerPositions="0.55" styleClass="split-pane">
+
+            <!-- ══ LEFT: Company table ══ -->
+            <VBox>
+                <TableView fx:id="companyTable" VBox.vgrow="ALWAYS" styleClass="data-table">
+                    <columns>
+                        <TableColumn fx:id="colId"    text="#"           prefWidth="50"/>
+                        <TableColumn fx:id="colName"  text="Company Name" prefWidth="220"/>
+                        <TableColumn fx:id="colDesc"  text="Description"  prefWidth="200"/>
+                        <TableColumn fx:id="colCount" text="Products"     prefWidth="80"/>
+                    </columns>
+                    <placeholder>
+                        <Label styleClass="text-muted, text-md" text="No companies registered yet."
+                              />
+                    </placeholder>
+                </TableView>
+            </VBox>
+
+            <!-- ══ RIGHT: Form ══ -->
+            <VBox styleClass="pad-20-18-18-18" spacing="12">
+                <Label text="Company Details" styleClass="section-title"/>
+
+                <Label text="Company Name *" styleClass="form-label"/>
+                <TextField fx:id="nameField" promptText="e.g. Sami Pharma, Abbott, GSK"
+                           styleClass="input-field"/>
+
+                <Label text="Description / Notes" styleClass="form-label"/>
+                <TextArea styleClass="text-md, bd-border, bdr-8, bgr-8, pad-8" fx:id="descField" promptText="Optional — product range, notes…"
+                          prefHeight="80" wrapText="true"/>
+
+                <!-- Info strip — shown when a company is selected -->
+                <HBox styleClass="bg-primary-soft, pad-10-14-10-14, bgr-8, bd-border, bw-1, bdr-8" fx:id="infoBox" spacing="14" alignment="CENTER_LEFT"
+                      managed="false" visible="false">
+                    <VBox spacing="2">
+                        <Label styleClass="text-sm, text-primary" text="Products in Inventory"
+                              />
+                        <Label styleClass="bold, text-xl, text-primary" fx:id="productCountLabel" text="0"
+                              />
+                    </VBox>
+                </HBox>
+
+                <Region VBox.vgrow="ALWAYS"/>
+
+                <HBox spacing="10">
+                    <Button fx:id="saveButton" text="Save"
+                            onAction="#handleSave" styleClass="btn-success"
+                            HBox.hgrow="ALWAYS" maxWidth="Infinity"><graphic><FontIcon iconLiteral="mdi2c-content-save-outline"/></graphic></Button>
+                    <Button text="＋  New"
+                            onAction="#handleNew" styleClass="btn-secondary"
+                            HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
+                    <Button fx:id="deleteButton" text="Delete"
+                            onAction="#handleDelete" styleClass="btn-danger-sm"
+                            HBox.hgrow="ALWAYS" maxWidth="Infinity"><graphic><FontIcon iconLiteral="mdi2d-delete-outline"/></graphic></Button>
+                </HBox>
+
+                <Label fx:id="statusLabel" styleClass="status-label"/>
+            </VBox>
+
+        </SplitPane>
+    </center>
+</BorderPane>

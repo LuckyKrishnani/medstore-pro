@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.geometry.Insets?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
+
+<BorderPane xmlns:fx="http://javafx.com/fxml"
+            fx:controller="com.medstore.controller.CashFlowController"
+            styleClass="root-pane">
+    <top>
+        <VBox styleClass="screen-header-teal" spacing="10">
+            <HBox alignment="CENTER_LEFT" spacing="14">
+                <Label styleClass="screen-header-icon, text-xl"><graphic><FontIcon iconLiteral="mdi2c-cash-multiple"/></graphic></Label>
+                <VBox spacing="2">
+                    <Label text="Cash Flow Ledger" styleClass="screen-header-title"/>
+                    <Label text="Track all sales, expenses and cash movements" styleClass="screen-header-sub"/>
+                </VBox>
+            </HBox>
+            <HBox styleClass="pad-0-0-4-0" alignment="CENTER_LEFT" spacing="10">
+                <Label text="From:" styleClass="form-label"/>
+                <DatePicker fx:id="fromPicker" prefWidth="140"/>
+                <Label text="To:"   styleClass="form-label"/>
+                <DatePicker fx:id="toPicker"   prefWidth="140"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Button text="Filter"   onAction="#handleFilter"      styleClass="btn-run"><graphic><FontIcon iconLiteral="mdi2m-magnify"/></graphic></Button>
+                <Button text="Refresh"  onAction="#handleRefresh"     styleClass="btn-secondary"><graphic><FontIcon iconLiteral="mdi2r-refresh"/></graphic></Button>
+                <Button text="Print"   onAction="#handlePrint"       styleClass="btn-secondary"><graphic><FontIcon iconLiteral="mdi2p-printer"/></graphic></Button>
+                <Button text="Export"  onAction="#handleExportExcel" styleClass="btn-secondary"><graphic><FontIcon iconLiteral="mdi2d-download"/></graphic></Button>
+            </HBox>
+        </VBox>
+    </top>
+
+    <center>
+        <VBox spacing="10">
+            <VBox.margin><Insets top="10" right="12" bottom="8" left="12"/></VBox.margin>
+
+            <TableView fx:id="ledgerTable" VBox.vgrow="ALWAYS" styleClass="data-table">
+                <columns>
+                    <TableColumn fx:id="colDate"    text="Date / Time"  prefWidth="140"/>
+                    <TableColumn fx:id="colType"    text="Type"         prefWidth="110"/>
+                    <TableColumn fx:id="colRef"     text="Reference"    prefWidth="140"/>
+                    <TableColumn fx:id="colDesc"    text="Description"  prefWidth="220"/>
+                    <TableColumn fx:id="colCredit"  text="Credit (Rs.)" prefWidth="110"/>
+                    <TableColumn fx:id="colDebit"   text="Debit (Rs.)"  prefWidth="110"/>
+                    <TableColumn fx:id="colBalance" text="Balance"      prefWidth="110"/>
+                </columns>
+                <placeholder>
+                    <Label styleClass="text-muted, text-md" text="No entries for selected period"
+                          />
+                </placeholder>
+            </TableView>
+
+            <!-- Summary strip -->
+            <HBox spacing="30" styleClass="cashflow-summary" alignment="CENTER_LEFT">
+                <HBox spacing="8" alignment="CENTER_LEFT">
+                    <Label text="Total Credit:" styleClass="total-label"><graphic><FontIcon iconLiteral="mdi2h-heart-outline"/></graphic></Label>
+                    <Label fx:id="totalCreditLabel" text="Rs. 0.00" styleClass="total-value, text-success, bold"
+                          />
+                </HBox>
+                <HBox spacing="8" alignment="CENTER_LEFT">
+                    <Label text="Total Debit:" styleClass="total-label"><graphic><FontIcon iconLiteral="mdi2c-circle"/></graphic></Label>
+                    <Label fx:id="totalDebitLabel" text="Rs. 0.00" styleClass="total-value, text-danger, bold"
+                          />
+                </HBox>
+                <Region HBox.hgrow="ALWAYS"/>
+                <HBox styleClass="bg-primary-soft, pad-6-14-6-14, bgr-8" spacing="8" alignment="CENTER_LEFT">
+                    <Label text="Closing Balance:" styleClass="grand-total-label"/>
+                    <Label fx:id="closingBalLabel" text="Rs. 0.00" styleClass="grand-total-value"/>
+                </HBox>
+            </HBox>
+
+            <!-- Manual entry form -->
+            <TitledPane text="＋  Add Manual Entry" expanded="false" styleClass="titled-pane">
+                <HBox spacing="10" alignment="CENTER_LEFT">
+                    <HBox.margin><Insets top="8" right="8" bottom="8" left="8"/></HBox.margin>
+                    <ComboBox fx:id="entryTypeCombo" prefWidth="150"/>
+                    <TextField fx:id="refField"    promptText="Reference"   prefWidth="120" styleClass="input-field"/>
+                    <TextField fx:id="descField"   promptText="Description" prefWidth="200" styleClass="input-field"/>
+                    <TextField fx:id="creditField" promptText="Credit +"    prefWidth="90"  styleClass="input-field"/>
+                    <TextField fx:id="debitField"  promptText="Debit -"     prefWidth="90"  styleClass="input-field"/>
+                    <Button text="＋  Add Entry" onAction="#handleAddEntry" styleClass="btn-success, text-sm, pad-8-16-8-16"/>
+                </HBox>
+            </TitledPane>
+
+            <Label fx:id="statusLabel" styleClass="status-label"/>
+        </VBox>
+    </center>
+</BorderPane>
