@@ -32,7 +32,15 @@ mkdir -p "$WORK/input" "$DIST"
 cp launcher/target/medstore-launcher.jar desktop/target/medstore-desktop.jar "$WORK/input/"
 
 # Modules for the private runtime. Native commands (javaw.exe) are kept: the launcher uses them to start the app.
-MODULES="java.se,jdk.unsupported,jdk.crypto.ec,jdk.crypto.cryptoapi,jdk.charsets,jdk.localedata,jdk.zipfs,jdk.accessibility,jdk.net,jdk.management"
+# Modules this JDK does not have (some were merged into java.base in newer JDKs) are left out.
+WANTED="java.se jdk.unsupported jdk.crypto.ec jdk.crypto.mscapi jdk.charsets jdk.localedata jdk.zipfs jdk.accessibility jdk.net jdk.management"
+JAVA="${JPACKAGE%jpackage}java"
+AVAILABLE="$("$JAVA" --list-modules | sed 's/@.*//' | tr -d '\r')"
+MODULES=""
+for m in $WANTED; do
+  if grep -qx "$m" <<<"$AVAILABLE"; then MODULES="${MODULES:+$MODULES,}$m"; else echo "(skipping module $m: not in this JDK)"; fi
+done
+echo "Runtime modules: $MODULES"
 COMMON=(
   --name "$NAME"
   --app-version "$VERSION"
