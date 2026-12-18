@@ -75,7 +75,10 @@ public final class Installer {
      * @return true if a version is ready to start
      */
     public boolean seed(Path bundledJar) throws IOException {
-        if (hasCurrent()) return true;
+        if (hasCurrent()) {
+            upgradeFromSetup(bundledJar);
+            return true;
+        }
         if (bundledJar == null || !Files.isRegularFile(bundledJar)) {
             if (!previous().isEmpty() && Files.isRegularFile(jarOf(previous()))) {
                 log.info("Current version missing; using previous " + previous());
@@ -92,6 +95,26 @@ public final class Installer {
         save();
         log.info("Installed bundled version " + v);
         return true;
+    }
+
+    /**
+     * A newer setup was installed over an older version: start the version that came with it.
+     * An older setup never replaces a newer version (it may have arrived as an update).
+     */
+    private void upgradeFromSetup(Path bundledJar) {
+        if (bundledJar == null || !Files.isRegularFile(bundledJar)) return;
+        try {
+            String v = versionOf(bundledJar);
+            if (Versions.compare(v, current()) <= 0) return;
+            Path target = jarOf(v);
+            Files.createDirectories(target.getParent());
+            Files.copy(bundledJar, target, StandardCopyOption.REPLACE_EXISTING);
+            set("previous", current()); set("current", v); set("pending", ""); set("crashes", "0");
+            save();
+            log.info("Installed version " + v + " from the setup program");
+        } catch (IOException e) {
+            log.error("Cannot use the version that came with the setup: " + e.getMessage());
+        }
     }
 
     /** Should the launcher act on this answer of /api/app/latest? */

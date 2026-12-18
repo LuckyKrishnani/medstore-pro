@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# Builds the Windows setup program and the portable zip of MedStore Pro.
+#
+#   installer/package-windows.sh            (run from the project folder, after "mvn -B package")
+#
+# Needs: a JDK 17+ with jpackage (JAVA_HOME or PATH), and WiX Toolset 3 (candle.exe, light.exe)
+# on PATH for the setup program. Output goes to target/dist/.
+#
+# The installed app is the launcher (with a private Java runtime) plus the desktop app jar.
+# The launcher copies the jar into %LOCALAPPDATA%\MedStore and installs signed updates from the server.
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+ROOT="$(pwd)"
+VERSION="${1:-$(sed -n 's#^    <version>\(.*\)</version>#\1#p' pom.xml | head -1)}"
+NAME="MedStore Pro"
+UPGRADE_UUID="5b1c2f0e-8d3a-4e7b-9c41-6a2f0d9e7b13"   # never change: lets new setups replace old installs
+
+JPACKAGE="jpackage"
+if [ -n "${JAVA_HOME:-}" ] && [ -x "$JAVA_HOME/bin/jpackage" -o -x "$JAVA_HOME/bin/jpackage.exe" ]; then
+  JPACKAGE="$JAVA_HOME/bin/jpackage"
+fi
+
+for jar in launcher/target/medstore-launcher.jar desktop/target/medstore-desktop.jar; do
+  [ -f "$jar" ] || { echo "Missing $jar: run 'mvn -B package' first" >&2; exit 1; }
+done
+
+WORK="$ROOT/target/installer"
+DIST="$ROOT/target/dist"
+rm -rf "$WORK" "$DIST"
+mkdir -p "$WORK/input" "$DIST"
+cp launcher/target/medstore-launcher.jar desktop/target/medstore-desktop.jar "$WORK/input/"
+
+# Modules for the private runtime. Native commands (javaw.exe) are kept: the launcher uses them to start the app.
+MODULES="java.se,jdk.unsupported,jdk.crypto.ec,jdk.crypto.cryptoapi,jdk.charsets,jdk.localedata,jdk.zipfs,jdk.accessibility,jdk.net,jdk.management"
+COMMON=(
+  --name "$NAME"
+  --app-version "$VERSION"
+  --vendor "Lucky"
+  --description "MedStore Pro - pharmacy and medical-store management (software created by Lucky)"
+  --copyright "Copyright (c) 2026 Lucky. All rights reserved."
+  --icon "$ROOT/installer/medstore.ico"
+  --input "$WORK/input"
+  --main-jar medstore-launcher.jar
+  --main-class com.medstore.launcher.Launcher
+  --add-modules "$MODULES"
+  --jlink-options "--strip-debug --no-man-pages --no-header-files"
+)
+
+echo "== Portable app ($VERSION)"
+"$JPACKAGE" --type app-image --dest "$WORK/image" "${COMMON[@]}"
+[ -f "$WORK/image/$NAME/runtime/bin/javaw.exe" ] || { echo "The runtime has no javaw.exe" >&2; exit 1; }
+( cd "$WORK/image" && powershell -NoProfile -Command \
+    "Compress-Archive -Path '$NAME' -DestinationPath '$(cygpath -w "$DIST")\\MedStore-Pro-$VERSION-portable.zip' -Force" )
+
+echo "== Setup program ($VERSION)"
+"$JPACKAGE" --type exe --dest "$WORK/exe" "${COMMON[@]}" \
+  --win-per-user-install --win-dir-chooser --win-menu --win-menu-group "$NAME" --win-shortcut \
+  --win-shortcut-prompt --win-upgrade-uuid "$UPGRADE_UUID" \
+  --about-url "https://github.com/LuckyKrishnani/medstore-pro"
+mv "$WORK/exe/"*.exe "$DIST/MedStore-Pro-Setup-$VERSION.exe"
+
+ls -l "$DIST"

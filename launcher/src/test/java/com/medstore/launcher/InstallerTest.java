@@ -70,6 +70,27 @@ class InstallerTest {
         assertEquals("2.0.0", installer().current());
     }
 
+    /** A newer setup installed over an older version starts the newer one. */
+    @Test
+    void newerSetupReplacesOlderVersion() throws Exception {
+        installer().seed(appJar("2.0.0"));
+        Installer i = installer();
+        assertTrue(i.seed(appJar("2.1.0")));
+        assertEquals("2.1.0", i.current());
+        assertEquals("2.0.0", i.previous());
+        assertTrue(Files.isRegularFile(i.jarOf("2.1.0")));
+    }
+
+    /** An older setup never replaces a newer version that arrived as an update. */
+    @Test
+    void olderSetupKeepsNewerVersion() throws Exception {
+        installer().seed(appJar("2.2.0"));
+        Installer i = installer();
+        assertTrue(i.seed(appJar("2.1.0")));
+        assertEquals("2.2.0", i.current());
+        assertFalse(Files.exists(i.jarOf("2.1.0")));
+    }
+
     /** UP-02: a newer signed release is installed and the old one kept as previous. */
     @Test
     void installsSignedUpdate() throws Exception {

@@ -72,58 +72,57 @@ A Pakistani medicine catalogue is included so new stores start with medicine nam
 
 ---
 
-## Getting started
+## Install
 
-### Requirements
+Everything installs from this GitHub page. Nothing needs to be built.
 
-- Java 17 or newer (JDK) and Maven 3.9+ to build
-- For the server: a Linux VPS with Docker (2 GB RAM is enough), and a domain name
-- For the counters: Windows 10/11 PCs
+**[⬇ Download the latest release](https://github.com/LuckyKrishnani/medstore-pro/releases/latest)**
 
-### 1. Get the programs
+### 1. The server (once, on a Linux VPS)
 
-Download the jars from the [Releases](https://github.com/LuckyKrishnani/medstore-pro/releases) page, or build them:
-
-```bash
-mvn -B install
-```
-
-This produces:
-
-- `server/target/medstore-server.jar` — the API server
-- `desktop/target/medstore-desktop.jar` — the counter app
-- `launcher/target/medstore-launcher.jar` — the launcher with automatic updates
-
-### 2. Run the server
-
-On the VPS, in the `server/` folder (with `target/medstore-server.jar` copied in):
+You need any Ubuntu or Debian VPS with 2 GB RAM and a domain (for example `medstore.yourshop.com`)
+pointing at its IP address. On the VPS run:
 
 ```bash
-cp .env.example .env      # then edit .env: passwords, domain, first ADMIN password
-docker compose up -d --build
+curl -fsSLO https://github.com/LuckyKrishnani/medstore-pro/releases/latest/download/install-server.sh
+sudo bash install-server.sh
 ```
 
-Check `https://<your-domain>/api/health` shows `{"status":"ok"}`.
-Full guide, including a managed-database option: **[DEPLOY-CLOUD.md](DEPLOY-CLOUD.md)**.
+The script:
 
-### 3. Run the desktop app
+- installs Docker;
+- asks for the domain and the first ADMIN password;
+- creates random database passwords;
+- starts the server with HTTPS.
 
-```bash
-java -jar desktop/target/medstore-desktop.jar
-```
+Check that `https://<your-domain>/api/health` shows `{"status":"ok"}`.
 
-On first start enter the server address (`https://<your-domain>`), then sign in as `ADMIN`
-with the first password you set in `.env`. Change it straight away in Settings, and remove
-`ADMIN_INITIAL_PASSWORD` from `.env`.
+Run the same script again later to upgrade; the data is kept.
+Manual install, a managed-database option and backups: **[DEPLOY-CLOUD.md](DEPLOY-CLOUD.md)**.
 
-Then, in Settings:
+### 2. Each counter PC (Windows 10 / 11)
+
+1. From the [latest release](https://github.com/LuckyKrishnani/medstore-pro/releases/latest),
+   download **MedStore-Pro-Setup-x.y.z.exe** and run it.
+   - Java is included, and administrator rights are not needed.
+   - If SmartScreen says "Windows protected your PC", click **More info**, then **Run anyway**.
+2. Open **MedStore Pro** from the Start menu or the desktop shortcut.
+3. Enter the server address (`https://<your-domain>`) and sign in as `ADMIN` with the password you chose.
+   - Change that password straight away in Settings.
+   - Then delete the `ADMIN_INITIAL_PASSWORD` line from `/opt/medstore/.env` on the server.
+
+New versions reach the counters automatically from your server.
+On a PC where you cannot run a setup program, use **MedStore-Pro-x.y.z-portable.zip**: unzip it and run `MedStore Pro.exe`.
+
+### 3. Set up the store
+
+In Settings, fill in:
 
 - store name, address, phone and NTN (printed on bills, invoices and quotations);
 - printers and letterhead margins;
 - quotation validity, terms and signatory.
 
 How to use each screen: **[User Guide (PDF)](docs/MedStore-Pro-User-Guide.pdf)**.
-
 ---
 
 ## Security
@@ -153,6 +152,18 @@ After changing a server DAO or service signature, regenerate the desktop stubs:
 ```bash
 java -cp server/target/medstore-server.jar tools/GenerateDesktopStubs.java
 ```
+
+Building needs Java 17+ (JDK) and Maven 3.9+.
+
+### Making a release
+
+1. Set the new version in all five `pom.xml` files.
+2. Add `release-notes/vX.Y.Z.md`.
+3. Push a tag such as `v2.1.0`.
+
+GitHub Actions ([release.yml](.github/workflows/release.yml)) then builds the Windows setup program,
+the portable zip, the server bundle and the jars, and publishes them as a release.
+The setup program is made by [installer/package-windows.sh](installer/package-windows.sh) with jpackage.
 
 ---
 

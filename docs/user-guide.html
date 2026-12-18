@@ -108,34 +108,35 @@
   <h2>2. Installing and first start</h2>
   <h3>What you need</h3>
   <ul>
-    <li><b>Server:</b> a Linux VPS with Docker (2 GB RAM is enough) and a domain name — or any PC with Java 17 and MySQL 8.</li>
-    <li><b>Counter PCs:</b> Windows 10 or 11 with Java 17 or newer.</li>
+    <li><b>Server:</b> a Linux VPS (Ubuntu or Debian, 2 GB RAM is enough) and a domain name pointing at it.</li>
+    <li><b>Counter PCs:</b> Windows 10 or 11. Java is included in the setup program.</li>
   </ul>
-  <h3>Step 1 — Get the programs</h3>
-  <p>Download <code>medstore-server.jar</code>, <code>medstore-desktop.jar</code> and <code>medstore-launcher.jar</code>
-  from the <b>Releases</b> page of the GitHub project, or build them yourself with <code>mvn -B install</code>.</p>
+  <p>Everything is downloaded from the <b>latest release</b> on the GitHub project:
+  <code>github.com/LuckyKrishnani/medstore-pro/releases/latest</code></p>
 
-  <h3>Step 2 — Start the server</h3>
-  <p>On the server, in the <code>server/</code> folder of the project, with <code>medstore-server.jar</code> copied into <code>server/target/</code>:</p>
-  <pre>cp .env.example .env        # then open .env and fill in the passwords and your domain
-docker compose up -d --build</pre>
-  <p>In <code>.env</code> choose strong passwords and set <code>ADMIN_INITIAL_PASSWORD</code> — this is the password of the
-  first user, <b>ADMIN</b>. The server creates all the tables by itself on first start and loads the Pakistani
+  <h3>Step 1 — Install the server (once)</h3>
+  <p>On the VPS, run these two commands:</p>
+  <pre>curl -fsSLO https://github.com/LuckyKrishnani/medstore-pro/releases/latest/download/install-server.sh
+sudo bash install-server.sh</pre>
+  <p>The script installs Docker, asks for your domain and the first <b>ADMIN</b> password, creates random database
+  passwords in <code>/opt/medstore/.env</code> and starts the server with HTTPS. The server creates all the tables by itself and loads the Pakistani
   medicine catalogue (about 13,000 medicine names, with zero stock).</p>
   <p>Open <code>https://your-domain/api/health</code> in a browser. It should show <code>{"status":"ok"}</code>.
-  The full server guide is in <code>DEPLOY-CLOUD.md</code>.</p>
+  To upgrade the server later, run the same script again; the data is kept. Manual install and backups are described in <code>DEPLOY-CLOUD.md</code>.</p>
 
-  <h3>Step 3 — Install the app on each counter PC</h3>
+  <h3>Step 2 — Install the app on each counter PC</h3>
   <ol>
-    <li>Copy <code>medstore-launcher.jar</code> (recommended — it installs updates by itself) or <code>medstore-desktop.jar</code> to the PC.</li>
-    <li>Double-click it, or run <code>java -jar medstore-launcher.jar</code>.</li>
+    <li>Download <b>MedStore-Pro-Setup-x.y.z.exe</b> from the latest release and run it. Administrator rights are not needed.
+      If Windows SmartScreen says “Windows protected your PC”, click <b>More info</b>, then <b>Run anyway</b>.</li>
+    <li>Open <b>MedStore Pro</b> from the Start menu or the desktop shortcut.</li>
     <li>On first start, enter the <b>server address</b>, for example <code>https://medstore.yourdomain.com</code>.</li>
   </ol>
+  <p>On a PC where you cannot run a setup program, unzip <b>MedStore-Pro-x.y.z-portable.zip</b> and run <code>MedStore Pro.exe</code>.</p>
 
-  <h3>Step 4 — First sign-in</h3>
+  <h3>Step 3 — First sign-in</h3>
   <ol>
-    <li>Sign in as <b>ADMIN</b> with the password you put in <code>ADMIN_INITIAL_PASSWORD</code>.</li>
-    <li>Change the password straight away, then remove <code>ADMIN_INITIAL_PASSWORD</code> from <code>.env</code>.</li>
+    <li>Sign in as <b>ADMIN</b> with the password you chose during the server install.</li>
+    <li>Change the password straight away, then delete the <code>ADMIN_INITIAL_PASSWORD</code> line from <code>/opt/medstore/.env</code>.</li>
     <li>Open <b>Settings</b> and enter your store name, address and phone (they are printed on bills, invoices and quotations).</li>
     <li>Open <b>Staff &amp; Users</b> and create an account for each person who will use the software.</li>
   </ol>
@@ -427,7 +428,7 @@ docker compose up -d --build</pre>
   <p><b>Branches</b> (Branch Head of the main branch) adds a new branch with its own code. Each branch has its own stock, bills and numbering.
   <b>Stock Transfers</b> moves stock from one branch to another with batches and expiry kept.</p>
   <h3>Updates</h3>
-  <p>When the app is started with <code>medstore-launcher.jar</code>, new versions published on the server are downloaded
+  <p>New versions published on the server are downloaded
   and installed automatically. Only updates signed with the release key are accepted.</p>
 </section>
 

@@ -1,0 +1,2 @@
+# Shell scripts run on Linux servers and in Git Bash: always LF line endings
+*.sh text eol=lf

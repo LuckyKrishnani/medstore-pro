@@ -1,0 +1,73 @@
+name: Release
+
+# Push a tag such as v2.1.0 (matching the version in pom.xml) to build and publish a release:
+# the Windows setup program, a portable zip, the server bundle and the jars.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'      # builds Java 17 code; jpackage makes the setup program
+          cache: maven
+
+      - name: Check the tag matches the version in pom.xml
+        shell: bash
+        run: |
+          VERSION=$(sed -n 's#^    <version>\(.*\)</version>#\1#p' pom.xml | head -1)
+          echo "pom.xml version: $VERSION, tag: $GITHUB_REF_NAME"
+          [ "v$VERSION" = "$GITHUB_REF_NAME" ] || { echo "Tag and pom.xml version differ"; exit 1; }
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - name: Build and test
+        shell: bash
+        run: mvn -B install
+
+      - name: Get WiX Toolset 3 (used by jpackage for the setup program)
+        shell: pwsh
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP 'wix.zip'
+          $dir = Join-Path $env:RUNNER_TEMP 'wix'
+          Invoke-WebRequest -Uri 'https://github.com/wixtoolset/wix3/releases/download/wix3141rtm/wix314-binaries.zip' -OutFile $zip
+          Expand-Archive $zip -DestinationPath $dir
+          Add-Content $env:GITHUB_PATH $dir
+
+      - name: Make the setup program and portable zip
+        shell: bash
+        run: bash installer/package-windows.sh "$VERSION"
+
+      - name: Make the server bundle
+        shell: bash
+        run: |
+          B=target/bundle/medstore-server
+          mkdir -p "$B/target"
+          cp server/Dockerfile server/docker-compose.yml server/.env.example DEPLOY-CLOUD.md "$B/"
+          cp server/target/medstore-server.jar "$B/target/"
+          tar -czf target/dist/medstore-server.tar.gz -C target/bundle medstore-server
+          cp installer/install-server.sh server/target/medstore-server.jar \
+             desktop/target/medstore-desktop.jar launcher/target/medstore-launcher.jar \
+             docs/MedStore-Pro-User-Guide.pdf target/dist/
+          ls -l target/dist
+
+      - name: Publish the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOTES=release-notes/$GITHUB_REF_NAME.md
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" target/dist/* --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" target/dist/* --title "MedStore Pro $VERSION" \
+              $( [ -f "$NOTES" ] && echo --notes-file "$NOTES" || echo --generate-notes )
+          fi
