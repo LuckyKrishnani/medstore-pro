@@ -11,6 +11,27 @@ Built for Darshan Drug Agency (Mithi, Sindh) and usable by any store.
 
 ---
 
+## User guide
+
+**[MedStore Pro User Guide (PDF)](docs/MedStore-Pro-User-Guide.pdf)**: installing, first sign-in and every
+screen step by step, with screenshots. Its source is [docs/user-guide.html](docs/user-guide.html).
+
+## Screenshots
+
+The screenshots use made-up demo data.
+
+| | |
+|---|---|
+| ![Sign in](docs/screenshots/01-login.png) <br> **Sign in** | ![Dashboard](docs/screenshots/02-dashboard.png) <br> **Dashboard**: today's sales, alerts, 7-day chart |
+| ![POS billing](docs/screenshots/03-pos-billing.png) <br> **POS billing**: barcode or search, pack / strip, cash / EasyPaisa / udhar | ![Inventory](docs/screenshots/04-inventory.png) <br> **Inventory**: stock, batches and expiry |
+| ![Purchase](docs/screenshots/05-purchase.png) <br> **Purchase**: distributor bills with batch and expiry | ![Udhar](docs/screenshots/07-udhar.png) <br> **Udhar (credit)** ledger |
+| ![Hospital invoices](docs/screenshots/12-invoices-payments.png) <br> **Hospital invoices and payments** | ![Quotation](docs/screenshots/13-quotation.png) <br> **Quotation** |
+| ![Printed quotation](docs/screenshots/17-quotation-print.png) <br> **Printed quotation** (A4) | ![Reports](docs/screenshots/09-reports.png) <br> **Reports** |
+
+More screens are shown in the [user guide](docs/MedStore-Pro-User-Guide.pdf) and in [docs/screenshots](docs/screenshots/).
+
+---
+
 ## Features
 
 | Area | What it does |
@@ -57,7 +78,9 @@ A Pakistani medicine catalogue is included so new stores start with medicine nam
 - For the server: a Linux VPS with Docker (2 GB RAM is enough), and a domain name
 - For the counters: Windows 10/11 PCs
 
-### 1. Build
+### 1. Get the programs
+
+Download the jars from the [Releases](https://github.com/LuckyKrishnani/medstore-pro/releases) page, or build them:
 
 ```bash
 mvn -B install
@@ -97,7 +120,7 @@ Then, in Settings:
 - printers and letterhead margins;
 - quotation validity, terms and signatory.
 
-How to use each screen: **[USER_MANUAL.md](USER_MANUAL.md)**.
+How to use each screen: **[User Guide (PDF)](docs/MedStore-Pro-User-Guide.pdf)**.
 
 ---
 

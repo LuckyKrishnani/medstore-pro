@@ -1,4 +1,7 @@
 # MedStore Pro — Complete User Manual
+
+> **Note:** this is the older, longer manual (written for version 1). The current illustrated guide is
+> **[docs/MedStore-Pro-User-Guide.pdf](docs/MedStore-Pro-User-Guide.pdf)**.
 ### Darshan Medical Store | Version 1.0.0
 
 ---

@@ -139,12 +139,18 @@ public class ReportsController {
         reportTable.getColumns().clear();
         reportTable.getItems().clear();
         if (data.isEmpty()) return;
+        // Columns change with each report. Give each an equal share of the table's width
+        // (at least 120 px; wider reports scroll), so one column does not take the whole
+        // table while the amounts are cut to "94…".
+        reportTable.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
+        int columns = Math.max(1, data.get(0).size());
+        double share = Math.max(120, ((reportTable.getWidth() > 0 ? reportTable.getWidth() : 1000) - 18) / columns);
 
         // Build columns dynamically from the first row's keys
         Map<String, Object> first = data.get(0);
         for (String key : first.keySet()) {
             TableColumn<Map<String, Object>, String> col = new TableColumn<>(formatHeader(key));
-            col.setPrefWidth(140);
+            col.setPrefWidth(share);   // still resizable by dragging
             col.setCellValueFactory(cell -> {
                 Object val = cell.getValue().get(key);
                 return new SimpleStringProperty(val != null ? String.valueOf(val) : "");

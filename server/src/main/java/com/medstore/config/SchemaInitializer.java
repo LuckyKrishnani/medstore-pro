@@ -124,6 +124,19 @@ public final class SchemaInitializer {
         }
     }
 
+    /**
+     * The scripts can also be run by hand in a MySQL client, so they start with
+     * {@code CREATE DATABASE medstore; USE medstore;}. Run here they would send every
+     * table to a database called "medstore" whatever DB_NAME says, and a server set up
+     * with another name would start with no tables. The server is already connected to
+     * the database it should use, so those statements are left out.
+     */
+    static boolean switchesDatabase(String stmt) {
+        String s = stmt.trim().toUpperCase(java.util.Locale.ROOT);
+        return s.startsWith("USE ") || s.equals("USE")
+            || s.startsWith("CREATE DATABASE") || s.startsWith("CREATE SCHEMA");
+    }
+
     // ── Split SQL file into individual statements on `;` boundaries ──────────
 
     private static List<String> splitStatements(InputStream is, String resourcePath) {
@@ -148,7 +161,7 @@ public final class SchemaInitializer {
                     String stmt = current.toString().trim();
                     // Remove trailing semicolon — JDBC doesn't need it
                     stmt = stmt.substring(0, stmt.length() - 1).trim();
-                    if (!stmt.isEmpty()) result.add(stmt);
+                    if (!stmt.isEmpty() && !switchesDatabase(stmt)) result.add(stmt);
                     current.setLength(0);
                 }
             }

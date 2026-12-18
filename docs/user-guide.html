@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MedStore Pro — User Guide</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm 16mm 15mm; }
+  * { box-sizing: border-box; }
+  body { font-family: "Segoe UI", Arial, sans-serif; color: #1d2430; font-size: 10.5pt; line-height: 1.5; margin: 0; }
+  h1, h2, h3 { color: #13284d; line-height: 1.25; }
+  h2 { font-size: 17pt; margin: 0 0 6px; padding-bottom: 6px; border-bottom: 2px solid #2f6fdb; }
+  h3 { font-size: 12pt; margin: 16px 0 4px; break-after: avoid; page-break-after: avoid; }
+  p { margin: 6px 0; }
+  ol, ul { margin: 6px 0 6px 20px; padding: 0; }
+  li { margin: 3px 0; }
+  .chapter { page-break-before: always; }
+  figure { margin: 10px 0 4px; text-align: center; page-break-inside: avoid; }
+  figure img { width: 100%; border: 1px solid #c9d2e0; border-radius: 4px; }
+  figure.narrow img { width: 70%; }
+  figcaption { font-size: 9pt; color: #5b6576; margin-top: 4px; font-style: italic; }
+  kbd { font-family: Consolas, monospace; font-size: 9pt; background: #eef2f8; border: 1px solid #c9d2e0;
+        border-bottom-width: 2px; border-radius: 3px; padding: 0 4px; white-space: nowrap; }
+  code { font-family: Consolas, monospace; font-size: 9.5pt; background: #f1f4f9; padding: 0 3px; border-radius: 3px; }
+  pre { font-family: Consolas, monospace; font-size: 9pt; background: #f1f4f9; padding: 8px 10px; border-radius: 4px; white-space: pre-wrap; }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0; font-size: 9.5pt; }
+  th, td { border: 1px solid #d3dae6; padding: 5px 7px; text-align: left; vertical-align: top; }
+  th { background: #eef2f8; color: #13284d; }
+  .tip { background: #eef6ee; border-left: 4px solid #2e9d58; padding: 6px 10px; margin: 8px 0; }
+  .note { background: #fff6e5; border-left: 4px solid #e09b1a; padding: 6px 10px; margin: 8px 0; }
+
+  /* Cover */
+  .cover { height: 262mm; display: flex; flex-direction: column; justify-content: center; text-align: center; }
+  .cover h1 { font-size: 36pt; margin: 0; letter-spacing: 1px; }
+  .cover .sub { font-size: 15pt; color: #2f6fdb; margin: 6px 0 28px; }
+  .cover img { width: 78%; margin: 0 auto; border: 1px solid #c9d2e0; border-radius: 6px; }
+  .cover .meta { margin-top: 30px; font-size: 11pt; color: #5b6576; }
+  .cover .author { margin-top: 10px; font-size: 13pt; font-weight: 600; color: #13284d; }
+
+  .toc ol { list-style: none; margin-left: 0; columns: 2; column-gap: 30px; }
+  .toc li { padding: 3px 0; border-bottom: 1px dotted #c9d2e0; break-inside: avoid; }
+  .toc a { color: #1d2430; text-decoration: none; }
+  .toc span { color: #2f6fdb; font-weight: 600; display: inline-block; width: 26px; }
+</style>
+</head>
+<body>
+
+<!-- ───────────────────────── Cover ───────────────────────── -->
+<section class="cover">
+  <h1>MedStore Pro</h1>
+  <div class="sub">User Guide — pharmacy and medical-store management</div>
+  <img src="screenshots/02-dashboard.png" alt="MedStore Pro dashboard">
+  <div class="meta">Version 2.0 · December 2026</div>
+  <div class="author">Software created by Lucky</div>
+</section>
+
+<!-- ───────────────────────── Contents ───────────────────────── -->
+<section class="chapter toc">
+  <h2>Contents</h2>
+  <ol>
+    <li><a href="#about"><span>1</span>About MedStore Pro</a></li>
+    <li><a href="#install"><span>2</span>Installing and first start</a></li>
+    <li><a href="#login"><span>3</span>Signing in</a></li>
+    <li><a href="#dashboard"><span>4</span>The dashboard</a></li>
+    <li><a href="#pos"><span>5</span>POS billing</a></li>
+    <li><a href="#inventory"><span>6</span>Inventory, batches and expiry</a></li>
+    <li><a href="#purchase"><span>7</span>Purchases</a></li>
+    <li><a href="#lookup"><span>8</span>Bill lookup, edits and returns</a></li>
+    <li><a href="#udhar"><span>9</span>Udhar (credit)</a></li>
+    <li><a href="#suppliers"><span>10</span>Suppliers and companies</a></li>
+    <li><a href="#reports"><span>11</span>Reports and cash flow</a></li>
+    <li><a href="#hospital"><span>12</span>Hospital supply</a></li>
+    <li><a href="#quotation"><span>13</span>Quotations</a></li>
+    <li><a href="#smart"><span>14</span>Smart orders</a></li>
+    <li><a href="#closing"><span>15</span>Counter closing</a></li>
+    <li><a href="#settings"><span>16</span>Settings</a></li>
+    <li><a href="#users"><span>17</span>Staff, roles and branches</a></li>
+    <li><a href="#keys"><span>18</span>Keyboard shortcuts</a></li>
+    <li><a href="#help"><span>19</span>Troubleshooting</a></li>
+  </ol>
+  <p class="note" style="margin-top:20px">The screenshots in this guide use made-up demo data (store “Darshan Drug Agency”,
+  sample customers and hospitals). Your own screens show your store's data.</p>
+</section>
+
+<!-- ───────────────────────── 1 ───────────────────────── -->
+<section class="chapter" id="about">
+  <h2>1. About MedStore Pro</h2>
+  <p>MedStore Pro runs a medical store or drug agency, with one shop or several branches. It covers:</p>
+  <ul>
+    <li><b>Counter sales (POS)</b> — fast keyboard billing, barcode scanning, selling by pack or by strip, receipts.</li>
+    <li><b>Stock</b> — every medicine with its batches and expiry dates; the earliest-expiring batch is sold first.</li>
+    <li><b>Purchases</b> — distributor bills, returns to suppliers, re-order suggestions.</li>
+    <li><b>Hospital supply</b> — hospital and clinic customers, supply invoices, payments, cheques and ageing.</li>
+    <li><b>Quotations</b> — price quotations printed on A4 or sent by WhatsApp, and turned into invoices.</li>
+    <li><b>Udhar (credit)</b> — customer khata, payments and reminders.</li>
+    <li><b>Reports</b> — sales, cash flow, counter closing, purchase analytics and an audit log of every change.</li>
+  </ul>
+  <h3>How it is set up</h3>
+  <p>All data lives on <b>one server</b> (in the cloud or on a PC in the shop). Each counter PC runs the
+  <b>MedStore desktop app</b>, which connects to that server. Every branch and every counter sees the same,
+  up-to-date stock and sales; each person signs in with their own account.</p>
+  <pre>Counter PCs (desktop app)  ──HTTPS──►  MedStore server  ──►  MySQL database</pre>
+</section>
+
+<!-- ───────────────────────── 2 ───────────────────────── -->
+<section class="chapter" id="install">
+  <h2>2. Installing and first start</h2>
+  <h3>What you need</h3>
+  <ul>
+    <li><b>Server:</b> a Linux VPS with Docker (2 GB RAM is enough) and a domain name — or any PC with Java 17 and MySQL 8.</li>
+    <li><b>Counter PCs:</b> Windows 10 or 11 with Java 17 or newer.</li>
+  </ul>
+  <h3>Step 1 — Get the programs</h3>
+  <p>Download <code>medstore-server.jar</code>, <code>medstore-desktop.jar</code> and <code>medstore-launcher.jar</code>
+  from the <b>Releases</b> page of the GitHub project, or build them yourself with <code>mvn -B install</code>.</p>
+
+  <h3>Step 2 — Start the server</h3>
+  <p>On the server, in the <code>server/</code> folder of the project, with <code>medstore-server.jar</code> copied into <code>server/target/</code>:</p>
+  <pre>cp .env.example .env        # then open .env and fill in the passwords and your domain
+docker compose up -d --build</pre>
+  <p>In <code>.env</code> choose strong passwords and set <code>ADMIN_INITIAL_PASSWORD</code> — this is the password of the
+  first user, <b>ADMIN</b>. The server creates all the tables by itself on first start and loads the Pakistani
+  medicine catalogue (about 13,000 medicine names, with zero stock).</p>
+  <p>Open <code>https://your-domain/api/health</code> in a browser. It should show <code>{"status":"ok"}</code>.
+  The full server guide is in <code>DEPLOY-CLOUD.md</code>.</p>
+
+  <h3>Step 3 — Install the app on each counter PC</h3>
+  <ol>
+    <li>Copy <code>medstore-launcher.jar</code> (recommended — it installs updates by itself) or <code>medstore-desktop.jar</code> to the PC.</li>
+    <li>Double-click it, or run <code>java -jar medstore-launcher.jar</code>.</li>
+    <li>On first start, enter the <b>server address</b>, for example <code>https://medstore.yourdomain.com</code>.</li>
+  </ol>
+
+  <h3>Step 4 — First sign-in</h3>
+  <ol>
+    <li>Sign in as <b>ADMIN</b> with the password you put in <code>ADMIN_INITIAL_PASSWORD</code>.</li>
+    <li>Change the password straight away, then remove <code>ADMIN_INITIAL_PASSWORD</code> from <code>.env</code>.</li>
+    <li>Open <b>Settings</b> and enter your store name, address and phone (they are printed on bills, invoices and quotations).</li>
+    <li>Open <b>Staff &amp; Users</b> and create an account for each person who will use the software.</li>
+  </ol>
+  <div class="note">Keep the <code>.env</code> file private: it holds the database password and the secret key that protects sign-ins.</div>
+</section>
+
+<!-- ───────────────────────── 3 ───────────────────────── -->
+<section class="chapter" id="login">
+  <h2>3. Signing in</h2>
+  <figure class="narrow"><img src="screenshots/01-login.png" alt="Login screen">
+    <figcaption>The sign-in screen</figcaption></figure>
+  <ol>
+    <li>Type your <b>User ID</b> and <b>Password</b>.</li>
+    <li>Press <kbd>Enter</kbd> or click <b>Sign in</b>.</li>
+  </ol>
+  <p>Everyone gets the same main window, but it shows only the screens their role may use (see chapter 17).
+  A forgotten password is reset by the Branch Head in <b>Staff &amp; Users</b>.</p>
+  <p>To leave, click <b>Logout</b> at the top right. Your branch is remembered for next time.</p>
+</section>
+
+<!-- ───────────────────────── 4 ───────────────────────── -->
+<section class="chapter" id="dashboard">
+  <h2>4. The dashboard</h2>
+  <figure><img src="screenshots/02-dashboard.png" alt="Dashboard">
+    <figcaption>Today's figures, alerts, the 7-day sales chart and the top-selling medicines</figcaption></figure>
+  <ul>
+    <li><b>Top cards</b> — today's sales, number of bills, cash balance and this month's sales.</li>
+    <li><b>Alert cards</b> — low stock, batches expiring within 60 days, money owed by udhar customers and by hospitals.
+      Click a card to open the matching list.</li>
+    <li><b>Sales — last 7 days</b> — a chart of daily sales. <b>Full report</b> opens Reports.</li>
+    <li><b>Top selling today</b> and <b>Counter activity</b> — what is selling and which counters are open.</li>
+    <li><b>Left menu</b> — every screen, grouped: Main menu, Transactions, Master data, Analytics, Hospital supply, Admin.
+      Click <kbd>☰</kbd> to make it narrow.</li>
+    <li><b>Search box</b> (<kbd>Ctrl</kbd>+<kbd>K</kbd>) — type the name of a screen or a medicine to jump to it.</li>
+    <li><b>Branch box</b> — users who may see several branches pick the branch here.</li>
+    <li><b>Bell</b> — notifications such as expiring stock and due payments.</li>
+  </ul>
+</section>
+
+<!-- ───────────────────────── 5 ───────────────────────── -->
+<section class="chapter" id="pos">
+  <h2>5. POS billing</h2>
+  <figure><img src="screenshots/03-pos-billing.png" alt="POS billing">
+    <figcaption>A bill with three medicines: search on the left, the bill in the middle, payment on the right</figcaption></figure>
+  <h3>Making a sale</h3>
+  <ol>
+    <li><b>Find the medicine.</b> Scan its barcode into the green box, or type part of its name, generic name or company
+      in the search box. Use <kbd>↓</kbd> and <kbd>Enter</kbd> (or a click) to pick it.</li>
+    <li><b>Quantity.</b> Type the quantity. Choose <b>Pack</b> or <b>Strip</b> under <i>Sell by</i> to sell a whole pack or loose strips.
+      The rate fills in by itself; type a <b>Discount %</b> if needed.</li>
+    <li>Press <kbd>Enter</kbd> or <b>Add Item</b>. Repeat for every medicine.</li>
+    <li><b>Customer</b> (optional) — type a name and phone, or pick an udhar customer.</li>
+    <li><b>Payment</b> — <b>Cash</b> (<kbd>Ctrl</kbd>+<kbd>1</kbd>), <b>EasyPaisa</b> (<kbd>Ctrl</kbd>+<kbd>2</kbd>) or
+      <b>Udhar</b> (<kbd>Ctrl</kbd>+<kbd>3</kbd>). For cash, type the amount received; the change is shown.</li>
+    <li>Press <kbd>F10</kbd> or <b>Save &amp; Print</b>. The receipt prints and the stock goes down.</li>
+  </ol>
+  <h3>Good to know</h3>
+  <ul>
+    <li>The oldest-expiring batch is sold first. The batch number is shown next to each line.</li>
+    <li>Select a line and press <kbd>F9</kbd> to change it or <kbd>Del</kbd> to remove it.</li>
+    <li><kbd>F8</kbd> repeats the last bill; <kbd>Esc</kbd> clears the bill.</li>
+    <li>A discount above the store's limit asks for a manager's PIN.</li>
+    <li>The POS warns before selling a batch that is close to expiry, and refuses an expired one.</li>
+  </ul>
+</section>
+
+<!-- ───────────────────────── 6 ───────────────────────── -->
+<section class="chapter" id="inventory">
+  <h2>6. Inventory, batches and expiry</h2>
+  <figure><img src="screenshots/04-inventory.png" alt="Inventory">
+    <figcaption>Every medicine with its stock, price, nearest expiry and batch</figcaption></figure>
+  <ul>
+    <li><b>Search</b> by name, generic, company or barcode. The chips filter <b>Low stock</b>, <b>Expiring ≤ 60 days</b> and <b>Expired</b>.</li>
+    <li>Filter by <b>company</b> or <b>distributor</b>. Tick <b>Show catalogue</b> to include catalogue medicines you have never stocked.</li>
+    <li><b>Click a row</b> to see its batches, change the price or edit the medicine.</li>
+    <li><b>Add medicine</b> — for a medicine that is not in the catalogue. Fill in the name, company, pack size, prices and minimum stock.</li>
+    <li><b>Recount list</b> — enter the counted quantity of a batch; the difference is recorded with a reason.</li>
+    <li><b>Import CSV</b>, <b>Export</b> and <b>Print</b> — load a list, or take the stock list out to Excel or paper.</li>
+  </ul>
+  <div class="tip">Stock goes <b>up</b> only through Purchases (or transfers between branches) and <b>down</b> through sales,
+  supplier returns and write-offs, so the stock figures always match the bills.</div>
+</section>
+
+<!-- ───────────────────────── 7 ───────────────────────── -->
+<section class="chapter" id="purchase">
+  <h2>7. Purchases</h2>
+  <figure><img src="screenshots/05-purchase.png" alt="Purchase invoice">
+    <figcaption>Recording a distributor's bill: medicines on the left, the bill on the right</figcaption></figure>
+  <h3>Entering a distributor's bill</h3>
+  <ol>
+    <li>Choose the <b>Distributor</b>, the bill <b>Date</b>, its <b>Invoice Ref</b> (the number on their bill) and the <b>Payment</b> type (cash or credit).</li>
+    <li>Pick a medicine on the left (or scan its barcode). Enter <b>Pak size</b>, <b>Batch No</b>, <b>MFG</b> and <b>EXP</b> date,
+      <b>QTY</b>, <b>Bonus</b> and the <b>Rate (TP)</b>. The MRP and amount are worked out for you. Click <b>Add</b>.</li>
+    <li>When all lines are in, check the totals, enter the <b>Amount Paid</b> and click <b>Save Purchase</b>.</li>
+  </ol>
+  <p>The stock and batches are added at once, and an unpaid balance is added to what you owe the distributor.
+  The same invoice number from the same distributor cannot be entered twice.</p>
+  <h3>Scan bill (optional)</h3>
+  <p><b>Scan bill (F6)</b> reads a photo of the distributor's bill and fills in the lines for you to check before saving.
+  This needs a reading service to be set up on the server; without it, enter the bill by hand.</p>
+  <h3>Returns to a supplier</h3>
+  <p>Use <b>Supplier Return</b> in the left menu to send back damaged or expired stock. The stock and the distributor's balance are reduced.</p>
+</section>
+
+<!-- ───────────────────────── 8 ───────────────────────── -->
+<section class="chapter" id="lookup">
+  <h2>8. Bill lookup, edits and returns</h2>
+  <figure><img src="screenshots/06-bill-lookup.png" alt="Bill lookup">
+    <figcaption>Find any bill by invoice number, phone or customer name</figcaption></figure>
+  <ol>
+    <li>Type an invoice number, phone number or customer name, choose which one it is, and click <b>Search</b>.</li>
+    <li>Click a bill to see its items and payment.</li>
+    <li><b>Reprint</b> prints the receipt again. <b>Edit Bill</b> corrects it (the old version is kept in the audit log).
+      <b>Cancel</b> cancels the bill and returns the stock.</li>
+  </ol>
+  <h3>Customer returns</h3>
+  <p>Returns are made against the original bill. They are accepted for the number of days set in
+  <b>Settings</b> (return policy); the stock goes back to the same batch and the refund is recorded in the cash book.</p>
+</section>
+
+<!-- ───────────────────────── 9 ───────────────────────── -->
+<section class="chapter" id="udhar">
+  <h2>9. Udhar (credit)</h2>
+  <figure><img src="screenshots/07-udhar.png" alt="Udhar ledger">
+    <figcaption>Customers who buy on credit, with what each one owes</figcaption></figure>
+  <ul>
+    <li><b>New</b> adds a customer with a credit limit. Customers who owe money are shown in red.</li>
+    <li>Sell on credit from the POS with the <b>Udhar</b> payment button; the bill is added to the customer's balance.</li>
+    <li>Click a customer to see their bills and payments, and to <b>receive a payment</b>.</li>
+    <li><b>Send Reminders</b> prepares WhatsApp messages to customers with a balance.</li>
+    <li>The cards at the bottom show the total owed, how many customers owe, the largest single debt and cleared customers.</li>
+  </ul>
+</section>
+
+<!-- ───────────────────────── 10 ───────────────────────── -->
+<section class="chapter" id="suppliers">
+  <h2>10. Suppliers and companies</h2>
+  <figure><img src="screenshots/08-suppliers.png" alt="Suppliers">
+    <figcaption>Distributors, with what you owe each one</figcaption></figure>
+  <ul>
+    <li><b>New</b> → fill in the distributor's name, company, phone, city, credit days and credit limit → <b>Save</b>.</li>
+    <li>The <b>Balance</b> column is what you still owe from credit purchases.</li>
+    <li><b>View Purchases</b> lists every bill from that distributor. <b>Deactivate</b> hides one you no longer use.</li>
+    <li><b>Companies</b> (left menu) keeps the list of manufacturers, used for filters and purchase analytics.</li>
+  </ul>
+</section>
+
+<!-- ───────────────────────── 11 ───────────────────────── -->
+<section class="chapter" id="reports">
+  <h2>11. Reports and cash flow</h2>
+  <figure><img src="screenshots/09-reports.png" alt="Reports">
+    <figcaption>Daily sales summary for December</figcaption></figure>
+  <ol>
+    <li>Choose a report (for example <i>Daily Sales Summary</i>) and the <b>From</b> and <b>To</b> dates.</li>
+    <li>Click <b>Run Report</b>. Then <b>Print</b> it or <b>Export Excel</b>.</li>
+  </ol>
+  <h3>Other analysis screens</h3>
+  <ul>
+    <li><b>Cash Flow</b> — every rupee in and out: sales, purchases paid, udhar received, expenses you enter by hand.</li>
+    <li><b>Purchase Analytics</b> — purchases by distributor, company and medicine, and monthly trends.</li>
+    <li><b>Controlled Register</b> — the register of controlled-drug sales, with patient and prescriber details.</li>
+    <li><b>Audit Log</b> — who changed what and when (Branch Head).</li>
+  </ul>
+</section>
+
+<!-- ───────────────────────── 12 ───────────────────────── -->
+<section class="chapter" id="hospital">
+  <h2>12. Hospital supply</h2>
+  <p>For supplying hospitals and clinics on credit, with formal invoices and slow payments.</p>
+  <h3>12a. Hospital customers</h3>
+  <figure><img src="screenshots/10-hospital-customers.png" alt="Hospital customers">
+    <figcaption>Hospitals and clinics with their balances</figcaption></figure>
+  <p><b>Add Customer</b> — name, type (government or private), contact person, address, NTN, credit days and the
+  tax the hospital withholds. The balance updates with every invoice and payment.</p>
+
+  <h3 style="page-break-before: always">12b. Creating an invoice</h3>
+  <figure><img src="screenshots/11-hospital-invoice.png" alt="Hospital supply invoice">
+    <figcaption>The hospital supply invoice screen</figcaption></figure>
+  <ol>
+    <li>Choose the hospital under <b>Bill To</b>; enter its order (PO) number in <b>Ref #</b>, and the delivery challan and receiving note numbers if you have them.</li>
+    <li>Search a medicine on the left. Pick the <b>batch</b> — its expiry and MFG date fill in — then the <b>Qty</b> and <b>Rate</b>. Click <b>Add to Invoice</b>.</li>
+    <li>Add a discount or tax if needed, then <b>Save Invoice</b> (<kbd>F10</kbd>). Use <b>Print Preview</b> to print it on A4 or letterhead.</li>
+  </ol>
+  <div class="page-break" style="page-break-before: always"></div>
+  <h3>12c. Invoices &amp; payments</h3>
+  <figure><img src="screenshots/12-invoices-payments.png" alt="Invoices and payments">
+    <figcaption>Open invoices with their age and balance</figcaption></figure>
+  <ul>
+    <li>The cards at the top show what hospitals owe, what is over 90 days old and cheques waiting to clear.</li>
+    <li><b>Record Receipt</b> — enter a cheque or cash payment and spread it over the invoices it pays.
+      Tax withheld by the hospital is recorded with it.</li>
+    <li>Per invoice: <b>Receive</b>, <b>Details</b> (stages, documents, follow-up notes), <b>Print</b> or <b>Cancel</b>.</li>
+    <li><b>Cheque Register</b> tracks cheques until they clear or bounce. <b>Ageing &amp; Reports</b> gives ageing and statements.</li>
+  </ul>
+</section>
+
+<!-- ───────────────────────── 13 ───────────────────────── -->
+<section class="chapter" id="quotation">
+  <h2>13. Quotations</h2>
+  <figure><img src="screenshots/13-quotation.png" alt="Quotation screen">
+    <figcaption>Writing a quotation: one line per medicine with its pak size and price</figcaption></figure>
+  <h3>Writing a quotation</h3>
+  <ol>
+    <li>Click <b>Quotation</b> in the left menu (under Hospital supply). The next number, for example <b>QT-BR001-2026-0003</b>, is shown.</li>
+    <li>Check the <b>Date</b> and how long it is <b>Valid for</b> (7, 15 or 30 days). Type who it is <b>To</b> and a <b>Reference</b> (both optional).</li>
+    <li>Type the medicine name — suggestions from the catalogue appear; pick one with <kbd>↓</kbd> and <kbd>Enter</kbd>.
+      Press <kbd>Enter</kbd> to move to <b>Pak size</b>, then <b>Price</b>, then <kbd>Enter</kbd> again to add the line.</li>
+    <li>Repeat for each medicine. Names are tidied to capital first letters. Click a cell to correct it; <b>×</b> or <kbd>Del</kbd> removes a line.</li>
+    <li><b>Save</b> (<kbd>Ctrl</kbd>+<kbd>S</kbd>) or <b>Save &amp; Print</b> (<kbd>F10</kbd>).</li>
+  </ol>
+  <p><b>Copy for WhatsApp</b> copies the quotation as text, ready to paste into a chat.</p>
+  <h3>Saved quotations</h3>
+  <p><b>Saved quotations</b> lists them all by number, customer or reference. From there you can <b>Open</b>, <b>Print again</b>,
+  <b>Copy as new</b>, <b>Delete</b>, or <b>Make invoice</b> — which opens a hospital supply invoice for that customer with the
+  quoted rates and pak sizes filled in as you add each medicine.</p>
+  <div style="page-break-before: always"></div>
+  <figure class="narrow"><img src="screenshots/17-quotation-print.png" alt="Printed quotation">
+    <figcaption>The printed quotation (A4). Validity, terms and the signatory's name are set in Settings → Quotation</figcaption></figure>
+</section>
+
+<!-- ───────────────────────── 14 ───────────────────────── -->
+<section class="chapter" id="smart">
+  <h2>14. Smart orders</h2>
+  <figure><img src="screenshots/14-smart-orders.png" alt="Smart purchase orders">
+    <figcaption>Re-order suggestions for medicines that are running low</figcaption></figure>
+  <ol>
+    <li>Click <b>Scan Stock</b>. Medicines at or below their minimum stock are listed with a suggested order quantity.</li>
+    <li>If a medicine comes from more than one distributor, choose one in <b>Supplier Conflicts</b>.</li>
+    <li>Click <b>Generate Draft Orders</b> — one order per distributor, which you can print or send.</li>
+  </ol>
+  <p><b>Supplier Mappings</b> remembers which distributor supplies which medicine. <b>Branch Requirements</b> collects what each branch needs.</p>
+</section>
+
+<!-- ───────────────────────── 15 ───────────────────────── -->
+<section class="chapter" id="closing">
+  <h2>15. Counter closing</h2>
+  <figure><img src="screenshots/15-counter-closing.png" alt="Counter closing">
+    <figcaption>Opening and closing a counter for a shift</figcaption></figure>
+  <ol>
+    <li>At the start of a shift, choose the <b>Counter</b> and the <b>Morning</b> or <b>Night</b> shift and click <b>Open Counter</b>.</li>
+    <li>At the end of the shift, the screen shows the bills and sales of that shift. Count the cash in the drawer and enter it.</li>
+    <li>The difference between expected and counted cash is shown. Click <b>Save &amp; Print</b> to close the counter.</li>
+  </ol>
+  <p>Branch Heads and Administrators see every counter's closings in <b>All Counter Records</b>. Assign a salesman to each counter in <b>Staff &amp; Users</b>.</p>
+</section>
+
+<!-- ───────────────────────── 16 ───────────────────────── -->
+<section class="chapter" id="settings">
+  <h2>16. Settings</h2>
+  <figure><img src="screenshots/16-settings.png" alt="Settings">
+    <figcaption>Appearance and store information</figcaption></figure>
+  <table>
+    <tr><th>Section</th><th>What you set there</th></tr>
+    <tr><td>Appearance</td><td>Light or dark theme and text size (saved on this PC only)</td></tr>
+    <tr><td>Store Information</td><td>Store name, address, phone, email, NTN/GST number, currency and receipt footer</td></tr>
+    <tr><td>Cloud Server</td><td>The server address this PC connects to</td></tr>
+    <tr><td>Printer Settings</td><td>Receipt printer, paper and letterhead; <b>Test Print</b></td></tr>
+    <tr><td>Manager Approval</td><td>The Branch Head's approval PIN, the highest discount without approval, how many days after
+      the bill returns are accepted, and the hospital tax-withholding defaults</td></tr>
+    <tr><td>Quotation</td><td>Default validity, terms and conditions, and the name printed under the signature</td></tr>
+    <tr><td>Change Password</td><td>Your own password</td></tr>
+  </table>
+  <p>Store-wide settings are saved on the server, so every counter uses them. Store information can be changed only by the Branch Head of the main branch.</p>
+</section>
+
+<!-- ───────────────────────── 17 ───────────────────────── -->
+<section class="chapter" id="users">
+  <h2>17. Staff, roles and branches</h2>
+  <h3>Roles</h3>
+  <table>
+    <tr><th>Role</th><th>Can use</th></tr>
+    <tr><td><b>Branch Head</b></td><td>One per branch. Everything in the branch, and approves other users' edits, cancellations and
+      large discounts with a PIN. The Branch Head of the main branch is the owner and can see every branch.
+      The first user, <b>ADMIN</b>, is the main branch's Branch Head.</td></tr>
+    <tr><td><b>Administrator</b></td><td>Runs the branch day to day: sales, stock, purchases, udhar, hospital supply and reports.
+      Price changes, stock adjustments and bill edits need the Branch Head's approval.</td></tr>
+    <tr><td><b>Salesman</b></td><td>One per counter: POS billing, their own bills and udhar customers, their counter closing.
+      Returns, edits and large discounts need approval.</td></tr>
+    <tr><td><b>Order Registerer</b></td><td>Main branch only: registers purchase orders for every branch and sees all branches' stock (read only).</td></tr>
+  </table>
+  <p>The menu shows each person only the screens their role allows.</p>
+  <h3>Staff &amp; Users</h3>
+  <p>The Branch Head adds users (an Administrator may add Salesmen) with a User ID, full name, role, branch and password. Disable a user who leaves (their past bills stay).
+  Reset a forgotten password here.</p>
+  <h3>Branches and stock transfers</h3>
+  <p><b>Branches</b> (Branch Head of the main branch) adds a new branch with its own code. Each branch has its own stock, bills and numbering.
+  <b>Stock Transfers</b> moves stock from one branch to another with batches and expiry kept.</p>
+  <h3>Updates</h3>
+  <p>When the app is started with <code>medstore-launcher.jar</code>, new versions published on the server are downloaded
+  and installed automatically. Only updates signed with the release key are accepted.</p>
+</section>
+
+<!-- ───────────────────────── 18 ───────────────────────── -->
+<section class="chapter" id="keys">
+  <h2>18. Keyboard shortcuts</h2>
+  <p>Press <kbd>Ctrl</kbd>+<kbd>/</kbd> on any screen to see the shortcuts for that screen.</p>
+  <table>
+    <tr><th style="width:32%">Where</th><th style="width:28%">Keys</th><th>Does</th></tr>
+    <tr><td>Anywhere</td><td><kbd>Ctrl</kbd>+<kbd>K</kbd></td><td>Search screens and medicines</td></tr>
+    <tr><td>Dashboard</td><td><kbd>F1</kbd> / <kbd>F2</kbd> / <kbd>F3</kbd></td><td>POS Billing / Inventory / Reports</td></tr>
+    <tr><td>POS</td><td><kbd>Enter</kbd></td><td>Pick medicine / add item</td></tr>
+    <tr><td>POS</td><td><kbd>F9</kbd> · <kbd>Del</kbd></td><td>Edit line · remove line</td></tr>
+    <tr><td>POS</td><td><kbd>Ctrl</kbd>+<kbd>1</kbd> / <kbd>2</kbd> / <kbd>3</kbd></td><td>Cash / EasyPaisa / Udhar</td></tr>
+    <tr><td>POS</td><td><kbd>F10</kbd></td><td>Save &amp; print the bill</td></tr>
+    <tr><td>POS</td><td><kbd>F8</kbd> · <kbd>Esc</kbd></td><td>Repeat last bill · clear</td></tr>
+    <tr><td>Purchase</td><td><kbd>F6</kbd></td><td>Scan a distributor's bill</td></tr>
+    <tr><td>Hospital invoice</td><td><kbd>F10</kbd> · <kbd>Esc</kbd></td><td>Save · clear</td></tr>
+    <tr><td>Quotation</td><td><kbd>Enter</kbd> · <kbd>Esc</kbd></td><td>Next box / add line · clear the line</td></tr>
+    <tr><td>Quotation</td><td><kbd>Ctrl</kbd>+<kbd>S</kbd> · <kbd>F10</kbd> · <kbd>Ctrl</kbd>+<kbd>N</kbd></td><td>Save · save &amp; print · new</td></tr>
+  </table>
+</section>
+
+<!-- ───────────────────────── 19 ───────────────────────── -->
+<section class="chapter" id="help">
+  <h2>19. Troubleshooting</h2>
+  <table>
+    <tr><th style="width:34%">Problem</th><th>What to do</th></tr>
+    <tr><td>“Cannot reach the server”</td><td>Check the PC's internet. Open <code>https://your-domain/api/health</code> in a browser — it should
+      show <code>{"status":"ok"}</code>. If not, restart the server (<code>docker compose up -d</code>) and look at its log
+      (<code>docker compose logs api</code>). Check the server address in Settings.</td></tr>
+    <tr><td>Forgot a password</td><td>The Branch Head resets it in Staff &amp; Users. If the ADMIN password itself is lost,
+      whoever manages the server resets it in the database. (<code>ADMIN_INITIAL_PASSWORD</code> is used only when the database is brand new.)</td></tr>
+    <tr><td>A screen is missing from the menu</td><td>Your role does not include it. Ask your Branch Head.</td></tr>
+    <tr><td>Medicine not found in POS</td><td>It has no stock in this branch: record a purchase first, or add it in Inventory.</td></tr>
+    <tr><td>Bill refuses to save</td><td>Read the message: usually not enough stock, an expired batch, or the amount paid is less than the total.</td></tr>
+    <tr><td>Printing goes to the wrong printer</td><td>Set the receipt printer in Settings → Printer Settings, and the default printer in Windows.</td></tr>
+  </table>
+  <h3>Backups</h3>
+  <p>All the data is in the MySQL database on the server. Back it up every day — for example with a daily
+  <code>mysqldump</code> job, or the automatic backups of a managed database (see <code>DEPLOY-CLOUD.md</code>) — and keep a copy away from the server.</p>
+
+  <div style="margin-top:40px; text-align:center; color:#5b6576">
+    <div style="font-size:13pt; font-weight:600; color:#13284d">MedStore Pro — software created by Lucky</div>
+    <div>Copyright © 2026 Lucky. All rights reserved.</div>
+  </div>
+</section>
+
+</body>
+</html>
