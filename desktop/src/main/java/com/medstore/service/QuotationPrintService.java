@@ -70,10 +70,11 @@ public class QuotationPrintService {
      * of the page. The table heading repeats on every page.
      */
     public String buildHtml(Quotation q, Map<String, String> settings, boolean autoPrint) {
-        String name    = AppConfig.get("store_name", "Darshan Drug Agency");
-        String address = AppConfig.get("store_address", "");
-        String phone   = AppConfig.get("store_phone", "");
-        String ntn     = AppConfig.get("store_ntn", "");
+        // Store details: the server settings (shared by every counter), else this PC's copy.
+        String name    = pick(settings, "store_name", AppConfig.get("store_name", "Darshan Drug Agency"));
+        String address = pick(settings, "store_address", AppConfig.get("store_address", ""));
+        String phone   = pick(settings, "store_phone", AppConfig.get("store_phone", ""));
+        String ntn     = pick(settings, "gstin", AppConfig.get("store_ntn", ""));
         String email   = AppConfig.get("store_email", "");
         String signatory = settings == null ? null : settings.get(KEY_SIGNATORY);
         if (signatory == null || signatory.isBlank()) signatory = DEFAULT_SIGNATORY;
@@ -91,9 +92,10 @@ public class QuotationPrintService {
         sb.append("body{margin:0;font-family:'Times New Roman',Times,serif;color:").append(INK).append(";}");
         sb.append(".page{display:flex;flex-direction:column;min-height:272mm;}");
         sb.append("@media screen{body{background:#e9e9e9;} .page{width:210mm;min-height:297mm;margin:12px auto;background:#fff;padding:12mm 14mm;box-shadow:0 2px 10px rgba(0,0,0,.18);}}");
-        // letterhead
-        sb.append(".head{text-align:center;}");
-        sb.append(".head img{height:60px;display:block;margin:0 auto 4px;}");
+        // letterhead: logo on the left of the store name and contact line, the pair centred
+        sb.append(".head{display:flex;align-items:center;justify-content:center;gap:22px;}");
+        sb.append(".head .txt{text-align:center;}");
+        sb.append(".head img{height:84px;width:auto;}");
         sb.append(".store{font-size:34px;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:").append(ACCENT).append(";}");
         sb.append(".contact{font-size:14px;font-style:italic;margin-top:4px;color:#333;}");
         sb.append(".rule{border:0;border-top:2px solid ").append(ACCENT).append(";margin:10px 0 2px;}");
@@ -128,14 +130,14 @@ public class QuotationPrintService {
         sb.append("<div class='head'>");
         String logo = resolveLogoUri();
         if (!logo.isEmpty()) sb.append("<img src='").append(logo).append("' alt=''>");
-        sb.append("<div class='store'>").append(esc(name)).append("</div>");
+        sb.append("<div class='txt'><div class='store'>").append(esc(name)).append("</div>");
         List<String> bits = new ArrayList<>();
         if (!address.isBlank()) bits.add(esc(address));
         if (!phone.isBlank())   bits.add("Ph: " + esc(phone));
         if (!ntn.isBlank())     bits.add("NTN: " + esc(ntn));
         if (!email.isBlank())   bits.add(esc(email));
         if (!bits.isEmpty()) sb.append("<div class='contact'>").append(String.join(" &nbsp;·&nbsp; ", bits)).append("</div>");
-        sb.append("</div><hr class='rule'><hr class='rule2'>");
+        sb.append("</div></div><hr class='rule'><hr class='rule2'>");
 
         sb.append("<div class='title'>Quotation</div>");
 
@@ -183,12 +185,12 @@ public class QuotationPrintService {
                 .replace("\"", "&quot;").replace("'", "&#39;");
     }
 
+    private static String pick(Map<String, String> settings, String key, String fallback) {
+        String v = settings == null ? null : settings.get(key);
+        return v != null && !v.isBlank() ? v.trim() : (fallback == null ? "" : fallback);
+    }
+
     private static String resolveLogoUri() {
-        try {
-            Path p = Paths.get("config", "logo.png").toAbsolutePath().normalize();
-            return Files.exists(p) ? p.toUri().toString() : "";
-        } catch (Exception ignored) {
-            return "";
-        }
+        return com.medstore.util.StoreLogo.dataUri();   // the store's own config/logo.png, else the built-in logo
     }
 }

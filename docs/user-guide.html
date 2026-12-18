@@ -32,6 +32,7 @@
   .cover { height: 262mm; display: flex; flex-direction: column; justify-content: center; text-align: center; }
   .cover h1 { font-size: 36pt; margin: 0; letter-spacing: 1px; }
   .cover .sub { font-size: 15pt; color: #2f6fdb; margin: 6px 0 28px; }
+  .cover img.logo { width: 34%; border: 0; border-radius: 0; margin-bottom: 26px; }
   .cover img { width: 78%; margin: 0 auto; border: 1px solid #c9d2e0; border-radius: 6px; }
   .cover .meta { margin-top: 30px; font-size: 11pt; color: #5b6576; }
   .cover .author { margin-top: 10px; font-size: 13pt; font-weight: 600; color: #13284d; }
@@ -46,6 +47,7 @@
 
 <!-- ───────────────────────── Cover ───────────────────────── -->
 <section class="cover">
+  <img class="logo" src="logo.png" alt="Darshan Drug Agency logo">
   <h1>MedStore Pro</h1>
   <div class="sub">User Guide — pharmacy and medical-store management</div>
   <img src="screenshots/02-dashboard.png" alt="MedStore Pro dashboard">
@@ -317,6 +319,8 @@ docker compose up -d --build</pre>
     <li>Search a medicine on the left. Pick the <b>batch</b> — its expiry and MFG date fill in — then the <b>Qty</b> and <b>Rate</b>. Click <b>Add to Invoice</b>.</li>
     <li>Add a discount or tax if needed, then <b>Save Invoice</b> (<kbd>F10</kbd>). Use <b>Print Preview</b> to print it on A4 or letterhead.</li>
   </ol>
+  <figure class="narrow"><img src="screenshots/18-hospital-invoice-print.png" alt="Printed hospital invoice">
+    <figcaption>A printed hospital invoice on plain paper, with the store logo. On pre-printed letterhead paper the header is left out</figcaption></figure>
   <div class="page-break" style="page-break-before: always"></div>
   <h3>12c. Invoices &amp; payments</h3>
   <figure><img src="screenshots/12-invoices-payments.png" alt="Invoices and payments">
@@ -394,6 +398,7 @@ docker compose up -d --build</pre>
     <tr><td>Manager Approval</td><td>The Branch Head's approval PIN, the highest discount without approval, how many days after
       the bill returns are accepted, and the hospital tax-withholding defaults</td></tr>
     <tr><td>Quotation</td><td>Default validity, terms and conditions, and the name printed under the signature</td></tr>
+    <tr><td>Store logo</td><td>Printed on quotations and invoices and shown in the app. To use your own, put a <code>logo.png</code> (transparent background) in the app's <code>config</code> folder, next to <code>app.properties</code></td></tr>
     <tr><td>Change Password</td><td>Your own password</td></tr>
   </table>
   <p>Store-wide settings are saved on the server, so every counter uses them. Store information can be changed only by the Branch Head of the main branch.</p>

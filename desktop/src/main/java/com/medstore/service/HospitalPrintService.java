@@ -98,6 +98,10 @@ public class HospitalPrintService {
         sb.append(".signature-top{font-weight:800;font-size:12px;text-transform:uppercase;}");
         sb.append(".signature-name{position:absolute;left:8px;right:8px;bottom:8px;text-align:center;font-style:italic;font-weight:800;font-size:12px;text-transform:uppercase;}");
         sb.append(".footer{margin-top:12px;}");
+        sb.append(".lh{display:flex;align-items:center;justify-content:center;gap:16px;padding-bottom:8px;margin-bottom:10px;border-bottom:3px double #354b78;}");
+        sb.append(".lh img{height:64px;width:auto;} .lh-txt{text-align:center;}");
+        sb.append(".lh-name{font-size:26px;font-weight:800;letter-spacing:2px;text-transform:uppercase;color:#1f2f54;}");
+        sb.append(".lh-contact{font-size:11px;color:#333;margin-top:3px;}");
         sb.append(".contact{display:flex;gap:14px;justify-content:space-between;font-size:10px;font-weight:700;padding-top:6px;text-transform:none;color:#1f2f54;}");
         sb.append(".contact span{white-space:nowrap;}");
         sb.append("@media print{body{background:#fff;} .page{margin:0;padding:").append(pagePaddingPrint).append(";} @page{size:A4 portrait;margin:0;}}");
@@ -106,7 +110,20 @@ public class HospitalPrintService {
 
         sb.append("<div class='page'>");
 
-        
+        // HEADER — logo and store details on plain paper; left out on pre-printed letterhead
+        if (!letterhead) {
+            sb.append("<div class='lh'>");
+            if (!logoUri.isEmpty()) sb.append("<img src='").append(logoUri).append("' alt=''>");
+            sb.append("<div class='lh-txt'><div class='lh-name'>").append(esc(name)).append("</div>");
+            StringBuilder c = new StringBuilder();
+            for (String[] p : new String[][] {{"NTN: ", ntn}}) {   // phone, email and address are in the footer
+                if (p[1] == null || p[1].isBlank()) continue;
+                if (c.length() > 0) c.append(" &nbsp;·&nbsp; ");
+                c.append(p[0]).append(esc(p[1]));
+            }
+            if (c.length() > 0) sb.append("<div class='lh-contact'>").append(c).append("</div>");
+            sb.append("</div></div>");
+        }
 
         // BILL + INVOICE
         sb.append("<div class='meta'>");
@@ -255,12 +272,7 @@ public class HospitalPrintService {
     }
 
     private String resolveLogoUri() {
-        try {
-            Path p = Paths.get("config", "logo.png").toAbsolutePath().normalize();
-            return Files.exists(p) ? p.toUri().toString() : "";
-        } catch (Exception ignored) {
-            return "";
-        }
+        return com.medstore.util.StoreLogo.dataUri();   // the store's own config/logo.png, else the built-in logo
     }
 
     // ── Amount in words (Pakistani: crore / lakh / thousand) ──────────────

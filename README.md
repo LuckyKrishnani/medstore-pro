@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/logo.png" alt="Darshan Drug Agency" width="260"></p>
+
 # MedStore Pro
 
 **Pharmacy and medical-store management software — software created by Lucky.**

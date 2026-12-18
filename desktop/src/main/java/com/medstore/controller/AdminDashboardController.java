@@ -67,6 +67,7 @@ public class AdminDashboardController {
     private static final DateTimeFormatter DT_FMT   = DateTimeFormatter.ofPattern("dd-MMM-yyyy HH:mm");
 
     @FXML private Label versionLabel;
+    @FXML private javafx.scene.image.ImageView brandLogo;
     @FXML private BorderPane shellRoot;
     @FXML private VBox sidebarNav;
     @FXML private Label pageTitle;
@@ -89,6 +90,8 @@ public class AdminDashboardController {
         roleLabel.setText(role.label() + " · " + AppConfig.getActiveBranchCode());
         branchLabel.setText(SessionManager.branchLabel(AppConfig.getActiveBranchCode()));
 
+        com.medstore.util.StoreInfo.syncInBackground();   // receipts and invoices print the server's store details
+        com.medstore.util.StoreLogo.apply(brandLogo);
         shell = new com.medstore.util.Shell(shellRoot, pageTitle, "Dashboard");
         com.medstore.util.UpdateService.install(shellRoot, AppConfig.getActiveBranchCode());
         shell.setAdminHome(true);

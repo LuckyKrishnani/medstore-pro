@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
+<?import javafx.scene.image.*?>
 <?import javafx.geometry.Insets?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
@@ -66,7 +67,9 @@
         <VBox fx:id="sidebarNav" styleClass="sidebar" prefWidth="210" spacing="2">
 
             <HBox styleClass="sidebar-brand" alignment="CENTER_LEFT" spacing="10">
-                <Label styleClass="sidebar-brand-icon"><graphic><FontIcon iconLiteral="mdi2m-medical-bag"/></graphic></Label>
+                <StackPane styleClass="brand-logo-tile" minWidth="38" minHeight="38" maxWidth="38" maxHeight="38">
+                    <ImageView fx:id="brandLogo" fitWidth="32" fitHeight="32" preserveRatio="true" smooth="true"><Image url="@../images/store-logo.png"/></ImageView>
+                </StackPane>
                 <VBox spacing="0">
                     <Label text="Darshan Medical" styleClass="sidebar-brand-name"/>
                     <Label text="MedStore Pro" styleClass="sidebar-logo-sub"/>

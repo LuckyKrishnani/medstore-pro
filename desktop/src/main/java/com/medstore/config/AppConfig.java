@@ -119,6 +119,12 @@ public final class AppConfig {
     // ── Cloud server ─────────────────────────────────────────────────────────
 
     /** Address of the MedStore cloud API, e.g. https://medstore-api.example.com */
+    /** The folder holding app.properties (and the store's own logo.png, if any). */
+    public static Path configDir() {
+        Path parent = CONFIG_PATH.toAbsolutePath().getParent();
+        return parent != null ? parent : Paths.get("config").toAbsolutePath();
+    }
+
     public static String getApiUrl() { return get("api.url", "").trim(); }
 
     public static void setApiUrl(String url) { set("api.url", url == null ? "" : url.trim()); }

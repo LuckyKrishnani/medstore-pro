@@ -24,12 +24,14 @@ public class LoginController {
     @FXML private Button        loginButton;
     @FXML private Label         errorLabel;
     @FXML private Label         versionLabel;
+    @FXML private javafx.scene.image.ImageView loginLogo;
 
     private final AuthService authService = new AuthService();
 
     @FXML
     public void initialize() {
         versionLabel.setText("MedStore Pro " + com.medstore.util.AppVersion.label());
+        com.medstore.util.StoreLogo.apply(loginLogo);   // the store's own logo.png, if it has one
         errorLabel.setVisible(false);
 
         // Enter in the password field already triggers handleLogin via onAction in login.fxml

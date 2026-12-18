@@ -2086,3 +2086,17 @@
 .text-field.field-invalid { -fx-border-color: -ms-danger; -fx-border-width: 2; -fx-border-radius: 4; -fx-background-radius: 4; }
 .quote-number { -fx-font-size: 14px; -fx-font-weight: 700; -fx-text-fill: -ms-primary; }
 .pad-0-0-10-12, .root .pad-0-0-10-12 { -fx-padding: 0 0 10 12; }
+
+/* Store logo: on a white tile so the dark-blue logo reads on the dark sidebar and login panel */
+.brand-logo-tile {
+    -fx-background-color: white;
+    -fx-background-radius: 9;
+    -fx-padding: 3;
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.25), 6, 0, 0, 1);
+}
+.login-logo-tile {
+    -fx-background-color: white;
+    -fx-background-radius: 24;
+    -fx-padding: 10;
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.30), 18, 0, 0, 4);
+}
