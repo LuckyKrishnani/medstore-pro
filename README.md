@@ -78,7 +78,41 @@ Everything installs from this GitHub page. Nothing needs to be built.
 
 **[⬇ Download the latest release](https://github.com/LuckyKrishnani/medstore-pro/releases/latest)**
 
-### 1. The server (once, on a Linux VPS)
+On every PC (Windows 10 / 11):
+
+1. Download **MedStore-Pro-Setup-x.y.z.exe** and run it.
+   - Java and the database are included, and administrator rights are not needed.
+   - If SmartScreen says "Windows protected your PC", click **More info**, then **Run anyway**.
+2. Open **MedStore Pro** from the Start menu or the desktop shortcut.
+3. Choose how this PC uses MedStore:
+
+| | **This PC only** | **Connect to a MedStore server** |
+|---|---|---|
+| For | One shop | Branches in different places, or using it from anywhere |
+| Cost | Free, no internet or domain | A server: free on Oracle Cloud, or a paid VPS |
+| Data is kept | On this PC | On the server |
+| Other PCs | Same shop network, connected to this PC | Any PC with internet |
+
+On a PC where you cannot run a setup program, use **MedStore-Pro-x.y.z-portable.zip**: unzip it and run `MedStore Pro.exe`.
+
+### A. This PC only
+
+1. Choose **This PC only**.
+2. Type the shop name and choose the password for `ADMIN`, the first user.
+3. Click **Start**. The first start creates the database and loads the medicine catalogue, in about a minute.
+4. Sign in as `ADMIN` and add your staff in **Staff & Users**.
+
+**Other PCs in the same shop:**
+
+1. On the main PC, tick **Settings → Cloud Server → Let other PCs in this shop connect to this PC**.
+2. Close MedStore and open it again. If Windows asks, allow it on private networks.
+3. Settings now shows the address for the other PCs, for example `http://192.168.1.5:8090`.
+4. On each other PC, install MedStore, choose **Connect to a MedStore server**, and type that address.
+
+The main PC must be on, with MedStore open, while the others work. Its data is in `%LOCALAPPDATA%\MedStore\local`.
+To back it up, copy that folder to a USB stick or another PC while MedStore is closed.
+
+### B. With a server
 
 **No money and no domain?** Follow **[the free server guide](docs/FREE-SERVER.md)**: Oracle Cloud Always Free
 and a free sslip.io address, step by step for beginners.
@@ -99,25 +133,26 @@ The script:
 - starts the server with HTTPS.
 
 Check that `https://<your-domain>/api/health` shows `{"status":"ok"}`.
-
-Run the same script again later to upgrade; the data is kept.
 Manual install, a managed-database option and backups: **[DEPLOY-CLOUD.md](DEPLOY-CLOUD.md)**.
 
-### 2. Each counter PC (Windows 10 / 11)
+Then on each PC choose **Connect to a MedStore server**, type `https://<your-domain>`, and sign in as `ADMIN`.
 
-1. From the [latest release](https://github.com/LuckyKrishnani/medstore-pro/releases/latest),
-   download **MedStore-Pro-Setup-x.y.z.exe** and run it.
-   - Java is included, and administrator rights are not needed.
-   - If SmartScreen says "Windows protected your PC", click **More info**, then **Run anyway**.
-2. Open **MedStore Pro** from the Start menu or the desktop shortcut.
-3. Enter the server address (`https://<your-domain>`) and sign in as `ADMIN` with the password you chose.
-   - Change that password straight away in Settings.
-   - Then delete the `ADMIN_INITIAL_PASSWORD` line from `/opt/medstore/.env` on the server.
+- Change that password straight away in Settings.
+- Then delete the `ADMIN_INITIAL_PASSWORD` line from `/opt/medstore/.env` on the server.
 
-New versions reach the counters automatically from your server.
-On a PC where you cannot run a setup program, use **MedStore-Pro-x.y.z-portable.zip**: unzip it and run `MedStore Pro.exe`.
+### Updates
 
-### 3. Set up the store
+New versions reach every installed copy by themselves:
+
+- **This PC only:** at each start the app checks GitHub and installs a newer signed version.
+- **With a server:** run `sudo bash install-server.sh` again on the server. It upgrades the server and
+  passes the new app version to every connected PC, which installs it at its next start.
+
+Only versions signed with the MedStore release key are installed.
+
+You can change the choice later in **Settings → Cloud Server → Change how this PC connects**. Nothing is deleted.
+
+### Set up the store
 
 In Settings, fill in:
 
@@ -126,6 +161,7 @@ In Settings, fill in:
 - quotation validity, terms and signatory.
 
 How to use each screen: **[User Guide (PDF)](docs/MedStore-Pro-User-Guide.pdf)**.
+
 ---
 
 ## Security
@@ -162,10 +198,13 @@ Building needs Java 17+ (JDK) and Maven 3.9+.
 
 1. Set the new version in all five `pom.xml` files.
 2. Add `release-notes/vX.Y.Z.md`.
-3. Push a tag such as `v2.1.0`.
+3. Push a tag such as `v2.2.0`.
+4. When the release is published, run `tools/publish-update.sh 2.2.0` on the release PC. It signs the app with
+   the private release key and adds the update files, so installed copies update themselves.
 
-GitHub Actions ([release.yml](.github/workflows/release.yml)) then builds the Windows setup program,
-the portable zip, the server bundle and the jars, and publishes them as a release.
+GitHub Actions ([release.yml](.github/workflows/release.yml)) builds the Windows setup program
+(with Java and a trimmed MySQL for "This PC only"), the portable zip, the server bundle and the jars,
+and publishes them as a release.
 The setup program is made by [installer/package-windows.sh](installer/package-windows.sh) with jpackage.
 
 ---
@@ -179,3 +218,7 @@ The setup program is made by [installer/package-windows.sh](installer/package-wi
 Copyright © 2026 Lucky. All rights reserved.
 No licence is granted: you may view the code, but copying, changing or redistributing it
 needs written permission from the author.
+
+The Windows setup program includes MySQL Community Server for the "This PC only" mode. MySQL is made by Oracle
+and licensed under the GNU GPL version 2; its licence is in the installed `app\mysql\LICENSE`, and its source code
+is available at https://github.com/mysql/mysql-server.

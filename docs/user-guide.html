@@ -106,40 +106,53 @@
 <!-- ───────────────────────── 2 ───────────────────────── -->
 <section class="chapter" id="install">
   <h2>2. Installing and first start</h2>
-  <h3>What you need</h3>
-  <ul>
-    <li><b>Server:</b> a Linux VPS (Ubuntu or Debian, 2 GB RAM is enough) and a domain name pointing at it.</li>
-    <li><b>Counter PCs:</b> Windows 10 or 11. Java is included in the setup program.</li>
-  </ul>
-  <p>Everything is downloaded from the <b>latest release</b> on the GitHub project:
-  <code>github.com/LuckyKrishnani/medstore-pro/releases/latest</code></p>
+  <h3>Step 1 — Install the app</h3>
+  <p>On each PC (Windows 10 or 11), download <b>MedStore-Pro-Setup-x.y.z.exe</b> from the latest release on the GitHub project
+  (<code>github.com/LuckyKrishnani/medstore-pro/releases/latest</code>) and run it. Java and the database are included,
+  and administrator rights are not needed. If Windows SmartScreen says “Windows protected your PC”, click <b>More info</b>, then <b>Run anyway</b>.
+  On a PC where you cannot run a setup program, unzip <b>MedStore-Pro-x.y.z-portable.zip</b> and run <code>MedStore Pro.exe</code>.</p>
 
-  <h3>Step 1 — Install the server (once)</h3>
-  <p>On the VPS, run these two commands:</p>
+  <h3>Step 2 — Choose how this PC uses MedStore</h3>
+  <p>At the first start MedStore asks:</p>
+  <ul>
+    <li><b>This PC only (no internet needed)</b>: MedStore and its database run on this PC. It is free and needs no domain or server. For one shop.</li>
+    <li><b>Connect to a MedStore server</b>: the data is on a server on the internet, so branches in different places share it.</li>
+  </ul>
+
+  <h3>Option A — This PC only</h3>
+  <ol>
+    <li>Choose <b>This PC only</b>, type the shop name, and choose the password for <b>ADMIN</b>, the first user.</li>
+    <li>Click <b>Start</b>. The first start creates the database and loads the Pakistani medicine catalogue
+      (about 13,000 medicine names, with zero stock). It takes about a minute.</li>
+    <li>Sign in as <b>ADMIN</b>.</li>
+  </ol>
+  <p><b>Other PCs in the same shop:</b></p>
+  <ol>
+    <li>On the main PC, tick <b>Settings → Cloud Server → Let other PCs in this shop connect to this PC</b>.</li>
+    <li>Close MedStore and open it again. If Windows asks, allow it on private networks.</li>
+    <li>Settings now shows the address for the other PCs, for example <code>http://192.168.1.5:8090</code>.</li>
+    <li>On each other PC, choose <b>Connect to a MedStore server</b> and type that address.</li>
+  </ol>
+  <p>The main PC must be on, with MedStore open, while the others work. Its data is in <code>%LOCALAPPDATA%\MedStore\local</code>:
+  to back it up, copy that folder to a USB stick while MedStore is closed.</p>
+
+  <h3>Option B — With a server</h3>
+  <p>You need a Linux VPS (Ubuntu or Debian, 2 GB RAM). It can be free: the GitHub project has a step-by-step guide,
+  <code>docs/FREE-SERVER.md</code>, for Oracle Cloud's Always Free plan. A domain is optional. On the VPS, run:</p>
   <pre>curl -fsSLO https://github.com/LuckyKrishnani/medstore-pro/releases/latest/download/install-server.sh
 sudo bash install-server.sh</pre>
-  <p>The script installs Docker, asks for your domain and the first <b>ADMIN</b> password, creates random database
-  passwords in <code>/opt/medstore/.env</code> and starts the server with HTTPS. The server creates all the tables by itself and loads the Pakistani
-  medicine catalogue (about 13,000 medicine names, with zero stock).</p>
-  <p>Open <code>https://your-domain/api/health</code> in a browser. It should show <code>{"status":"ok"}</code>.
-  To upgrade the server later, run the same script again; the data is kept. Manual install and backups are described in <code>DEPLOY-CLOUD.md</code>.</p>
+  <p>The script installs Docker, asks for your domain (press Enter for a free address) and the first <b>ADMIN</b> password,
+  creates random database passwords in <code>/opt/medstore/.env</code>, and starts the server with HTTPS.
+  At the end it prints the server address. Open <code>https://that-address/api/health</code> in a browser: it should show <code>{"status":"ok"}</code>.</p>
+  <p>On each PC, choose <b>Connect to a MedStore server</b>, type the server address, and sign in as <b>ADMIN</b>.
+  Change the password straight away, then delete the <code>ADMIN_INITIAL_PASSWORD</code> line from <code>/opt/medstore/.env</code>.</p>
 
-  <h3>Step 2 — Install the app on each counter PC</h3>
+  <h3>Step 3 — Set up the store</h3>
   <ol>
-    <li>Download <b>MedStore-Pro-Setup-x.y.z.exe</b> from the latest release and run it. Administrator rights are not needed.
-      If Windows SmartScreen says “Windows protected your PC”, click <b>More info</b>, then <b>Run anyway</b>.</li>
-    <li>Open <b>MedStore Pro</b> from the Start menu or the desktop shortcut.</li>
-    <li>On first start, enter the <b>server address</b>, for example <code>https://medstore.yourdomain.com</code>.</li>
-  </ol>
-  <p>On a PC where you cannot run a setup program, unzip <b>MedStore-Pro-x.y.z-portable.zip</b> and run <code>MedStore Pro.exe</code>.</p>
-
-  <h3>Step 3 — First sign-in</h3>
-  <ol>
-    <li>Sign in as <b>ADMIN</b> with the password you chose during the server install.</li>
-    <li>Change the password straight away, then delete the <code>ADMIN_INITIAL_PASSWORD</code> line from <code>/opt/medstore/.env</code>.</li>
     <li>Open <b>Settings</b> and enter your store name, address and phone (they are printed on bills, invoices and quotations).</li>
     <li>Open <b>Staff &amp; Users</b> and create an account for each person who will use the software.</li>
   </ol>
+  <p>You can change the choice later in <b>Settings → Cloud Server → Change how this PC connects</b>. Nothing is deleted.</p>
   <div class="note">Keep the <code>.env</code> file private: it holds the database password and the secret key that protects sign-ins.</div>
 </section>
 
@@ -428,8 +441,9 @@ sudo bash install-server.sh</pre>
   <p><b>Branches</b> (Branch Head of the main branch) adds a new branch with its own code. Each branch has its own stock, bills and numbering.
   <b>Stock Transfers</b> moves stock from one branch to another with batches and expiry kept.</p>
   <h3>Updates</h3>
-  <p>New versions published on the server are downloaded
-  and installed automatically. Only updates signed with the release key are accepted.</p>
+  <p>New versions are installed automatically. With <b>This PC only</b>, MedStore checks GitHub at each start. With a server,
+  run <code>sudo bash install-server.sh</code> again on the server: it upgrades the server and passes the new version to every PC.
+  Only updates signed with the release key are accepted.</p>
 </section>
 
 <!-- ───────────────────────── 18 ───────────────────────── -->

@@ -129,6 +129,16 @@ public final class AppConfig {
 
     public static void setApiUrl(String url) { set("api.url", url == null ? "" : url.trim()); }
 
+    /** How this PC runs MedStore: "local" (its own server on this PC), "cloud" (a server address), or "" (not chosen yet). */
+    public static String getMode() {
+        String m = get("mode", "").trim();
+        if (m.equals("choose")) return "";                              // asked to choose again (Settings)
+        if (m.isEmpty() && !getApiUrl().isEmpty()) return "cloud";   // set up before the choice existed
+        return m;
+    }
+    public static void setMode(String mode) { set("mode", mode == null ? "" : mode.trim()); }
+    public static boolean isLocalMode() { return "local".equals(getMode()); }
+
     // ── Branch (comes from the logged-in user, not from this PC) ────────────
 
     /** Branch of the logged-in user; "" before login. */

@@ -131,7 +131,17 @@ somewhere safe: without it no further updates can be published. Never put it on 
 or in git. The public key goes into `launcher\src\main\resources\release-public.key` and is
 built into every installer.
 
-**Publishing a release**
+**The easy way (GitHub releases)**
+
+1. Push a tag such as `v2.2.0`: GitHub Actions builds and publishes the release.
+2. On the release PC run `tools/publish-update.sh 2.2.0`. It signs the app and adds
+   `medstore-desktop-2.2.0.jar`, `2.2.0.release.json` and `latest.release.json` to the release.
+3. On the server run `sudo bash install-server.sh` again. It upgrades the server, copies the
+   signed app into the releases folder, and every PC updates at its next start.
+
+"This PC only" installs need nothing: they read `latest.release.json` from GitHub at each start.
+
+**Publishing a release by hand**
 
 1. Write the notes: `release-notes\2.1.0-en.txt` (and, if you like, `2.1.0-ur.txt`).
 2. Run `tools\release.bat 2.1.0` (add a minimum version and/or a branch list if needed:

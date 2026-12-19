@@ -42,6 +42,42 @@ jobs:
           Expand-Archive $zip -DestinationPath $dir
           Add-Content $env:GITHUB_PATH $dir
 
+      - name: Cache the MySQL download
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/mysql-zip
+          key: mysql-8.4.8-winx64
+
+      - name: Get MySQL for the "This PC only" mode (trimmed to the server files)
+        shell: pwsh
+        run: |
+          $ver = '8.4.8'
+          $zipDir = Join-Path $env:RUNNER_TEMP 'mysql-zip'
+          $zip = Join-Path $zipDir "mysql-$ver-winx64.zip"
+          New-Item -ItemType Directory -Force $zipDir | Out-Null
+          if (-not (Test-Path $zip)) {
+            $urls = @("https://cdn.mysql.com/Downloads/MySQL-8.4/mysql-$ver-winx64.zip",
+                      "https://cdn.mysql.com/archives/mysql-8.4/mysql-$ver-winx64.zip",
+                      "https://downloads.mysql.com/archives/get/p/23/file/mysql-$ver-winx64.zip")
+            foreach ($u in $urls) {
+              try { Invoke-WebRequest -Uri $u -OutFile $zip; break } catch { Write-Host "Not at $u" }
+            }
+          }
+          if (-not (Test-Path $zip)) { throw "Cannot download MySQL $ver" }
+          $x = Join-Path $env:RUNNER_TEMP 'mysql-x'
+          Expand-Archive $zip -DestinationPath $x -Force
+          $src = Join-Path $x "mysql-$ver-winx64"
+          $dst = Join-Path $env:RUNNER_TEMP 'mysql'
+          New-Item -ItemType Directory -Force "$dst\bin", "$dst\share", "$dst\lib" | Out-Null
+          Copy-Item "$src\bin\mysqld.exe", "$src\bin\mysqladmin.exe" "$dst\bin\"
+          Copy-Item "$src\bin\*.dll" "$dst\bin\"
+          Copy-Item "$src\share\english", "$src\share\charsets" "$dst\share\" -Recurse
+          if (Test-Path "$src\lib\private") { Copy-Item "$src\lib\private" "$dst\lib\" -Recurse }
+          Copy-Item "$src\LICENSE" "$dst\"
+          if (Test-Path "$src\README") { Copy-Item "$src\README" "$dst\" }
+          "MYSQL_DIR=$dst" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "{0:N0} MB" -f ((Get-ChildItem $dst -Recurse | Measure-Object Length -Sum).Sum / 1MB)
+
       - name: Make the setup program and portable zip
         shell: bash
         run: bash installer/package-windows.sh "$VERSION"

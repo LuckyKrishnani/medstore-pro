@@ -107,7 +107,9 @@ public final class ServerMain {
 
         ServerMain server = new ServerMain();
         Javalin app = server.routes();
-        app.start(AppConfig.getPort());
+        String bindHost = AppConfig.getBindHost();
+        if (bindHost.isEmpty()) app.start(AppConfig.getPort());
+        else app.start(bindHost, AppConfig.getPort());
         log.info("MedStore cloud API listening on port {} (main branch {})",
                  AppConfig.getPort(), AppConfig.getMainBranchCode());
 

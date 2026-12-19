@@ -74,6 +74,8 @@ public final class AppConfig {
 
     // ── HTTP / auth ──────────────────────────────────────────────────────────
     public static int    getPort()           { return getInt("port", 8080); }
+    /** Network address to listen on; blank = every address. "127.0.0.1" keeps the server private to this PC. */
+    public static String getBindHost()       { return get("bind.host", ""); }
     public static String getJwtSecret()      { return get("jwt.secret", ""); }
     public static int    getTokenHours()     { return getInt("jwt.hours", 12); }
     /** true only when a reverse proxy (Caddy/nginx/cloud LB) sets X-Forwarded-For. */

@@ -3,6 +3,7 @@
 #
 #   installer/package-windows.sh            (run from the project folder, after "mvn -B package")
 #
+# Optional: MYSQL_DIR (see below) for the "This PC only" mode.
 # Needs: a JDK 17+ with jpackage (JAVA_HOME or PATH), and WiX Toolset 3 (candle.exe, light.exe)
 # on PATH for the setup program. Output goes to target/dist/.
 #
@@ -30,6 +31,16 @@ DIST="$ROOT/target/dist"
 rm -rf "$WORK" "$DIST"
 mkdir -p "$WORK/input" "$DIST"
 cp launcher/target/medstore-launcher.jar desktop/target/medstore-desktop.jar "$WORK/input/"
+
+# "This PC only" mode needs MySQL next to the app (app\mysql). MYSQL_DIR = a trimmed MySQL folder
+# (bin\mysqld.exe, bin\mysqladmin.exe, the DLLs, share\english, share\charsets, lib\private, LICENSE).
+if [ -n "${MYSQL_DIR:-}" ]; then
+  [ -f "$MYSQL_DIR/bin/mysqld.exe" ] || { echo "MYSQL_DIR has no bin/mysqld.exe" >&2; exit 1; }
+  cp -r "$MYSQL_DIR" "$WORK/input/mysql"
+  echo "Including MySQL from $MYSQL_DIR"
+else
+  echo "WARNING: MYSQL_DIR not set: the \"This PC only\" mode will not be available in this build" >&2
+fi
 
 # Modules for the private runtime. Native commands (javaw.exe) are kept: the launcher uses them to start the app.
 # Modules this JDK does not have (some were merged into java.base in newer JDKs) are left out.

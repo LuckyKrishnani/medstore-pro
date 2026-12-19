@@ -2,6 +2,7 @@ package com.medstore;
 
 import com.medstore.util.Styles;
 import com.medstore.config.AppConfig;
+import com.medstore.local.LocalServer;
 import com.medstore.remote.Remote;
 import com.medstore.util.FxmlLoader;
 import com.medstore.util.HotReloadService;
@@ -54,13 +55,196 @@ public class MainApp extends Application {
         Remote.setOnUpdateRequired(com.medstore.util.UpdateService::handleUpdateRequired);
         com.medstore.util.WindowFit.installGlobal();
 
-        String url = AppConfig.getApiUrl();
-        if (url.isEmpty()) {
-            showConnectScreen(primaryStage, null);
-            return;
+        String mode = AppConfig.getMode();
+        if (mode.isEmpty()) {
+            showChoiceScreen(primaryStage);
+        } else if (mode.equals("local")) {
+            if (LocalServer.isSetUp()) startLocal(primaryStage);
+            else showLocalSetup(primaryStage, null);
+        } else {
+            Remote.setBaseUrl(AppConfig.getApiUrl());
+            checkServerThen(primaryStage);
         }
-        Remote.setBaseUrl(url);
-        checkServerThen(primaryStage);
+    }
+
+    // ── First start: this PC only, or a server ────────────────────────────────
+
+    private void showChoiceScreen(Stage stage) {
+        Label title = new Label("Welcome to MedStore Pro");
+        Styles.set(title, "fs-20", "fw-bold", "fg-primary");
+        Label subtitle = new Label("How will this PC use MedStore?");
+        Styles.set(subtitle, "fs-14", "fg-text-muted");
+
+        boolean localOk = LocalServer.isAvailable();
+        Button local = choiceButton("mdi2m-monitor",
+                "This PC only (no internet needed)",
+                localOk ? "MedStore and its database run on this PC. Free, no domain or cloud server.\n"
+                        + "Other PCs in the same shop can connect to this PC."
+                        : "Not available in this copy. Install MedStore with the setup program to use it.");
+        local.setDisable(!localOk);
+        local.setOnAction(e -> {
+            if (LocalServer.hasDatabase()) {              // chosen before: just start it again
+                AppConfig.setMode("local");
+                try { AppConfig.save(); } catch (Exception ex) { log.warn("Config save failed: {}", ex.getMessage()); }
+                startLocal(stage);
+            } else {
+                showLocalSetup(stage, null);
+            }
+        });
+
+        Button cloud = choiceButton("mdi2c-cloud-outline",
+                "Connect to a MedStore server",
+                "Use a server on the internet (your domain or address) or the main PC of your shop.\n"
+                        + "Choose this for branches in different places.");
+        cloud.setOnAction(e -> showConnectScreen(stage, null));
+
+        Button exitBtn = new Button("Exit");
+        Styles.set(exitBtn, "bg-transparent", "fg-text-muted", "cursor-hand");
+        exitBtn.setOnAction(e -> Platform.exit());
+
+        VBox root = new VBox(16, logo(72), title, subtitle, local, cloud, exitBtn);
+        root.setAlignment(Pos.CENTER);
+        root.setPadding(new Insets(30, 40, 24, 40));
+        Styles.set(root, "bg-bg");
+        setScene(stage, new Scene(root, 560, 520), "MedStore Pro — Get started");
+    }
+
+    private static Button choiceButton(String icon, String heading, String text) {
+        org.kordamp.ikonli.javafx.FontIcon i = new org.kordamp.ikonli.javafx.FontIcon(icon);
+        i.setIconSize(30);
+        i.setIconColor(javafx.scene.paint.Color.web("#2A7FFF"));
+        Label h = new Label(heading);
+        Styles.set(h, "fs-14", "fw-bold");
+        Label t = new Label(text);
+        Styles.set(t, "fs-12", "fg-text-muted");
+        t.setWrapText(true);
+        t.setMaxWidth(380);
+        t.setMinHeight(javafx.scene.layout.Region.USE_PREF_SIZE);
+        VBox words = new VBox(4, h, t);
+        javafx.scene.layout.HBox box = new javafx.scene.layout.HBox(14, i, words);
+        box.setAlignment(Pos.CENTER_LEFT);
+        Button b = new Button();
+        b.setGraphic(box);
+        b.setMaxWidth(Double.MAX_VALUE);
+        b.setPrefWidth(470);
+        b.setAlignment(Pos.CENTER_LEFT);
+        Styles.set(b, "pad-14-16-14-16", "cursor-hand");
+        return b;
+    }
+
+    private static javafx.scene.Node logo(double size) {
+        javafx.scene.image.ImageView v = new javafx.scene.image.ImageView();
+        v.setFitWidth(size);
+        v.setFitHeight(size);
+        v.setPreserveRatio(true);
+        com.medstore.util.StoreLogo.apply(v);
+        return v;
+    }
+
+    private void showLocalSetup(Stage stage, String errorMessage) {
+        Label title = new Label("MedStore on this PC");
+        Styles.set(title, "fs-20", "fw-bold", "fg-primary");
+        Label intro = new Label("Choose the password for ADMIN, the first user. You sign in with it and then add your staff.");
+        Styles.set(intro, "fs-12", "fg-text-muted");
+        intro.setWrapText(true);
+        intro.setMaxWidth(380);
+
+        TextField branch = new TextField("Head Office");
+        branch.setPromptText("Shop / branch name");
+        javafx.scene.control.PasswordField pw = new javafx.scene.control.PasswordField();
+        pw.setPromptText("ADMIN password (8 or more characters)");
+        javafx.scene.control.PasswordField pw2 = new javafx.scene.control.PasswordField();
+        pw2.setPromptText("Type the password again");
+        javafx.scene.control.CheckBox share = new javafx.scene.control.CheckBox(
+                "Let other PCs in this shop connect to this PC");
+        for (javafx.scene.control.Control c : new javafx.scene.control.Control[]{branch, pw, pw2}) {
+            c.setMaxWidth(340);
+            Styles.set(c, "fs-14", "pad-8-12-8-12", "bgr-6");
+        }
+        boolean existing = LocalServer.isSetUp();
+        if (existing) {          // settings exist (e.g. after "Change setup"): the database keeps its own ADMIN
+            share.setSelected(LocalServer.sharesWithOtherPcs());
+        }
+
+        Label status = new Label(errorMessage == null ? "" : errorMessage);
+        Styles.set(status, "fs-12", "fg-danger");
+        status.setWrapText(true);
+        status.setMaxWidth(380);
+
+        Button start = new Button("  Start  →");
+        start.setDefaultButton(true);
+        start.getStyleClass().add("btn-primary");
+        Styles.set(start, "fs-14", "pad-10-30-10-30");
+        start.setOnAction(e -> {
+            if (pw.getText().length() < 8) { status.setText("The password needs 8 or more characters."); return; }
+            if (!pw.getText().equals(pw2.getText())) { status.setText("The two passwords are different."); return; }
+            try {
+                LocalServer.setup(pw.getText(), branch.getText(), share.isSelected());
+                AppConfig.setMode("local");
+                AppConfig.save();
+            } catch (Exception ex) {
+                status.setText(ex.getMessage());
+                return;
+            }
+            startLocal(stage);
+        });
+
+        Button back = new Button("← Back");
+        Styles.set(back, "bg-transparent", "fg-text-muted", "cursor-hand");
+        back.setOnAction(e -> showChoiceScreen(stage));
+
+        VBox root = new VBox(8, title, intro, fieldLabel("Shop or branch name"), branch,
+                fieldLabel("ADMIN password"), pw, pw2, share, start, status, back);
+        VBox.setMargin(share, new Insets(6, 0, 4, 0));
+        root.setAlignment(Pos.CENTER);
+        root.setPadding(new Insets(30, 50, 24, 50));
+        Styles.set(root, "bg-bg");
+        setScene(stage, new Scene(root, 480, 520), "MedStore Pro — This PC only");
+    }
+
+    private static Label fieldLabel(String text) {
+        Label l = new Label(text);
+        Styles.set(l, "fs-12", "fg-text-muted");
+        l.setMaxWidth(340);
+        return l;
+    }
+
+    /** Starts the database and server on this PC, then shows the login screen. */
+    private void startLocal(Stage stage) {
+        showBusy(stage, "Starting MedStore on this PC …");
+        Label status = (Label) stage.getScene().getRoot().lookup("#busyStatus");
+        new Thread(() -> {
+            try {
+                LocalServer.start(msg -> Platform.runLater(() -> { if (status != null) status.setText(msg); }));
+                Platform.runLater(() -> showLogin(stage));
+            } catch (Exception ex) {
+                log.error("Local server failed to start", ex);
+                Platform.runLater(() -> showLocalError(stage, ex.getMessage()));
+            }
+        }, "local-server-start").start();
+    }
+
+    private void showLocalError(Stage stage, String message) {
+        Label title = new Label("MedStore could not start on this PC");
+        Styles.set(title, "fs-16", "fw-bold", "fg-danger");
+        Label text = new Label(message == null ? "Unknown error" : message);
+        Styles.set(text, "fs-12");
+        text.setWrapText(true);
+        text.setMaxWidth(400);
+        Button retry = new Button("Try again");
+        retry.getStyleClass().add("btn-primary");
+        retry.setOnAction(e -> startLocal(stage));
+        Button other = new Button("Connect to a server instead");
+        other.setOnAction(e -> showConnectScreen(stage, null));
+        Button exit = new Button("Exit");
+        exit.setOnAction(e -> Platform.exit());
+        javafx.scene.layout.HBox buttons = new javafx.scene.layout.HBox(10, retry, other, exit);
+        buttons.setAlignment(Pos.CENTER);
+        VBox root = new VBox(16, title, text, buttons);
+        root.setAlignment(Pos.CENTER);
+        root.setPadding(new Insets(30));
+        Styles.set(root, "bg-bg");
+        setScene(stage, new Scene(root, 500, 300), "MedStore Pro");
     }
 
     /** Pings the server off the FX thread, then shows login or the connect screen. */
@@ -125,6 +309,7 @@ public class MainApp extends Application {
                 Platform.runLater(() -> {
                     if (ok) {
                         AppConfig.setApiUrl(finalUrl);
+                        AppConfig.setMode("cloud");
                         try { AppConfig.save(); } catch (Exception ex) {
                             log.warn("Config save failed: {}", ex.getMessage());
                         }
@@ -146,7 +331,12 @@ public class MainApp extends Application {
         Styles.set(exitBtn, "bg-transparent", "fg-text-muted", "cursor-hand");
         exitBtn.setOnAction(e -> Platform.exit());
 
-        VBox root = new VBox(14, icon, title, subtitle, urlField, connectBtn, statusLabel, exitBtn);
+        Button backBtn = new Button("← Back");
+        Styles.set(backBtn, "bg-transparent", "fg-text-muted", "cursor-hand");
+        backBtn.setOnAction(e -> showChoiceScreen(stage));
+
+        VBox root = new VBox(14, icon, title, subtitle, urlField, connectBtn, statusLabel, new javafx.scene.layout.HBox(10, backBtn, exitBtn));
+        ((javafx.scene.layout.HBox) root.getChildren().get(root.getChildren().size() - 1)).setAlignment(Pos.CENTER);
         root.setAlignment(Pos.CENTER);
         root.setPadding(new Insets(40, 50, 30, 50));
         Styles.set(root, "bg-bg");
@@ -161,6 +351,7 @@ public class MainApp extends Application {
         Label title = new Label("Darshan Medical Store");
         Styles.set(title, "fs-20", "fw-bold", "fg-primary");
         Label status = new Label(message);
+        status.setId("busyStatus");
         Styles.set(status, "fs-12", "fg-text-muted");
         status.setWrapText(true);
         VBox root = new VBox(16, icon, title, status);
@@ -215,6 +406,7 @@ public class MainApp extends Application {
     public void stop() {
         log.info("Application shutting down…");
         Remote.logout();
+        if (AppConfig.isLocalMode()) LocalServer.stop();
     }
 
     public static void main(String[] args) {

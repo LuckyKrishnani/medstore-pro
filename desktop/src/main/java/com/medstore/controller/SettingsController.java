@@ -37,6 +37,9 @@ public class SettingsController {
     // ── Cloud server ──────────────────────────────────────────────────────────
     @FXML private TextField apiUrlField;
     @FXML private Label     cloudStatusLabel;
+    @FXML private javafx.scene.layout.VBox localBox;
+    @FXML private Label     localInfoLabel;
+    @FXML private javafx.scene.control.CheckBox localShareCheck;
 
     // ── Printer (local to this PC) ────────────────────────────────────────────
     @FXML private CheckBox         printEnabledCheck;
@@ -118,6 +121,7 @@ public class SettingsController {
         loadFromConfig();
         loadPrinters();
         apiUrlField.setText(AppConfig.getApiUrl());
+        initLocalMode();
         loadStoreInfoFromServer();
         initApproval();
         initQuotation();
@@ -393,6 +397,47 @@ public class SettingsController {
                 Styles.set(cloudStatusLabel, "fs-12", "fw-bold", ok ? "fg-success" : "fg-danger");
             });
         }, "cloud-test").start();
+    }
+
+    // ── This PC only ───────────────────────────────────────────────────────────
+
+    private void initLocalMode() {
+        boolean local = AppConfig.isLocalMode();
+        localBox.setVisible(local);
+        localBox.setManaged(local);
+        if (!local) return;
+        boolean share = com.medstore.local.LocalServer.sharesWithOtherPcs();
+        localShareCheck.setSelected(share);
+        java.util.List<String> addrs = com.medstore.local.LocalServer.networkAddresses();
+        localInfoLabel.setText("This PC runs MedStore itself (This PC only). Its data is in "
+                + com.medstore.local.LocalServer.home() + ".\n"
+                + (share ? (addrs.isEmpty() ? "This PC is not on a shop network right now."
+                                            : "Other PCs in this shop choose \"Connect to a MedStore server\" and type: "
+                                              + String.join("  or  ", addrs)
+                                              + "\nThis PC must be on, with MedStore open, while they work.")
+                         : "Only this PC can use it. Tick the box below to let the other PCs in this shop connect."));
+    }
+
+    @FXML
+    private void handleLocalShare() {
+        try {
+            com.medstore.local.LocalServer.setShare(localShareCheck.isSelected());
+            initLocalMode();
+            AlertUtil.info("This PC only", "Saved. Close MedStore and open it again for this to take effect."
+                    + (localShareCheck.isSelected() ? "\nIf Windows asks, allow MedStore (Java) on private networks." : ""));
+        } catch (Exception e) { AlertUtil.error("Save Error", e.getMessage()); }
+    }
+
+    @FXML
+    private void handleChangeMode() {
+        if (!AlertUtil.confirm("Change how this PC connects",
+                "MedStore will ask again at the next start: This PC only, or connect to a server.\n"
+                + "Nothing is deleted: the data on this PC (or on your server) stays. Continue?")) return;
+        AppConfig.setMode("choose");
+        try {
+            AppConfig.save();
+            AlertUtil.info("Change how this PC connects", "Close MedStore and open it again to choose.");
+        } catch (Exception e) { AlertUtil.error("Save Error", e.getMessage()); }
     }
 
     @FXML

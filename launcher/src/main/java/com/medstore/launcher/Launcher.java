@@ -69,6 +69,7 @@ public final class Launcher {
 
     /** Checks the server and installs a different release if one is offered. Never throws. */
     static void update(Installer inst, Path home, LauncherLog log) {
+        if ("local".equals(config(home, "mode"))) { updateFromGitHub(inst, log); return; }
         String url = serverUrl(home);
         if (url.isEmpty()) { log.info("No server address yet; starting without update check"); return; }
         AppRelease r;
@@ -116,11 +117,39 @@ public final class Launcher {
 
     /** api.url from the app's own settings file in the MedStore folder. */
     static String serverUrl(Path home) {
+        return config(home, "api.url");
+    }
+
+    /** A value from the app settings file (blank if missing). */
+    static String config(Path home, String key) {
         Path f = home.resolve("config").resolve("app.properties");
         if (!Files.isRegularFile(f)) return "";
         Properties p = new Properties();
         try (InputStream in = Files.newInputStream(f)) { p.load(in); } catch (IOException e) { return ""; }
-        return p.getProperty("api.url", "").trim();
+        return p.getProperty(key, "").trim();
+    }
+
+    /** "This PC only" installs: installs a newer signed release from GitHub. Never throws. */
+    static void updateFromGitHub(Installer inst, LauncherLog log) {
+        AppRelease r;
+        GitHubUpdates gh = new GitHubUpdates();
+        try {
+            r = gh.latest();
+        } catch (Exception e) {
+            log.info("Update check skipped (offline?): " + e.getMessage());
+            return;
+        }
+        if (r == null || !inst.wants(r) || com.medstore.update.Versions.compare(r.version, inst.current()) <= 0) return;
+        ProgressWindow win = new ProgressWindow();
+        String what = "Downloading MedStore " + r.version;
+        win.show(what + " …");
+        try {
+            inst.install(r, (rel, out) -> gh.download(rel, out, done -> win.progress(done, rel.size, what + " …")));
+        } catch (IOException e) {
+            if (e.getMessage() == null || !e.getMessage().contains("refused")) log.error("Update failed: " + e.getMessage());
+        } finally {
+            win.close();
+        }
     }
 
     /** The app jar that came with the installer, next to this launcher's jar. */

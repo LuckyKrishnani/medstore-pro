@@ -99,8 +99,25 @@ BILL_SCAN_API_KEY=
 BILL_SCAN_BACKUP_MODEL=
 ENV
   chmod 600 "$DIR/.env"
+  umask 022
   echo "Wrote $DIR/.env (random database and login-token passwords)."
 fi
+
+# Signed desktop update for the PCs (added to each release by tools/publish-update.sh):
+# the server offers it, and every connected PC installs it at its next start.
+RELEASE_BASE="$(dirname "$BUNDLE_URL")"
+if curl -fsSL "$RELEASE_BASE/latest.release.json" -o "$TMP/latest.release.json" 2>/dev/null; then
+  APP_VER="$(sed -n 's/.*"version": *"\([0-9.]*\)".*/\1/p' "$TMP/latest.release.json" | head -1)"
+  APP_FILE="$(sed -n 's/.*"fileName": *"\([A-Za-z0-9._-]*\.jar\)".*/\1/p' "$TMP/latest.release.json" | head -1)"
+  if [ -n "$APP_VER" ] && [ -n "$APP_FILE" ] && [ ! -f "$DIR/releases/$APP_FILE" ]; then
+    echo "Downloading the desktop app update $APP_VER for the PCs …"
+    curl -fsSL "$RELEASE_BASE/$APP_FILE" -o "$DIR/releases/$APP_FILE.part" \
+      && mv "$DIR/releases/$APP_FILE.part" "$DIR/releases/$APP_FILE" \
+      && cp "$TMP/latest.release.json" "$DIR/releases/$APP_VER.release.json" \
+      || { rm -f "$DIR/releases/$APP_FILE.part"; echo "(desktop update skipped: download failed)"; }
+  fi
+fi
+chmod -R a+rX "$DIR/releases"
 
 say "4/5  Starting"
 # Open the web ports in this server's own firewall (Oracle Cloud's Ubuntu image blocks them by default).

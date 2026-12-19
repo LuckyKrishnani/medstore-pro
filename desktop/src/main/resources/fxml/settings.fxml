@@ -131,6 +131,15 @@
                         </HBox>
                         <Label styleClass="text-sm, text-muted" wrapText="true"
                                text="Backups: the cloud database is backed up automatically by the hosting provider (see the deployment guide). Use Reports → Export for Excel copies."/>
+                        <VBox fx:id="localBox" spacing="8" visible="false" managed="false">
+                            <Label fx:id="localInfoLabel" styleClass="text-sm, text-strong" wrapText="true"/>
+                            <CheckBox fx:id="localShareCheck" text="Let other PCs in this shop connect to this PC"
+                                      onAction="#handleLocalShare"/>
+                        </VBox>
+                        <HBox spacing="10" alignment="CENTER_LEFT">
+                            <Button text="Change how this PC connects…" onAction="#handleChangeMode"
+                                    styleClass="btn-settings-test"><graphic><FontIcon iconLiteral="mdi2s-swap-horizontal"/></graphic></Button>
+                        </HBox>
                     </VBox>
                 </VBox>
 
