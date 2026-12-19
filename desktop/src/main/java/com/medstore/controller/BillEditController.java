@@ -45,7 +45,7 @@ public class BillEditController {
 
     // ── Medicine search ──────────────────────────────────────────────────────
     @FXML private TextField        searchField;
-    @FXML private ListView<String> searchResultList;
+    private com.medstore.util.MedicineSearchBox medSearch;
     @FXML private TextField        qtyField;
     @FXML private TextField        discField;
 
@@ -68,10 +68,8 @@ public class BillEditController {
 
     // ── State ─────────────────────────────────────────────────────────────────
     private final ObservableList<BillItem> cartItems       = FXCollections.observableArrayList();
-    private final List<Medicine>           searchCache     = new ArrayList<>();
     private       Medicine                 selectedMedicine;
     private       Bill                     originalBill;
-    private       boolean                  suppressSearch  = false;
 
     private final MedicineDAO    medicineDAO    = new MedicineDAO();
     private final BillingService billingService = new BillingService();
@@ -87,21 +85,14 @@ public class BillEditController {
         paymentCombo.setValue("CASH");
 
         // Medicine search
-        searchField.textProperty().addListener((obs, old, val) -> {
-            if (suppressSearch) return;
-            if (val != null && val.length() >= 2) performSearch(val);
-            else hideSearchList();
-        });
-        searchResultList.setOnMouseClicked(e -> selectMedicine());
-        searchResultList.setOnKeyPressed(e -> {
-            if (e.getCode() == KeyCode.ENTER) { selectMedicine(); e.consume(); }
-        });
+        // One search bar, as on Quotation: matches drop down under it (↓ ↑ Enter)
+        medSearch = com.medstore.util.MedicineSearchBox.attach(searchField, term -> {
+            try { return medicineDAO.search(term); } catch (Exception e) { throw new RuntimeException(e); }
+        }, this::selectMedicine).text(m -> m.getName()
+                + "  |  Stock: " + (m.getStockQuantity() != null ? m.stockText() : "0")
+                + "  |  Rs." + m.getSalePrice());
         searchField.setOnKeyPressed(e -> {
-            if (e.getCode() == KeyCode.DOWN && !searchResultList.getItems().isEmpty()) {
-                searchResultList.requestFocus();
-                searchResultList.getSelectionModel().selectFirst();
-                e.consume();
-            } else if (e.getCode() == KeyCode.ENTER && selectedMedicine != null) {
+            if (e.getCode() == KeyCode.ENTER && selectedMedicine != null) {
                 qtyField.requestFocus(); qtyField.selectAll(); e.consume();
             }
         });
@@ -190,45 +181,11 @@ public class BillEditController {
 
     // ── Medicine search ───────────────────────────────────────────────────────
 
-    private void performSearch(String term) {
-        new Thread(() -> {
-            try {
-                List<Medicine> results = medicineDAO.search(term);
-                Platform.runLater(() -> {
-                    searchCache.clear();
-                    searchCache.addAll(results);
-                    searchResultList.getItems().setAll(
-                        results.stream().map(m ->
-                            m.getName() +
-                            "  |  Stock: " + m.getStockQuantity() +
-                            "  |  Rs." + m.getSalePrice()
-                        ).toList()
-                    );
-                    boolean show = !results.isEmpty();
-                    searchResultList.setVisible(show);
-                    searchResultList.setManaged(show);
-                });
-            } catch (Exception ex) { log.error("Medicine search error", ex); }
-        }, "edit-med-search").start();
-    }
-
-    private void selectMedicine() {
-        int idx = searchResultList.getSelectionModel().getSelectedIndex();
-        if (idx >= 0 && idx < searchCache.size()) {
-            selectedMedicine = searchCache.get(idx);
-            suppressSearch = true;
-            searchField.setText(selectedMedicine.getName());
-            suppressSearch = false;
-            searchResultList.getItems().clear();
-            hideSearchList();
-            qtyField.requestFocus();
-            qtyField.selectAll();
-        }
-    }
-
-    private void hideSearchList() {
-        searchResultList.setVisible(false);
-        searchResultList.setManaged(false);
+    private void selectMedicine(Medicine m) {
+        selectedMedicine = m;
+        medSearch.setTextQuietly(m.getName());
+        qtyField.requestFocus();
+        qtyField.selectAll();
     }
 
     // ── Cart actions ─────────────────────────────────────────────────────────
@@ -453,11 +410,7 @@ public class BillEditController {
 
     private void clearAddForm() {
         selectedMedicine = null;
-        suppressSearch = true;
-        searchField.clear();
-        suppressSearch = false;
-        searchResultList.getItems().clear();
-        hideSearchList();
+        medSearch.clear();
         qtyField.setText("1");
         discField.setText("0");
         searchField.requestFocus();

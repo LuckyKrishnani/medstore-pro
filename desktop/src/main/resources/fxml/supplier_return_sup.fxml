@@ -99,9 +99,6 @@
                     <TextField fx:id="medicineSearchField"
                                promptText="Search medicine to return…"
                                styleClass="input-field"/>
-                    <ListView fx:id="medicineSuggestions" prefHeight="90"
-                              visible="false" managed="false"
-                              styleClass="search-list, bgr-0-0-8-8"/>
                 </VBox>
 
                 <!-- Qty + Purchase Price + Add -->

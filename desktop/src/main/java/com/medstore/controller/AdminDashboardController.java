@@ -110,6 +110,7 @@ public class AdminDashboardController {
         // Salesmen start at the till, the Order Registerer at the branch requirements.
         if (role == com.medstore.model.UserRole.SALESMAN) Platform.runLater(this::openBilling);
         else if (role == com.medstore.model.UserRole.ORDER_REGISTERER) Platform.runLater(this::openSmartOrders);
+        else if (role == com.medstore.model.UserRole.HOSPITAL_OPERATOR) Platform.runLater(this::openHospitalBilling);
 
         // Wire keyboard shortcuts once the scene is available
         contentArea.sceneProperty().addListener((obs, oldScene, newScene) -> {

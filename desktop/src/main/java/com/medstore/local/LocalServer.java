@@ -132,6 +132,8 @@ public final class LocalServer {
         if (!Files.isDirectory(dataDir())) {
             status.accept("Creating the database (first start, about a minute) …");
             initialize(mysql, p);
+        } else {
+            LocalBackup.autoBackupIfDue(status);   // safety copy before an update, and once a day
         }
 
         if (portOpen(dbPort)) throw new IOException("Port " + dbPort + " is used by another program. Close it, or restart the PC.");
@@ -181,10 +183,9 @@ public final class LocalServer {
 
         Remote.setBaseUrl(baseUrl());
         waitFor(Remote::ping, api, 300, "MedStore did not start. See " + logsDir().resolve("server.log"));
-        if (!initial.isEmpty()) {             // ADMIN now exists; never keep the first password on disk
-            p.remove("admin.initial");
-            save(p);
-        }
+        if (!initial.isEmpty()) p.remove("admin.initial");   // ADMIN now exists; never keep the first password on disk
+        p.setProperty("last.version", AppVersion.get());     // the next start with another version is an update
+        save(p);
         log.info("Local server running at {} (shared with other PCs: {})", baseUrl(), sharesWithOtherPcs());
     }
 
@@ -216,6 +217,45 @@ public final class LocalServer {
         db = null;
         try { Files.deleteIfExists(home().resolve("pids")); } catch (IOException ignored) { }
     }
+
+    /** true while this app's database or server is running. */
+    public static synchronized boolean isRunning() {
+        return (db != null && db.isAlive()) || (api != null && api.isAlive());
+    }
+
+    /**
+     * Settings → Back up now: pauses MedStore for a few seconds (the database must be stopped for a
+     * complete copy), writes the backup, and starts again. Call off the FX thread.
+     */
+    public static synchronized void backupNow(Path target, Consumer<String> status) throws IOException, InterruptedException {
+        status.accept("Pausing MedStore …");
+        stop();
+        try {
+            status.accept("Saving the backup …");
+            LocalBackup.create(target, "by hand");
+        } finally {
+            start(status);
+        }
+    }
+
+    /** Settings → Restore: stops MedStore and replaces this PC's data. The app must be opened again after. */
+    public static synchronized void restoreAndStop(Path backup, Consumer<String> status) throws IOException {
+        LocalBackup.describe(backup);
+        status.accept("Stopping MedStore …");
+        stop();
+        status.accept("Restoring the backup …");
+        LocalBackup.restore(backup);
+    }
+
+    static String branchName() { return load().getProperty("branch.name", "Head Office"); }
+
+    /** A copy of the private settings. */
+    static Properties settings() { Properties c = new Properties(); c.putAll(load()); return c; }
+
+    static void saveSettings(Properties p) throws IOException { save(p); }
+
+    /** Reads the settings file again next time (tests switch between homes). */
+    static synchronized void forgetSettings() { props = null; }
 
     /** This PC's addresses on the shop network, for the other PCs to type (e.g. http://192.168.1.5:8090). */
     public static List<String> networkAddresses() {

@@ -25,41 +25,11 @@
     </top>
 
     <center>
-        <SplitPane dividerPositions="0.27" orientation="HORIZONTAL" styleClass="split-pane">
-
-            <!-- ════ LEFT: Medicine Search Browser ════ -->
-            <VBox styleClass="bg-app, pad-10, bd-border, bw-0-1-0-0" spacing="6">
-
-                <Label text="Medicine Search" styleClass="section-title"><graphic><FontIcon iconLiteral="mdi2p-pill"/></graphic></Label>
-
-                <TextField fx:id="medicineSearchField"
-                           promptText="Type name, company or barcode…"
-                           styleClass="input-field, text-sm"
-                          />
-
-                <ListView fx:id="medicineSuggestions" VBox.vgrow="ALWAYS"
-                          styleClass="search-list, bd-border, bw-1, bgr-8, bdr-8">
-                    <placeholder>
-                        <Label styleClass="text-muted, text-sm" text="Type above to search medicines"
-                              />
-                    </placeholder>
-                </ListView>
-
-                <Button fx:id="registerNewBtn" text="＋  Register New Medicine"
-                        onAction="#handleRegisterNewMedicine"
-                        styleClass="btn-secondary, text-sm, pad-7-10-7-10"
-                        maxWidth="Infinity"
-                        managed="false" visible="false"/>
-            </VBox>
-
-            <!-- ════ RIGHT: New Purchase Invoice ════ -->
             <VBox styleClass="pad-10-10-8-10" spacing="6">
                 <ScrollPane fitToWidth="true" fitToHeight="true" styleClass="page-scroll" VBox.vgrow="ALWAYS"><VBox spacing="6">
 
-                <Label text="New Purchase Invoice" styleClass="section-title"/>
-
-                <!-- Invoice header: Supplier | Date | Invoice Ref | Payment -->
-                <HBox spacing="8">
+                <!-- Invoice header: Supplier | Date | Invoice Ref | Payment | Scan bill -->
+                <HBox spacing="8" alignment="BOTTOM_LEFT">
                     <VBox spacing="2" HBox.hgrow="ALWAYS">
                         <Label text="Distributor" styleClass="form-label"/>
                         <ComboBox fx:id="supplierCombo" promptText="Select distributor…"
@@ -79,50 +49,45 @@
                         <ComboBox fx:id="paymentCombo" prefWidth="100"
                                   styleClass="combo-box-base"/>
                     </VBox>
+                    <!-- Scan a distributor bill (read on the server, checked on the review screen) -->
+                    <SplitMenuButton fx:id="scanBillBtn" text="Scan bill (F6)"
+                                     onAction="#handleScanBill"
+                                     styleClass="btn-primary, text-sm, pad-7-16-7-16">
+                        <graphic><FontIcon iconLiteral="mdi2f-file-document-outline"/></graphic>
+                        <items>
+                            <MenuItem text="Unfinished scanned bills…" onAction="#handleScanDrafts"/>
+                        </items>
+                    </SplitMenuButton>
                 </HBox>
 
-                <Separator/>
-
-                <!-- ── Scan a distributor bill (read on the server, checked on the review screen) ── -->
-                <SplitMenuButton fx:id="scanBillBtn" text="Scan bill (F6)"
-                                 onAction="#handleScanBill"
-                                 styleClass="btn-primary, text-sm, pad-7-16-7-16">
-                    <graphic><FontIcon iconLiteral="mdi2f-file-document-outline"/></graphic>
-                    <items>
-                        <MenuItem text="Unfinished scanned bills…" onAction="#handleScanDrafts"/>
-                    </items>
-                </SplitMenuButton>
-
-                <!-- ── Barcode scan row (medicine search moved to left panel) ── -->
+                <!-- ── One search bar (as on Quotation): matches drop down under it; a scanned barcode + Enter also works ── -->
                 <HBox styleClass="bg-success-soft, pad-8-12-8-12, bgr-10, bd-success, bw-1, bdr-10" spacing="8" alignment="CENTER_LEFT">
-                    <Label styleClass="text-lg"><graphic><FontIcon iconLiteral="mdi2b-barcode-scan"/></graphic></Label>
-                    <TextField fx:id="barcodeField"
-                               promptText="Scan barcode → Enter"
+                    <Label styleClass="text-lg"><graphic><FontIcon iconLiteral="mdi2m-magnify"/></graphic></Label>
+                    <TextField fx:id="medicineSearchField"
+                               promptText="Search medicine — type name, generic or company (↓ ↑ Enter)  ·  or scan barcode"
                                onAction="#handleBarcodeScan"
-                               prefWidth="200" styleClass="input-field, billing-barcode, text-md"
-                              />
-                    <Label styleClass="text-sm, text-success, italic" text="← or select from Medicine Search on the left"
-                          />
-                    <Region HBox.hgrow="ALWAYS"/>
+                               HBox.hgrow="ALWAYS" styleClass="input-field, billing-barcode, text-md"/>
+                    <Button fx:id="registerNewBtn" text="＋  Register New Medicine"
+                            onAction="#handleRegisterNewMedicine"
+                            styleClass="btn-secondary, text-sm, pad-7-10-7-10"
+                            managed="false" visible="false"/>
                     <!-- Selected medicine info chip -->
                     <VBox styleClass="bg-success-soft, pad-6-10-6-10, bgr-8, bd-success, bw-1, bdr-8" fx:id="scannedInfoBox" spacing="1" alignment="CENTER_LEFT"
                           managed="false" visible="false">
-                        <Label styleClass="bold, text-sm, text-success" fx:id="scannedNameLabel" text=""
-                              />
-                        <Label styleClass="text-sm, text-success" fx:id="scannedInfoLabel" text=""
-                              />
+                        <Label styleClass="bold, text-sm, text-success" fx:id="scannedNameLabel" text=""/>
+                        <Label styleClass="text-sm, text-success" fx:id="scannedInfoLabel" text=""/>
                     </VBox>
                 </HBox>
 
-                <!-- Entry row: Pak Size | MFG COMP(auto) | Batch | MFG DATE | Expiry | Qty | Bonus | Rate(TP) | MRP(auto) | Add -->
-                <HBox spacing="5" alignment="BOTTOM_CENTER">
+                <!-- Entry row: Pak Size | Batch | MFG DATE | Expiry | Qty | Bonus | Rate(TP) | Disc % | Tax % | MRP(auto) | Add -->
+                <HBox spacing="5" alignment="BOTTOM_LEFT">
                     <VBox spacing="2">
                         <Label text="Pak Size" styleClass="form-label"/>
                         <TextField fx:id="packSizeField" text="1" prefWidth="56" styleClass="input-field"/>
                     </VBox>
                     <VBox spacing="2">
                         <Label text="Batch No" styleClass="form-label"/>
-                        <TextField fx:id="batchField" prefWidth="78" styleClass="input-field"/>
+                        <TextField fx:id="batchField" prefWidth="90" styleClass="input-field"/>
                     </VBox>
                     <VBox spacing="2">
                         <Label text="MFG Date" styleClass="form-label"/>
@@ -131,11 +96,11 @@
                     <VBox spacing="2">
                         <Label text="EXP Date" styleClass="form-label"/>
                         <!-- Month/year as printed on the pack; kept as the last day of that month -->
-                        <TextField fx:id="expiryField" promptText="MM/YY" prefWidth="128"/>
+                        <TextField fx:id="expiryField" promptText="MM/YY" prefWidth="80"/>
                     </VBox>
                     <VBox spacing="2">
                         <Label text="QTY" styleClass="form-label"/>
-                        <TextField fx:id="qtyField" promptText="0" prefWidth="50" styleClass="input-field"/>
+                        <TextField fx:id="qtyField" promptText="0" prefWidth="56" styleClass="input-field"/>
                     </VBox>
                     <VBox spacing="2">
                         <Label text="Bonus" styleClass="form-label"/>
@@ -143,11 +108,19 @@
                     </VBox>
                     <VBox spacing="2">
                         <Label text="Rate (TP)" styleClass="form-label"/>
-                        <TextField fx:id="purchasePriceField" promptText="0.00" prefWidth="75" styleClass="input-field"/>
+                        <TextField fx:id="purchasePriceField" promptText="0.00" prefWidth="78" styleClass="input-field"/>
+                    </VBox>
+                    <VBox spacing="2">
+                        <Label text="Disc %" styleClass="form-label"/>
+                        <TextField fx:id="discountField" promptText="0" prefWidth="56" styleClass="input-field"/>
+                    </VBox>
+                    <VBox spacing="2">
+                        <Label text="Tax %" styleClass="form-label"/>
+                        <TextField fx:id="taxField" promptText="0" prefWidth="56" styleClass="input-field"/>
                     </VBox>
                     <VBox spacing="2">
                         <Label text="MRP (auto)" styleClass="form-label"/>
-                        <TextField fx:id="mrpField" promptText="auto" prefWidth="75" styleClass="input-field"/>
+                        <TextField fx:id="mrpField" promptText="auto" prefWidth="78" styleClass="input-field"/>
                     </VBox>
                     <Button text="Add" onAction="#handleAddItem"
                             styleClass="btn-primary, pad-8-14-8-14"><graphic><FontIcon iconLiteral="mdi2p-plus"/></graphic></Button>
@@ -156,33 +129,32 @@
                 <!-- Auto-calculation live preview strip -->
                 <HBox styleClass="bg-primary-soft, pad-6-12-6-12, bgr-8, bd-border, bw-1, bdr-8" spacing="12" alignment="CENTER_LEFT">
                     <Label styleClass="text-sm, text-primary" text="MRP (auto):"/>
-                    <Label styleClass="bold, text-primary, text-sm" fx:id="calcMrp" text="—"
-                          />
+                    <Label styleClass="bold, text-primary, text-sm" fx:id="calcMrp" text="—"/>
                     <Separator orientation="VERTICAL"/>
                     <Label styleClass="text-sm, text-success" text="Total QTY:"/>
-                    <Label styleClass="bold, text-success, text-sm" fx:id="calcTotalQty" text="—"
-                          />
+                    <Label styleClass="bold, text-success, text-sm" fx:id="calcTotalQty" text="—"/>
                     <Separator orientation="VERTICAL"/>
                     <Label styleClass="text-sm, text-warning" text="Amount:"/>
-                    <Label styleClass="bold, text-warning, text-sm" fx:id="calcAmount" text="—"
-                          />
+                    <Label styleClass="bold, text-warning, text-sm" fx:id="calcAmount" text="—"/>
                 </HBox>
 
                 <!-- Items table -->
                 <TableView minHeight="160" fx:id="itemsTable" VBox.vgrow="ALWAYS" styleClass="data-table">
                     <columns>
                         <TableColumn fx:id="iColSr"        text="S.NO"        prefWidth="40"/>
-                        <TableColumn fx:id="iColName"      text="Description" prefWidth="160"/>
-                        <TableColumn fx:id="iColPack"      text="Pak Size"    prefWidth="62"/>
+                        <TableColumn fx:id="iColName"      text="Description" prefWidth="170"/>
+                        <TableColumn fx:id="iColPack"      text="Pak Size"    prefWidth="60"/>
                         <TableColumn fx:id="iColCompany"   text="MFG COMP"    prefWidth="110"/>
                         <TableColumn fx:id="iColBatch"     text="Batch No"    prefWidth="78"/>
-                        <TableColumn fx:id="iColMfgDate"   text="MFG Date"    prefWidth="72"/>
-                        <TableColumn fx:id="iColExpiry"    text="Exp Date"    prefWidth="72"/>
-                        <TableColumn fx:id="iColQty"       text="QTY"         prefWidth="48"/>
-                        <TableColumn fx:id="iColBonus"     text="Bonus"       prefWidth="48"/>
-                        <TableColumn fx:id="iColTotalQty"  text="Total QTY"   prefWidth="70"/>
-                        <TableColumn fx:id="iColRate"      text="Rate (TP)"   prefWidth="72"/>
-                        <TableColumn fx:id="iColAmount"    text="Amount"      prefWidth="80"/>
+                        <TableColumn fx:id="iColMfgDate"   text="MFG Date"    prefWidth="70"/>
+                        <TableColumn fx:id="iColExpiry"    text="Exp Date"    prefWidth="66"/>
+                        <TableColumn fx:id="iColQty"       text="QTY"         prefWidth="46"/>
+                        <TableColumn fx:id="iColBonus"     text="Bonus"       prefWidth="46"/>
+                        <TableColumn fx:id="iColTotalQty"  text="Total QTY"   prefWidth="66"/>
+                        <TableColumn fx:id="iColRate"      text="Rate (TP)"   prefWidth="70"/>
+                        <TableColumn fx:id="iColDisc"      text="Disc %"      prefWidth="54"/>
+                        <TableColumn fx:id="iColTax"       text="Tax %"       prefWidth="50"/>
+                        <TableColumn fx:id="iColAmount"    text="Amount"      prefWidth="84"/>
                     </columns>
                     <placeholder>
                         <Label styleClass="text-muted" text="No items added."/>
@@ -199,8 +171,12 @@
                 <HBox styleClass="bg-app, pad-9-12-9-12, bgr-8, bd-border, bw-1, bdr-8" spacing="8" alignment="CENTER_LEFT">
                     <VBox spacing="1" HBox.hgrow="ALWAYS">
                         <Label styleClass="text-sm, text-muted" text="TP Total"/>
-                        <Label styleClass="bold, text-md" fx:id="subtotalLabel" text="Rs. 0.00"
-                              />
+                        <Label styleClass="bold, text-md" fx:id="subtotalLabel" text="Rs. 0.00"/>
+                    </VBox>
+                    <Separator orientation="VERTICAL"/>
+                    <VBox spacing="1" HBox.hgrow="ALWAYS">
+                        <Label styleClass="text-sm, text-muted" text="Discount"/>
+                        <Label styleClass="bold, text-md, text-danger" fx:id="discountAmtLabel" text="Rs. 0.00"/>
                     </VBox>
                     <Separator orientation="VERTICAL"/>
                     <VBox spacing="1">
@@ -211,14 +187,12 @@
                     <Separator orientation="VERTICAL"/>
                     <VBox spacing="1" HBox.hgrow="ALWAYS">
                         <Label styleClass="text-sm, text-muted" text="Tax Amount"/>
-                        <Label styleClass="bold, text-md" fx:id="taxAmtLabel" text="Rs. 0.00"
-                              />
+                        <Label styleClass="bold, text-md" fx:id="taxAmtLabel" text="Rs. 0.00"/>
                     </VBox>
                     <Separator orientation="VERTICAL"/>
                     <VBox spacing="1" HBox.hgrow="ALWAYS">
                         <Label styleClass="text-sm, text-muted" text="Net Payable"/>
-                        <Label styleClass="bold, text-lg, text-success" fx:id="totalLabel" text="Rs. 0.00"
-                              />
+                        <Label styleClass="bold, text-lg, text-success" fx:id="totalLabel" text="Rs. 0.00"/>
                     </VBox>
                     <Separator orientation="VERTICAL"/>
                     <VBox spacing="1" HBox.hgrow="ALWAYS">
@@ -229,8 +203,7 @@
                     <Separator orientation="VERTICAL"/>
                     <VBox spacing="1" HBox.hgrow="ALWAYS">
                         <Label styleClass="text-sm, text-muted" text="Balance Due"/>
-                        <Label styleClass="bold, text-md, text-danger" fx:id="balanceLabel" text="Rs. 0.00"
-                              />
+                        <Label styleClass="bold, text-md, text-danger" fx:id="balanceLabel" text="Rs. 0.00"/>
                     </VBox>
                 </HBox>
 
@@ -244,8 +217,6 @@
                 </HBox>
 
             </VBox>
-
-        </SplitPane>
     </center>
 
 </BorderPane>

@@ -66,7 +66,7 @@ public final class AccessPolicy {
         write(BILLING_CREATE, "BillingService", "createBill");
         write(BILLING_EDIT,   "BillingService", "editBill", "cancelBill");
         read(BILLING_VIEW, "BillDAO", "findByCustomerId", "findByCustomerName", "findByCustomerPhone",
-                "findByDateRange", "findByInvoiceStandalone", "getLastBill");
+                "findByDateRange", "findByInvoiceStandalone", "findByInvoicePrefix", "getLastBill");
 
         read(RETURNS_SALE,  "SaleReturnDAO", "findAll", "findById", "search", "soldBatches", "billForReturn");
         write(RETURNS_SALE, "SaleReturnDAO", "save");

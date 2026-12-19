@@ -189,17 +189,48 @@ public class MainApp extends Application {
             startLocal(stage);
         });
 
+        // Moving the shop from another PC: start from that PC's backup instead of an empty database
+        Button restore = new Button("Moving from another PC? Restore a backup instead…");
+        Styles.set(restore, "bg-transparent", "fg-primary", "cursor-hand", "fs-12");
+        restore.setOnAction(e -> {
+            javafx.stage.FileChooser fc = new javafx.stage.FileChooser();
+            fc.setTitle("Choose a MedStore backup");
+            fc.getExtensionFilters().add(new javafx.stage.FileChooser.ExtensionFilter("MedStore backup (*.zip)", "*.zip"));
+            java.io.File f = fc.showOpenDialog(stage);
+            if (f == null) return;
+            java.util.Properties info;
+            try { info = com.medstore.local.LocalBackup.describe(f.toPath()); }
+            catch (Exception ex) { status.setText(ex.getMessage()); return; }
+            if (!com.medstore.util.AlertUtil.confirm("Restore a backup",
+                    "Backup of \"" + info.getProperty("branch.name", "?") + "\", made "
+                    + info.getProperty("created", "?").replace('T', ' ') + ".\n\nStart MedStore on this PC with this data? "
+                    + "You will log in with the user IDs and passwords of that backup.")) return;
+            showBusy(stage, "Restoring the backup …");
+            new Thread(() -> {
+                try {
+                    com.medstore.local.LocalBackup.restore(f.toPath());
+                    LocalServer.setShare(share.isSelected());
+                    AppConfig.setMode("local");
+                    AppConfig.save();
+                    Platform.runLater(() -> startLocal(stage));
+                } catch (Exception ex) {
+                    log.error("Restore failed", ex);
+                    Platform.runLater(() -> showLocalSetup(stage, "Restore failed: " + ex.getMessage()));
+                }
+            }, "local-restore").start();
+        });
+
         Button back = new Button("← Back");
         Styles.set(back, "bg-transparent", "fg-text-muted", "cursor-hand");
         back.setOnAction(e -> showChoiceScreen(stage));
 
         VBox root = new VBox(8, title, intro, fieldLabel("Shop or branch name"), branch,
-                fieldLabel("ADMIN password"), pw, pw2, share, start, status, back);
+                fieldLabel("ADMIN password"), pw, pw2, share, start, status, restore, back);
         VBox.setMargin(share, new Insets(6, 0, 4, 0));
         root.setAlignment(Pos.CENTER);
         root.setPadding(new Insets(30, 50, 24, 50));
         Styles.set(root, "bg-bg");
-        setScene(stage, new Scene(root, 480, 520), "MedStore Pro — This PC only");
+        setScene(stage, new Scene(root, 480, 560), "MedStore Pro — This PC only");
     }
 
     private static Label fieldLabel(String text) {

@@ -10,7 +10,7 @@ import static com.medstore.model.Permission.*;
 import static com.medstore.model.Permission.Access.*;
 
 /**
- * The four roles. Every user belongs to exactly one branch; the role decides what they may do there.
+ * The roles. Every user belongs to exactly one branch; the role decides what they may do there.
  * The table below is the permission matrix of the role access design; "Main" cells are
  * {@link #MAIN_ONLY} entries (full at the main branch, none elsewhere).
  */
@@ -22,7 +22,9 @@ public enum UserRole {
     /** One per counter, own branch and own counter. */
     SALESMAN("Salesman"),
     /** Main branch only: registers purchase orders for every branch; sees all branches' stock read-only. */
-    ORDER_REGISTERER("Order Registerer");
+    ORDER_REGISTERER("Order Registerer"),
+    /** Runs the hospital side only (hospitals, hospital invoices, receipts, quotations) with its own login. */
+    HOSPITAL_OPERATOR("Hospital Operator");
 
     private final String label;
     private final Map<Permission, Access> access = new EnumMap<>(Permission.class);
@@ -69,6 +71,13 @@ public enum UserRole {
         row(SETTINGS_STORE,      MAIN_ONLY,  NONE,          NONE,      NONE);
         row(SETTINGS_BRANCH,     FULL,       FULL,          NONE,      NONE);
         row(ACCOUNT_SELF,        FULL,       FULL,          FULL,      FULL);
+
+        // Hospital Operator: the hospital section only, plus a read-only look at stock for invoicing.
+        for (Permission p : Permission.values()) set(HOSPITAL_OPERATOR, p, NONE);
+        set(HOSPITAL_OPERATOR, HOSPITAL_MANAGE,  FULL);
+        set(HOSPITAL_OPERATOR, HOSPITAL_APPROVE, APPROVAL);
+        set(HOSPITAL_OPERATOR, INVENTORY_VIEW,   VIEW);
+        set(HOSPITAL_OPERATOR, ACCOUNT_SELF,     FULL);
     }
 
     private static void row(Permission p, Access head, Access admin, Access salesman, Access registerer) {
@@ -115,9 +124,9 @@ public enum UserRole {
     public java.util.Set<UserRole> canCreate(boolean atMainBranch) {
         return switch (this) {
             case BRANCH_HEAD -> atMainBranch
-                    ? java.util.EnumSet.of(BRANCH_HEAD, ADMINISTRATOR, SALESMAN, ORDER_REGISTERER)
-                    : java.util.EnumSet.of(ADMINISTRATOR, SALESMAN);
-            case ADMINISTRATOR -> java.util.EnumSet.of(SALESMAN);
+                    ? java.util.EnumSet.of(BRANCH_HEAD, ADMINISTRATOR, SALESMAN, ORDER_REGISTERER, HOSPITAL_OPERATOR)
+                    : java.util.EnumSet.of(ADMINISTRATOR, SALESMAN, HOSPITAL_OPERATOR);
+            case ADMINISTRATOR -> java.util.EnumSet.of(SALESMAN, HOSPITAL_OPERATOR);
             default -> java.util.EnumSet.noneOf(UserRole.class);
         };
     }

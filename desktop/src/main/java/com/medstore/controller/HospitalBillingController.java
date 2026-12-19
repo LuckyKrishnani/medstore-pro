@@ -31,7 +31,6 @@ public class HospitalBillingController {
 
     // ── FXML ──────────────────────────────────────────────────────────────────
     @FXML private TextField   medSearchField;
-    @FXML private ListView<Medicine> medResultList;
 
     @FXML private TextField   descField;
     @FXML private TextField   pakSizeField;
@@ -148,17 +147,9 @@ public class HospitalBillingController {
         com.medstore.util.ScreenRefresh.onOpen(customerCombo, this::loadCustomersAsync);
         // Medicine search like Quotation: results as you type (names that start with the text first),
         // Down / Up pick a line while you keep typing, Enter takes it (the first when none is picked)
-        medSearchField.textProperty().addListener((o, a, b) -> handleMedSearch());
-        com.medstore.util.SearchKeys.attach(medSearchField, medResultList, this::handleMedSelect);
-        medResultList.setOnKeyPressed(e -> { if (e.getCode() == javafx.scene.input.KeyCode.ENTER) { handleMedSelect(); e.consume(); } });
-
-        medResultList.setCellFactory(lv -> new ListCell<>() {
-            @Override protected void updateItem(Medicine m, boolean empty) {
-                super.updateItem(m, empty);
-                setText(empty || m == null ? null :
-                    m.getName() + (m.getManufacturer() != null ? "  [" + m.getManufacturer() + "]" : ""));
-            }
-        });
+        medSearch = com.medstore.util.MedicineSearchBox.attach(medSearchField, q -> {
+            try { return medDAO.search(q); } catch (Exception e) { throw new RuntimeException(e); }
+        }, this::pickMedicine);
 
         // F10 = save, Esc = clear
         com.medstore.util.Shell.onKeys(itemsTable, true, e -> {
@@ -169,28 +160,11 @@ public class HospitalBillingController {
 
     // ── Left panel handlers ───────────────────────────────────────────────────
 
-    private long medSearchSeq;   // only the newest search fills the list
+    private com.medstore.util.MedicineSearchBox medSearch;
 
-    @FXML
-    private void handleMedSearch() {
-        String q = medSearchField.getText().trim();
-        long seq = ++medSearchSeq;
-        if (q.length() < 2) { medResultList.getItems().clear(); return; }
-        new Thread(() -> {
-            try {
-                List<Medicine> results = medDAO.search(q);
-                Platform.runLater(() -> {
-                    if (seq != medSearchSeq) return;          // a newer search is on its way
-                    medResultList.setItems(FXCollections.observableArrayList(results));
-                });
-            } catch (Exception e) { log.error("Med search failed", e); }
-        }, "hosp-med-search").start();
-    }
-
-    @FXML
-    private void handleMedSelect() {
-        Medicine m = medResultList.getSelectionModel().getSelectedItem();
+    private void pickMedicine(Medicine m) {
         if (m == null) return;
+        medSearch.setTextQuietly(m.getName());
         selectedMedicine = m;
         descField.setText(m.getName());
         pakSizeField.setText(m.getPackSize() > 0 ? "1*" + m.getPackSize() : "");
@@ -549,8 +523,7 @@ public class HospitalBillingController {
         descField.clear(); pakSizeField.clear(); mfgCompField.clear();
         batchCombo.getItems().clear(); batchCombo.setValue(null); batchCombo.getEditor().clear(); mfgDateField.clear(); expDateField.clear();
         qtyField.clear(); rateField.clear(); unitCombo.getItems().clear();
-        medResultList.getItems().clear();
-        medSearchField.clear();
+        medSearch.clear();
     }
 
     private static BigDecimal parse(String s) {

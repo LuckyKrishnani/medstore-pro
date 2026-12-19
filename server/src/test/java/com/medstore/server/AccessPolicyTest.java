@@ -132,10 +132,32 @@ class AccessPolicyTest {
         assertEquals(ALLOW, d("TransferService.findByDateRange", UserRole.ORDER_REGISTERER, true));
     }
 
+    @Test void hospitalOperatorWorksOnlyOnTheHospitalSide() {
+        UserRole h = UserRole.HOSPITAL_OPERATOR;
+        assertEquals(ALLOW, d("HospitalInvoiceDAO.save", h, false));
+        assertEquals(ALLOW, d("HospitalCustomerDAO.save", h, false));
+        assertEquals(ALLOW, d("QuotationDAO.save", h, false));
+        assertEquals(ALLOW, d("HospitalReceiptService.saveReceipt", h, false));
+        assertEquals(ALLOW, d("MedicineDAO.search", h, false));      // stock look-up for invoicing
+        assertEquals(ALLOW, d("MedicineDAO.findBatches", h, false));
+        assertEquals(DENY,  d("MedicineDAO.update", h, true));
+        assertEquals(DENY,  d("BillingService.createBill", h, true));
+        assertEquals(DENY,  d("PurchaseDAO.save", h, true));
+        assertEquals(DENY,  d("BillDAO.findByCustomerName", h, true));
+        assertEquals(DENY,  d("ReportsDAO.getSalesSummaryByDay", h, true));
+        assertTrue(UserRole.BRANCH_HEAD.canCreate(true).contains(h));
+        assertTrue(UserRole.BRANCH_HEAD.canCreate(false).contains(h));
+        assertTrue(UserRole.ADMINISTRATOR.canCreate(false).contains(h));
+        assertTrue(h.canCreate(true).isEmpty());
+        assertFalse(h.isAdmin());
+        assertEquals(UserRole.HOSPITAL_OPERATOR, UserRole.parse("hospital_operator"));
+        assertTrue(UserRole.HOSPITAL_OPERATOR.name().length() <= 20);   // users.role is VARCHAR(20)
+    }
+
     @Test void roleRules() {
         assertTrue(UserRole.BRANCH_HEAD.canApprove());
         assertFalse(UserRole.ADMINISTRATOR.canApprove());
-        assertEquals(java.util.Set.of(UserRole.SALESMAN), UserRole.ADMINISTRATOR.canCreate(false));
+        assertEquals(java.util.Set.of(UserRole.SALESMAN, UserRole.HOSPITAL_OPERATOR), UserRole.ADMINISTRATOR.canCreate(false));
         assertFalse(UserRole.BRANCH_HEAD.canCreate(false).contains(UserRole.BRANCH_HEAD));
         assertTrue(UserRole.BRANCH_HEAD.canCreate(true).contains(UserRole.ORDER_REGISTERER));
         assertEquals(UserRole.BRANCH_HEAD, UserRole.parse("ADMIN"));

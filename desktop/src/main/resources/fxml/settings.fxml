@@ -135,6 +135,19 @@
                             <Label fx:id="localInfoLabel" styleClass="text-sm, text-strong" wrapText="true"/>
                             <CheckBox fx:id="localShareCheck" text="Let other PCs in this shop connect to this PC"
                                       onAction="#handleLocalShare"/>
+                            <!-- Backups: automatic before every update and daily; by hand to move the shop to another PC -->
+                            <VBox fx:id="backupBox" spacing="6" styleClass="bg-primary-soft, pad-10-12-10-12, bgr-8, bd-border, bw-1, bdr-8">
+                                <Label text="Backup &amp; move data" styleClass="text-sm, bold"/>
+                                <Label fx:id="backupInfoLabel" styleClass="text-sm" wrapText="true"/>
+                                <HBox spacing="8" alignment="CENTER_LEFT">
+                                    <Button text="Back up now…" onAction="#handleBackupNow" styleClass="btn-primary">
+                                        <graphic><FontIcon iconLiteral="mdi2c-content-save-outline"/></graphic></Button>
+                                    <Button text="Restore from a backup…" onAction="#handleRestore" styleClass="btn-secondary">
+                                        <graphic><FontIcon iconLiteral="mdi2b-backup-restore"/></graphic></Button>
+                                    <Button text="Open backups folder" onAction="#handleOpenBackups" styleClass="btn-secondary">
+                                        <graphic><FontIcon iconLiteral="mdi2f-folder-open-outline"/></graphic></Button>
+                                </HBox>
+                            </VBox>
                         </VBox>
                         <HBox spacing="10" alignment="CENTER_LEFT">
                             <Button text="Change how this PC connects…" onAction="#handleChangeMode"

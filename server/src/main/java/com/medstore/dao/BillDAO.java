@@ -197,6 +197,17 @@ public class BillDAO {
         }
     }
 
+    /** Bills whose invoice number starts with the typed text (search as you type), newest first. */
+    public List<Bill> findByInvoicePrefix(String prefix) throws SQLException {
+        String p = prefix == null ? "" : prefix.trim();
+        if (p.isEmpty()) return new ArrayList<>();
+        String sql =
+            "SELECT b.* FROM bills b " +
+            "WHERE b.invoice_number LIKE ?" + BranchFilter.and("b.branch_code") + BranchFilter.own(Permission.BILLING_VIEW, "b.salesman_user_id") +
+            " ORDER BY b.bill_date DESC LIMIT 50";
+        return withItems(sql, MedicineDAO.likeEscape(p) + "%");
+    }
+
     /**
      * Find all bills where the linked customer has this phone number.
      */

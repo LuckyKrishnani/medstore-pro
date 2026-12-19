@@ -43,7 +43,7 @@ public class BillingController {
     // ── Search / Add Item ───────────────────────────────────────────────────────
     @FXML private TextField       barcodeField;
     @FXML private TextField       searchField;
-    @FXML private ListView<String> searchResultList;
+    private com.medstore.util.MedicineSearchBox medSearch;
     @FXML private TextField       qtyField;
     @FXML private Label           unitInfoLabel;
     @FXML private TextField       rateField;
@@ -99,7 +99,6 @@ public class BillingController {
 
     // ── State ───────────────────────────────────────────────────────────────────
     private final ObservableList<BillItem> cartItems       = FXCollections.observableArrayList();
-    private final List<Medicine>           searchCache     = new ArrayList<>();
     /** Medicine ids in the cart that are controlled drugs (need prescription details). */
     private final java.util.Set<Long>      controlledIds   = new java.util.HashSet<>();
     private final List<Customer>           customerCache   = new ArrayList<>();
@@ -131,9 +130,7 @@ public class BillingController {
             t.setDaemon(true);
             return t;
         });
-    private volatile java.util.concurrent.ScheduledFuture<?> pendingMedSearch;
     private volatile java.util.concurrent.ScheduledFuture<?> pendingCustSearch;
-    private final java.util.concurrent.atomic.AtomicLong medSearchSeq  = new java.util.concurrent.atomic.AtomicLong();
     private final java.util.concurrent.atomic.AtomicLong custSearchSeq = new java.util.concurrent.atomic.AtomicLong();
 
     // ── Initialise ──────────────────────────────────────────────────────────────
@@ -516,84 +513,41 @@ public class BillingController {
     // ── Medicine search ─────────────────────────────────────────────────────────
 
     private void setupMedicineSearch() {
-        // Debounced: waits 250 ms after the user stops typing before hitting the DB
-        searchField.textProperty().addListener((obs, old, val) ->
-            scheduleMedicineSearch(val != null ? val : ""));
+        // One search bar, as on Quotation: matches drop down under it; the Company / Distributor filters narrow them
+        medSearch = com.medstore.util.MedicineSearchBox.attach(searchField, term -> {
+            String company  = companyFilterCombo != null ? companyFilterCombo.getValue() : null;
+            Supplier dist   = distFilterCombo    != null ? distFilterCombo.getValue()    : null;
+            long supplierId = dist != null ? dist.getId() : 0;
+            if (term.isBlank() && company == null && supplierId == 0) return List.of();
+            try { return medicineDAO.searchFiltered(term, company, supplierId); }
+            catch (Exception e) { throw new RuntimeException(e); }
+        }, this::pickMedicine).text(BillingController::resultText);
 
-        searchResultList.setPlaceholder(new javafx.scene.control.Label("Type to search medicines…"));
-        // Same keys as Quotation: keep typing, Down / Up pick a line, Enter takes it (the first when none is picked)
-        com.medstore.util.SearchKeys.attach(searchField, searchResultList, this::selectMedicine);
-        searchResultList.setOnMouseClicked(e -> { if (e.getClickCount() >= 1) selectMedicine(); });
-        searchResultList.setOnKeyPressed(e -> {
-            if (e.getCode() == KeyCode.ENTER) { selectMedicine(); e.consume(); }
-        });
-
-        // Down-arrow from search field moves focus to results list
+        // Enter after a medicine was taken (list closed) goes on to the quantity
         searchField.setOnKeyPressed(e -> {
-            if (e.getCode() == KeyCode.DOWN && !searchResultList.getItems().isEmpty()) {
-                searchResultList.requestFocus();
-                searchResultList.getSelectionModel().selectFirst();
-                e.consume();
-            } else if (e.getCode() == KeyCode.ENTER) {
-                if (selectedMedicine != null) {
-                    qtyField.requestFocus(); qtyField.selectAll(); e.consume();
-                } else if (!searchResultList.getItems().isEmpty()) {
-                    searchResultList.requestFocus();
-                    searchResultList.getSelectionModel().selectFirst();
-                    e.consume();
-                }
+            if (e.getCode() == KeyCode.ENTER && selectedMedicine != null) {
+                qtyField.requestFocus(); qtyField.selectAll(); e.consume();
             }
         });
-        // No startup load — list is populated once the cashier starts typing
+        // Typing a new name forgets the medicine taken before
+        searchField.textProperty().addListener((o, a, b) -> {
+            if (selectedMedicine != null && (b == null || !b.equals(selectedMedicine.getName()))) selectedMedicine = null;
+        });
     }
 
-    /** Cancels any pending search and schedules a new one after 250 ms. */
-    private void scheduleMedicineSearch(String term) {
-        if (pendingMedSearch != null) pendingMedSearch.cancel(false);
-        pendingMedSearch = debounceExec.schedule(
-            () -> performMedicineSearch(term), 250, java.util.concurrent.TimeUnit.MILLISECONDS);
-    }
-
-    private void performMedicineSearch(String term) {
-        // Blank term with no filters → do nothing (avoid loading the whole DB)
-        String company  = companyFilterCombo != null ? companyFilterCombo.getValue() : null;
-        Supplier dist   = distFilterCombo    != null ? distFilterCombo.getValue()    : null;
-        long supplierId = dist != null ? dist.getId() : 0;
-
-        if (term.isBlank() && company == null && supplierId == 0) return;
-
-        // Tag this search so stale results from a previous thread are discarded
-        final long seq = medSearchSeq.incrementAndGet();
-
-        new Thread(() -> {
-            try {
-                List<Medicine> results = medicineDAO.searchFiltered(term, company, supplierId);
-                // Only update UI if this is still the latest search
-                if (seq != medSearchSeq.get()) return;
-                Platform.runLater(() -> {
-                    if (seq != medSearchSeq.get()) return; // double-check on FX thread
-                    searchCache.clear();
-                    searchCache.addAll(results);
-                    searchResultList.getItems().setAll(
-                        results.stream().map(m -> {
-                            String price = "Rs." + m.getSalePrice() + (m.perPack() > 1 ? "/pack · " + m.perPack() + " strips" : "/pack");
-                            String co = m.getManufacturer() != null && !m.getManufacturer().isBlank()
-                                ? "  [" + m.getManufacturer() + "]" : "";
-                            boolean empty = m.getStockQuantity() == null
-                                || m.getStockQuantity().signum() <= 0;
-                            boolean expired = !empty && sellable(m).signum() <= 0;
-                            String flag = expired ? "EXPIRED · " : empty ? "OUT OF STOCK · " : "";
-                            java.time.LocalDate exp = m.getNextSellableExpiry() != null
-                                ? m.getNextSellableExpiry() : m.getExpiryDate();
-                            return flag + (m.isControlled() ? "℞ " : "") + m.getName() + co
-                                + "  |  Stock: " + stockText(m)
-                                + "  |  " + price
-                                + (exp != null ? "  |  Exp: " + exp.format(EXP_FMT) : "");
-                        }).toList()
-                    );
-                });
-            } catch (Exception ex) { log.error("Medicine search error", ex); }
-        }, "med-search").start();
+    /** One line of the drop-down: flags, name, company, stock, price, expiry. */
+    private static String resultText(Medicine m) {
+        String price = "Rs." + m.getSalePrice() + (m.perPack() > 1 ? "/pack · " + m.perPack() + " strips" : "/pack");
+        String co = m.getManufacturer() != null && !m.getManufacturer().isBlank()
+            ? "  [" + m.getManufacturer() + "]" : "";
+        boolean empty = m.getStockQuantity() == null || m.getStockQuantity().signum() <= 0;
+        boolean expired = !empty && sellable(m).signum() <= 0;
+        String flag = expired ? "EXPIRED · " : empty ? "OUT OF STOCK · " : "";
+        java.time.LocalDate exp = m.getNextSellableExpiry() != null ? m.getNextSellableExpiry() : m.getExpiryDate();
+        return flag + (m.isControlled() ? "℞ " : "") + m.getName() + co
+            + "  |  Stock: " + stockText(m)
+            + "  |  " + price
+            + (exp != null ? "  |  Exp: " + exp.format(EXP_FMT) : "");
     }
 
     private void loadCompanyFilter() {
@@ -646,7 +600,9 @@ public class BillingController {
     }
 
     private void triggerFilteredSearch() {
-        scheduleMedicineSearch(searchField.getText() != null ? searchField.getText() : "");
+        boolean filtered = companyFilterCombo.getValue() != null || distFilterCombo.getValue() != null;
+        if (filtered || (searchField.getText() != null && !searchField.getText().isBlank())) medSearch.browse();
+        else medSearch.hide();
     }
 
     @FXML
@@ -656,16 +612,12 @@ public class BillingController {
         triggerFilteredSearch();
     }
 
-    private void selectMedicine() {
-        int idx = searchResultList.getSelectionModel().getSelectedIndex();
-        if (idx >= 0 && idx < searchCache.size()) {
-            selectedMedicine = searchCache.get(idx);
-            searchField.setText(selectedMedicine.getName());
-            searchResultList.getItems().clear();
-            showMedInfo(selectedMedicine);
-            qtyField.requestFocus();
-            qtyField.selectAll();
-        }
+    private void pickMedicine(Medicine m) {
+        medSearch.setTextQuietly(m.getName());
+        selectedMedicine = m;
+        showMedInfo(selectedMedicine);
+        qtyField.requestFocus();
+        qtyField.selectAll();
     }
 
     /** Stock that can be sold now (unexpired batches). Falls back to total stock for old servers. */
@@ -943,7 +895,7 @@ public class BillingController {
                 Platform.runLater(() -> {
                     if (found.isPresent()) {
                         selectedMedicine = found.get();
-                        searchField.setText(selectedMedicine.getName());
+                        medSearch.setTextQuietly(selectedMedicine.getName());
                         scannedBatch = gs1.map(Gs1Code::batchNo).orElse(null);
                         scannedExpiry = gs1.map(Gs1Code::expiry).orElse(null);
                         showMedInfo(selectedMedicine);
@@ -1523,12 +1475,11 @@ public class BillingController {
         manualRate = false;
         currentBatches = new ArrayList<>();
         barcodeField.clear();
-        searchField.clear();
+        medSearch.clear();
         qtyField.setText("1");
         rateField.clear();
         Styles.set(rateField);
         discField.setText("0");
-        searchResultList.getItems().clear();
         hideMedInfo();
         barcodeField.requestFocus();
     }

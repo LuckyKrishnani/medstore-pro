@@ -51,15 +51,16 @@ public class PurchaseController {
     @FXML private ComboBox<String>   paymentCombo;
 
     // ── Scan / Search ────────────────────────────────────────────────────────
-    @FXML private TextField          barcodeField;
-    @FXML private VBox               scannedInfoBox;
+    @FXML private VBox              scannedInfoBox;
     @FXML private Label              scannedNameLabel;
     @FXML private Label              scannedInfoLabel;
 
     // ── Item entry row ───────────────────────────────────────────────────────
     @FXML private TextField          medicineSearchField;
-    @FXML private ListView<Medicine> medicineSuggestions;
+    private com.medstore.util.MedicineSearchBox medSearch;
     @FXML private TextField          packSizeField;
+    @FXML private TextField          discountField;   // Disc % on this line
+    @FXML private TextField          taxField;        // Tax % on this line
     @FXML private TextField          purchasePriceField;
     @FXML private TextField          qtyField;
     @FXML private TextField          bonusQtyField;
@@ -87,10 +88,13 @@ public class PurchaseController {
     @FXML private TableColumn<PurchaseItem, String>  iColBonus;
     @FXML private TableColumn<PurchaseItem, String>  iColTotalQty;
     @FXML private TableColumn<PurchaseItem, String>  iColRate;
+    @FXML private TableColumn<PurchaseItem, String>  iColDisc;
+    @FXML private TableColumn<PurchaseItem, String>  iColTax;
     @FXML private TableColumn<PurchaseItem, String>  iColAmount;
 
     // ── Totals ───────────────────────────────────────────────────────────────
     @FXML private Label     subtotalLabel;
+    @FXML private Label     discountAmtLabel;
     @FXML private TextField billTaxRateField;
     @FXML private Label     taxAmtLabel;
     @FXML private Label     totalLabel;
@@ -132,46 +136,21 @@ public class PurchaseController {
         paymentCombo.setItems(FXCollections.observableArrayList("CREDIT", "CASH", "CHEQUE", "BANK"));
         paymentCombo.setValue("CREDIT");
 
-        // Left-panel medicine browser — cell factory
-        medicineSuggestions.setCellFactory(lv -> new ListCell<Medicine>() {
-            @Override protected void updateItem(Medicine m, boolean empty) {
-                super.updateItem(m, empty);
-                if (empty || m == null) { setText(null); return; }
-                String stock = m.getStockQuantity() != null
-                    ? "Stock: " + m.stockText() : "";
-                String company = m.getManufacturer() != null && !m.getManufacturer().isBlank()
-                    ? "\n  " + m.getManufacturer() : "";
-                String dist = m.getSupplierName() != null && !m.getSupplierName().isBlank()
-                    ? "  [" + m.getSupplierName() + "]" : "";
-                setText(m.getName() + (stock.isEmpty() ? "" : "  |  " + stock) + company + dist);
-            }
+        // One search bar, as on Quotation: matches drop down under it (starting with the typed text first)
+        medSearch = com.medstore.util.MedicineSearchBox.attach(medicineSearchField, term -> {
+            try { return medicineDAO.search(term); }
+            catch (java.sql.SQLException e) { throw new RuntimeException(e); }
+        }, this::fillEntryRow).onResults(n -> {
+            boolean none = n == 0;
+            registerNewBtn.setVisible(none);
+            registerNewBtn.setManaged(none);
+            if (none) statusLabel.setText("No medicine found for \"" + medicineSearchField.getText().trim()
+                    + "\" — click Register New to add");
         });
 
-        // Search fires on every keystroke (1+ chars); empty → show all
-        medicineSearchField.textProperty().addListener((obs, old, val) -> {
-            if (val == null || val.isBlank()) searchMedicines("");
-            else searchMedicines(val);
-        });
-
-        // Down-arrow from search field moves focus into list
-        medicineSearchField.setOnKeyPressed(e -> {
-            if (e.getCode() == javafx.scene.input.KeyCode.DOWN
-                    && !medicineSuggestions.getItems().isEmpty()) {
-                medicineSuggestions.requestFocus();
-                medicineSuggestions.getSelectionModel().selectFirst();
-                e.consume();
-            }
-        });
-
-        // Same keys as Quotation: keep typing, Down / Up pick a line, Enter takes it (the first when none is picked)
-        com.medstore.util.SearchKeys.attach(medicineSearchField, medicineSuggestions, this::selectMedicine);
-        medicineSuggestions.setOnMouseClicked(e -> { if (e.getClickCount() >= 1) selectMedicine(); });
-        medicineSuggestions.setOnKeyPressed(e -> {
-            if (e.getCode() == javafx.scene.input.KeyCode.ENTER) { selectMedicine(); e.consume(); }
-        });
-
-        // Load all medicines into the panel on startup
-        searchMedicines("");
+        ChangeListener<String> lineCalc = (obs, o, n) -> updateCalcStrip();
+        discountField.textProperty().addListener(lineCalc);
+        taxField.textProperty().addListener(lineCalc);
 
         // Auto-calc MRP = TP / 0.85 when TP is typed
         purchasePriceField.textProperty().addListener((obs, o, val) -> {
@@ -212,13 +191,34 @@ public class PurchaseController {
                 purchasePriceField.requestFocus(); purchasePriceField.selectAll(); e.consume();
             }
         });
+        // Enter walks Rate → Disc % → Tax % → adds the line
         purchasePriceField.setOnKeyPressed(e -> {
+            if (e.getCode() == javafx.scene.input.KeyCode.ENTER) {
+                discountField.requestFocus(); discountField.selectAll(); e.consume();
+            }
+        });
+        discountField.setOnKeyPressed(e -> {
+            if (e.getCode() == javafx.scene.input.KeyCode.ENTER) {
+                taxField.requestFocus(); taxField.selectAll(); e.consume();
+            }
+        });
+        taxField.setOnKeyPressed(e -> {
             if (e.getCode() == javafx.scene.input.KeyCode.ENTER) {
                 handleAddItem(); e.consume();
             }
         });
 
-        barcodeField.requestFocus();
+        Platform.runLater(medicineSearchField::requestFocus);
+    }
+
+    /** Line amount: Qty × TP, less Disc %, plus Tax % on what is left. */
+    static BigDecimal lineAmount(BigDecimal qty, BigDecimal tp, BigDecimal discPct, BigDecimal taxPct) {
+        PurchaseItem p = new PurchaseItem();
+        p.setQuantity(qty);
+        p.setPurchasePrice(tp);
+        p.setDiscountPercent(discPct);
+        p.setTaxPercent(taxPct);
+        return p.getNetAmount();
     }
 
     // ── Real-time auto-calc strip ─────────────────────────────────────────────
@@ -231,7 +231,7 @@ public class PurchaseController {
             BigDecimal bonus     = parseDec(bonusQtyField.getText());
             BigDecimal totalPacks = qty.add(bonus);
             BigDecimal totalUnits = totalPacks.multiply(BigDecimal.valueOf(pack));
-            BigDecimal amount    = qty.multiply(tp).setScale(2, RoundingMode.HALF_UP);
+            BigDecimal amount    = lineAmount(qty, tp, parseDec(discountField.getText()), parseDec(taxField.getText()));
             BigDecimal mrp       = parseDec(mrpField.getText());
 
             // MRP per pack + per tablet (if pack > 1)
@@ -411,20 +411,22 @@ public class PurchaseController {
 
     // ── Barcode scan ──────────────────────────────────────────────────────────
 
+    /** Enter in the search bar with nothing highlighted: a scanned barcode is looked up, other text searched. */
     @FXML
     private void handleBarcodeScan() {
-        String bc = barcodeField.getText().trim();
+        String bc = medicineSearchField.getText().trim();
         if (bc.isEmpty()) return;
+        if (!looksLikeBarcode(bc)) { medSearch.refresh(); return; }
         new Thread(() -> {
             try {
                 java.util.Optional<Medicine> opt = medicineDAO.findByBarcode(bc);
                 Platform.runLater(() -> {
-                    barcodeField.clear();
                     if (opt.isPresent()) {
                         fillEntryRow(opt.get());
                     } else {
                         com.medstore.util.Icons.warn(statusLabel, "No medicine found for barcode: " + bc);
-                        Styles.set(barcodeField, "bd-danger", "bw-1_5");
+                        Styles.set(medicineSearchField, "bd-danger", "bw-1_5");
+                        medSearch.refresh();
                     }
                 });
             } catch (Exception e) {
@@ -434,11 +436,20 @@ public class PurchaseController {
         }, "pur-barcode-scan").start();
     }
 
+    /** Six or more characters, no spaces, at least half of them digits. */
+    static boolean looksLikeBarcode(String s) {
+        if (s == null || s.length() < 6 || s.contains(" ")) return false;
+        long digits = s.chars().filter(Character::isDigit).count();
+        return digits * 2 >= s.length();
+    }
+
     /** Fill the entry row from a Medicine — called from both barcode scan and search selection */
     private void fillEntryRow(Medicine m) {
         selectedMedicine = m;
-        medicineSearchField.setText(m.getName());
-        Styles.set(barcodeField);
+        medSearch.setTextQuietly(m.getName());
+        Styles.set(medicineSearchField);
+        registerNewBtn.setVisible(false);
+        registerNewBtn.setManaged(false);
 
         // Show info chip
         String company = m.getManufacturer() != null && !m.getManufacturer().isBlank()
@@ -466,37 +477,6 @@ public class PurchaseController {
         qtyField.requestFocus();
         qtyField.selectAll();
         statusLabel.setText("Scanned: " + m.getName() + "  — enter Qty then Price, press Enter to add");
-    }
-
-    // ── Medicine search ────────────────────────────────────────────────────────
-
-    private void searchMedicines(String term) {
-        new Thread(() -> {
-            try {
-                List<Medicine> results = term.isBlank()
-                    ? medicineDAO.findInUse()
-                    : medicineDAO.search(term);
-                Platform.runLater(() -> {
-                    medicineSuggestions.setItems(FXCollections.observableArrayList(results));
-                    boolean hasResults = !results.isEmpty();
-                    registerNewBtn.setVisible(!hasResults && !term.isBlank());
-                    registerNewBtn.setManaged(!hasResults && !term.isBlank());
-                    if (!term.isBlank())
-                        statusLabel.setText(hasResults
-                            ? results.size() + " medicine(s) found"
-                            : "No medicine found for \"" + term + "\" — click Register New to add");
-                });
-            } catch (Exception e) {
-                log.error("Medicine search failed", e);
-                Platform.runLater(() -> statusLabel.setText("Search error: " + e.getMessage()));
-            }
-        }, "pur-med-search").start();
-    }
-
-    private void selectMedicine() {
-        Medicine m = medicineSuggestions.getSelectionModel().getSelectedItem();
-        if (m == null) return;
-        fillEntryRow(m);
     }
 
     // ── Items table ────────────────────────────────────────────────────────────
@@ -527,8 +507,10 @@ public class PurchaseController {
         iColRate.setCellValueFactory(c      -> new SimpleStringProperty(
             c.getValue().getPurchasePrice() != null
                 ? c.getValue().getPurchasePrice().toPlainString() : "0"));
+        iColDisc.setCellValueFactory(c      -> new SimpleStringProperty(pct(c.getValue().getDiscountPercent())));
+        iColTax.setCellValueFactory(c       -> new SimpleStringProperty(pct(c.getValue().getTaxPercent())));
         iColAmount.setCellValueFactory(c    -> new SimpleStringProperty(
-            "Rs." + c.getValue().getTpAmount().toPlainString()));
+            "Rs." + c.getValue().getNetAmount().toPlainString()));
         itemsTable.setItems(items);
     }
 
@@ -549,6 +531,15 @@ public class PurchaseController {
             }
             if (price.compareTo(BigDecimal.ZERO) <= 0) {
                 AlertUtil.warn("Price", "Purchase price must be > 0"); return;
+            }
+            BigDecimal disc = parseDec(discountField.getText());
+            BigDecimal tax  = parseDec(taxField.getText());
+            BigDecimal hundred = BigDecimal.valueOf(100);
+            if (disc.signum() < 0 || disc.compareTo(hundred) > 0) {
+                AlertUtil.warn("Disc %", "Discount must be between 0 and 100 %."); discountField.requestFocus(); return;
+            }
+            if (tax.signum() < 0 || tax.compareTo(hundred) > 0) {
+                AlertUtil.warn("Tax %", "Tax must be between 0 and 100 %."); taxField.requestFocus(); return;
             }
 
             // MRP = TP / 0.85 (auto if blank)
@@ -614,14 +605,14 @@ public class PurchaseController {
             item.setPurchasePrice(price);
             item.setQuantity(qty);
             item.setBonusQuantity(bonus);
-            item.setDiscountPercent(BigDecimal.ZERO);
-            item.setTaxPercent(BigDecimal.ZERO);
+            item.setDiscountPercent(disc);
+            item.setTaxPercent(tax);
             item.setBatchNumber(batchNo);
             item.setMfgDate(mfgDateField.getText().trim());
             item.setExpiryDate(expiry);
             item.setSalePrice(mrp);   // sale price = MRP
             item.setMrp(mrp);
-            item.setTotalAmount(item.getTpAmount());
+            item.setTotalAmount(item.getNetAmount());
             item.setCompanyName(selectedMedicine.getManufacturer() != null ? selectedMedicine.getManufacturer() : "");
 
             items.add(item);
@@ -645,18 +636,39 @@ public class PurchaseController {
 
     // ── Totals ─────────────────────────────────────────────────────────────────
 
-    private void recalcTotals() {
-        BigDecimal tpTotal  = items.stream().map(PurchaseItem::getTpAmount)
-                                   .reduce(BigDecimal.ZERO, BigDecimal::add);
-        BigDecimal taxRate  = parseDec(billTaxRateField.getText());
-        BigDecimal taxTotal = tpTotal.multiply(taxRate)
-                                     .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
-        BigDecimal net      = tpTotal.add(taxTotal).setScale(2, RoundingMode.HALF_UP);
+    /** Invoice totals: line discounts and taxes, then Bill Tax % on the lines' net. */
+    record Totals(BigDecimal subtotal, BigDecimal discount, BigDecimal tax, BigDecimal total) {}
 
-        subtotalLabel.setText(String.format("Rs. %.2f", tpTotal));
-        taxAmtLabel.setText(String.format("Rs. %.2f", taxTotal));
-        totalLabel.setText(String.format("Rs. %.2f", net));
+    static Totals totals(List<PurchaseItem> lines, BigDecimal billTaxPct) {
+        BigDecimal sub = BigDecimal.ZERO, disc = BigDecimal.ZERO, linesNet = BigDecimal.ZERO;
+        for (PurchaseItem i : lines) {
+            BigDecimal tp = i.getTpAmount();
+            BigDecimal d = i.getDiscountPercent() == null ? BigDecimal.ZERO
+                    : tp.multiply(i.getDiscountPercent()).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+            sub = sub.add(tp);
+            disc = disc.add(d);
+            linesNet = linesNet.add(i.getNetAmount());
+        }
+        BigDecimal billTax = linesNet.multiply(billTaxPct == null ? BigDecimal.ZERO : billTaxPct)
+                .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+        BigDecimal lineTax = linesNet.subtract(sub.subtract(disc));
+        BigDecimal total = linesNet.add(billTax).setScale(2, RoundingMode.HALF_UP);
+        return new Totals(sub.setScale(2, RoundingMode.HALF_UP), disc.setScale(2, RoundingMode.HALF_UP),
+                lineTax.add(billTax).setScale(2, RoundingMode.HALF_UP), total);
+    }
+
+    private void recalcTotals() {
+        Totals t = totals(items, parseDec(billTaxRateField.getText()));
+        subtotalLabel.setText(String.format("Rs. %.2f", t.subtotal()));
+        discountAmtLabel.setText(String.format("Rs. %.2f", t.discount()));
+        taxAmtLabel.setText(String.format("Rs. %.2f", t.tax()));
+        totalLabel.setText(String.format("Rs. %.2f", t.total()));
+        itemsTable.refresh();
         recalcBalance();
+    }
+
+    private static String pct(BigDecimal p) {
+        return p == null || p.signum() == 0 ? "—" : p.stripTrailingZeros().toPlainString() + "%";
     }
 
     private void recalcBalance() {
@@ -676,11 +688,9 @@ public class PurchaseController {
     private void handleSavePurchase() {
         if (items.isEmpty()) { AlertUtil.warn("Empty", "Add at least one item."); return; }
         try {
-            BigDecimal tpTotal = items.stream().map(PurchaseItem::getTpAmount)
-                                      .reduce(BigDecimal.ZERO, BigDecimal::add);
-            BigDecimal net     = items.stream().map(PurchaseItem::getNetAmount)
-                                      .reduce(BigDecimal.ZERO, BigDecimal::add);
-            BigDecimal paid    = amountPaidField.getText().isBlank() ? BigDecimal.ZERO
+            Totals t = totals(items, parseDec(billTaxRateField.getText()));
+            BigDecimal net     = t.total();
+            BigDecimal paid   = amountPaidField.getText().isBlank() ? BigDecimal.ZERO
                                : new BigDecimal(amountPaidField.getText().trim());
             Supplier sup = supplierCombo.getValue();
 
@@ -688,9 +698,9 @@ public class PurchaseController {
             p.setPurchaseDate(LocalDateTime.of(purchaseDatePicker.getValue(), java.time.LocalTime.now()));
             if (sup != null) { p.setSupplierId(sup.getId()); p.setSupplierName(sup.getName()); }
             p.setInvoiceRef(invoiceRefField.getText().trim());
-            p.setSubtotal(tpTotal);
-            p.setDiscountAmount(tpTotal.subtract(net).max(BigDecimal.ZERO));
-            p.setTaxAmount(BigDecimal.ZERO);
+            p.setSubtotal(t.subtotal());
+            p.setDiscountAmount(t.discount());
+            p.setTaxAmount(t.tax());
             p.setTotalAmount(net);
             p.setAmountPaid(paid);
             p.setPaymentMethod(paymentCombo.getValue());
@@ -715,8 +725,10 @@ public class PurchaseController {
 
     private void clearItemRow() {
         selectedMedicine = null;
-        medicineSearchField.clear();
+        medSearch.clear();
         packSizeField.setText("1");
+        discountField.clear();
+        taxField.clear();
         qtyField.clear();
         bonusQtyField.setText("0");
         purchasePriceField.clear();
@@ -727,11 +739,12 @@ public class PurchaseController {
         calcMrp.setText("—");
         calcTotalQty.setText("—");
         calcAmount.setText("—");
-        barcodeField.clear();
-        Styles.set(barcodeField);
+        Styles.set(medicineSearchField);
         scannedInfoBox.setManaged(false);
         scannedInfoBox.setVisible(false);
-        barcodeField.requestFocus();
+        registerNewBtn.setVisible(false);
+        registerNewBtn.setManaged(false);
+        medicineSearchField.requestFocus();
     }
 
     private void clearAll() {
@@ -744,6 +757,7 @@ public class PurchaseController {
         notesField.clear();
         billTaxRateField.clear();
         subtotalLabel.setText("Rs. 0.00");
+        discountAmtLabel.setText("Rs. 0.00");
         taxAmtLabel.setText("Rs. 0.00");
         totalLabel.setText("Rs. 0.00");
         balanceLabel.setText("Rs. 0.00");
@@ -824,18 +838,8 @@ public class PurchaseController {
                     newMed.setId(newId);
                     newMed.setStockQuantity(BigDecimal.ZERO);
                     Platform.runLater(() -> {
-                        selectedMedicine = newMed;
-                        medicineSearchField.setText(newMed.getName());
-                        medicineSuggestions.setVisible(false);
-                        medicineSuggestions.setManaged(false);
-                        registerNewBtn.setVisible(false);
-                        registerNewBtn.setManaged(false);
-                        if (newMed.getMrp() != null)
-                            mrpField.setText(newMed.getMrp().toPlainString());
-                        if (newMed.getPackSize() > 0)
-                            packSizeField.setText(String.valueOf(newMed.getPackSize()));
+                        fillEntryRow(newMed);
                         statusLabel.setText("Registered new medicine: " + newMed.getName());
-                        qtyField.requestFocus();
                     });
                 } catch (Exception e) {
                     Platform.runLater(() -> AlertUtil.error("Register Error", e.getMessage()));

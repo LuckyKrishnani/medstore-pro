@@ -40,13 +40,14 @@ More screens are shown in the [user guide](docs/MedStore-Pro-User-Guide.pdf) and
 |---|---|
 | **POS billing** | Fast keyboard billing, barcode and GS1 scanning, pack / strip selling, discounts with manager PIN, thermal or A4 receipts |
 | **Stock** | Batches with expiry (first-expiring sold first), low-stock and near-expiry alerts, recount, write-off, stock transfers between branches |
-| **Purchases** | Supplier bills, supplier returns, smart re-order list, purchase analytics, **scan a distributor bill photo** to fill the purchase automatically (optional) |
+| **Purchases** | Supplier bills with discount % and tax % per item, supplier returns, smart re-order list, purchase analytics, **scan a distributor bill photo** to fill the purchase automatically (optional) |
 | **Hospital supply** | Hospital / clinic customers, invoices with batch and expiry, payments and receipts, withholding tax, ageing and statements |
 | **Quotations** | Quick price quotations (name, pak size, rate), numbered per branch per year, printed on A4, copied for WhatsApp, turned into an invoice |
 | **Credit (udhar)** | Customer khata, payments, reminders |
-| **Branches and roles** | Head office and branches, Administrator / Branch Head / Salesman / Order Registerer roles, audit log of every change |
+| **Branches and roles** | Head office and branches, Administrator / Branch Head / Salesman / Order Registerer / Hospital Operator roles, audit log of every change |
 | **Reports** | Sales, profit, cash flow, counter closing, controlled-drug register |
-| **Updates** | Signed automatic updates for the desktop app |
+| **Medicine search** | One search bar on every screen: matches drop down as you type, names starting with the typed text first, ↓ ↑ Enter to pick |
+| **Updates and backups** | Signed automatic updates that keep all data; automatic safety copy before every update and daily; backup and restore to move a shop to another PC |
 
 A Pakistani medicine catalogue is included so new stores start with medicine names ready.
 
@@ -110,7 +111,16 @@ On a PC where you cannot run a setup program, use **MedStore-Pro-x.y.z-portable.
 4. On each other PC, install MedStore, choose **Connect to a MedStore server**, and type that address.
 
 The main PC must be on, with MedStore open, while the others work. Its data is in `%LOCALAPPDATA%\MedStore\local`.
-To back it up, copy that folder to a USB stick or another PC while MedStore is closed.
+
+**Backups and moving to another PC:**
+
+- Updates never delete data. A safety copy is saved automatically before every update and once a day
+  (the last 7 are kept in `%LOCALAPPDATA%\MedStore\local\backups`).
+- **Settings → Backup & move data → Back up now** saves everything (stock, bills, purchases, hospitals,
+  users, bill photos) in one `.zip` file. Keep a copy on a USB stick or Google Drive.
+- To move the shop to another PC or laptop: make a backup, install MedStore on the new PC, choose
+  **This PC only**, click **Moving from another PC? Restore a backup instead…** and pick the file.
+  Sign in with the same user IDs and passwords as before.
 
 ### B. With a server
 

@@ -77,11 +77,38 @@ public class BillLookupController {
 
         // Barcode scanner support: if the typed text is all digits, auto-select
         // Invoice No radio so scanning a bill barcode goes straight to that bill.
+        // (Phone stays chosen once picked: phone numbers are digits too.)
         searchField.textProperty().addListener((obs, oldVal, newVal) -> {
-            if (newVal != null && newVal.matches("\\d+")) {
+            if (newVal != null && newVal.matches("\\d+") && radioName.isSelected()) {
                 radioInvoice.setSelected(true);
             }
         });
+
+        // Search as you type (no need to press Search): waits a moment after the last key
+        javafx.animation.PauseTransition typing = new javafx.animation.PauseTransition(javafx.util.Duration.millis(300));
+        typing.setOnFinished(e -> {
+            String q = searchField.getText() == null ? "" : searchField.getText().trim();
+            if (q.length() >= 2) handleSearch();
+            else if (q.isEmpty()) { searchSeq.incrementAndGet(); bills.clear(); items.clear(); clearDetail(); statusLabel.setText(""); }
+        });
+        searchField.textProperty().addListener((o, a, b) -> typing.playFromStart());
+        for (RadioButton r : new RadioButton[] { radioInvoice, radioPhone, radioName }) {
+            r.selectedProperty().addListener((o, was, on) -> { if (on) typing.playFromStart(); });
+        }
+    }
+
+    private final java.util.concurrent.atomic.AtomicLong searchSeq = new java.util.concurrent.atomic.AtomicLong();
+
+    /** Names that start with the typed text first, the rest after (each group keeps its order). */
+    static List<Bill> nameStartsFirst(List<Bill> found, String query) {
+        String q = query.trim().toLowerCase(java.util.Locale.ROOT);
+        List<Bill> starts = new ArrayList<>(), rest = new ArrayList<>();
+        for (Bill b : found) {
+            String n = b.getCustomerName() == null ? "" : b.getCustomerName().trim().toLowerCase(java.util.Locale.ROOT);
+            (n.startsWith(q) ? starts : rest).add(b);
+        }
+        starts.addAll(rest);
+        return starts;
     }
 
     // ── Table setup ──────────────────────────────────────────────────────────────
@@ -128,24 +155,32 @@ public class BillLookupController {
         }
 
         statusLabel.setText("Searching…");
-        bills.clear();
-        items.clear();
-        clearDetail();
+        long mine = searchSeq.incrementAndGet();
+        boolean byInvoice = radioInvoice.isSelected(), byPhone = radioPhone.isSelected();
 
         new Thread(() -> {
             try {
                 List<Bill> results = new ArrayList<>();
-                if (radioInvoice.isSelected()) {
-                    Optional<Bill> b = billDAO.findByInvoiceStandalone(query);
-                    b.ifPresent(results::add);
-                } else if (radioPhone.isSelected()) {
+                if (byInvoice) {
+                    try {
+                        results = new ArrayList<>(billDAO.findByInvoicePrefix(query));   // invoices starting with the text
+                    } catch (Exception older) {                                         // a server without it: exact match
+                        Optional<Bill> b = billDAO.findByInvoiceStandalone(query);
+                        b.ifPresent(results::add);
+                    }
+                    // the exact invoice first
+                    results.sort(java.util.Comparator.comparing((Bill b) -> !query.equalsIgnoreCase(b.getInvoiceNumber())));
+                } else if (byPhone) {
                     results = billDAO.findByCustomerPhone(query);
                 } else {
-                    results = billDAO.findByCustomerName(query);
+                    results = nameStartsFirst(billDAO.findByCustomerName(query), query);
                 }
 
                 final List<Bill> found = results;
                 Platform.runLater(() -> {
+                    if (mine != searchSeq.get()) return;   // a newer search is on its way
+                    items.clear();
+                    clearDetail();
                     bills.setAll(found);
                     if (found.isEmpty()) {
                         statusLabel.setText("No bills found for: " + query);

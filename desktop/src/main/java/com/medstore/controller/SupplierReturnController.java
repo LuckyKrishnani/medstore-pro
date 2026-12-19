@@ -51,7 +51,7 @@ public class SupplierReturnController {
 
     // ── Medicine search & items ───────────────────────────────────────────────
     @FXML private TextField         medicineSearchField;
-    @FXML private ListView<String>  medicineSuggestions;
+    private com.medstore.util.MedicineSearchBox medSearch;
     @FXML private TextField         qtyField;
     @FXML private TextField         purchasePriceField;
 
@@ -67,10 +67,8 @@ public class SupplierReturnController {
     // ── State ─────────────────────────────────────────────────────────────────
     private final ObservableList<SupplierReturn>     history     = FXCollections.observableArrayList();
     private final ObservableList<SupplierReturnItem> returnItems = FXCollections.observableArrayList();
-    private final List<Medicine>                     medCache    = new ArrayList<>();
     private final List<Supplier>                     supCache    = new ArrayList<>();
     private Medicine selectedMedicine;
-    private boolean  suppressSearch = false;
 
     private final SupplierReturnDAO supReturnDAO = new SupplierReturnDAO();
     private final SupplierDAO       supplierDAO  = new SupplierDAO();
@@ -174,48 +172,20 @@ public class SupplierReturnController {
     // ── Medicine search ───────────────────────────────────────────────────────
 
     private void setupMedicineSearch() {
-        medicineSearchField.textProperty().addListener((obs, old, val) -> {
-            if (suppressSearch) return;
-            if (val != null && val.length() >= 2) {
-                new Thread(() -> {
-                    try {
-                        List<Medicine> list = medicineDAO.search(val);
-                        Platform.runLater(() -> {
-                            medCache.clear(); medCache.addAll(list);
-                            medicineSuggestions.setItems(FXCollections.observableArrayList(
-                                list.stream().map(m -> m.getName()
-                                    + "  [" + (m.getBatchNumber() != null ? m.getBatchNumber() : "") + "]"
-                                    + "  Stock:" + m.getStockQuantity()
-                                    + "  PurRs." + (m.getPurchasePrice() != null
-                                        ? m.getPurchasePrice().toPlainString() : "0"))
-                                .toList()));
-                            medicineSuggestions.setVisible(!list.isEmpty());
-                            medicineSuggestions.setManaged(!list.isEmpty());
-                        });
-                    } catch (Exception e) { log.error("Med search error", e); }
-                }, "sup-ret-med-search").start();
-            } else {
-                medicineSuggestions.setVisible(false);
-                medicineSuggestions.setManaged(false);
-            }
-        });
-        medicineSuggestions.setOnMouseClicked(e -> selectMedicine());
+        // One search bar, as on Quotation: matches drop down under it (↓ ↑ Enter)
+        medSearch = com.medstore.util.MedicineSearchBox.attach(medicineSearchField, term -> {
+            try { return medicineDAO.search(term); } catch (Exception e) { throw new RuntimeException(e); }
+        }, this::selectMedicine).text(m -> m.getName()
+                + (m.getManufacturer() != null && !m.getManufacturer().isBlank() ? "  [" + m.getManufacturer() + "]" : "")
+                + "  |  Stock: " + (m.getStockQuantity() != null ? m.stockText() : "0")
+                + "  |  TP Rs." + (m.getPurchasePrice() != null ? m.getPurchasePrice().toPlainString() : "0"));
     }
 
-    private void selectMedicine() {
-        int idx = medicineSuggestions.getSelectionModel().getSelectedIndex();
-        if (idx >= 0 && idx < medCache.size()) {
-            selectedMedicine = medCache.get(idx);
-            suppressSearch = true;
-            medicineSearchField.setText(selectedMedicine.getName());
-            suppressSearch = false;
-            purchasePriceField.setText(selectedMedicine.getPurchasePrice() != null
-                ? selectedMedicine.getPurchasePrice().toPlainString() : "0");
-            medicineSuggestions.getItems().clear();
-            medicineSuggestions.setVisible(false);
-            medicineSuggestions.setManaged(false);
-            qtyField.requestFocus();
-        }
+    private void selectMedicine(Medicine m) {
+        selectedMedicine = m;
+        medSearch.setTextQuietly(m.getName());
+        purchasePriceField.setText(m.getPurchasePrice() != null ? m.getPurchasePrice().toPlainString() : "0");
+        qtyField.requestFocus();
     }
 
     // ── Add / Remove items ────────────────────────────────────────────────────
@@ -272,12 +242,7 @@ public class SupplierReturnController {
 
         // Reset medicine search
         selectedMedicine = null;
-        suppressSearch = true;
-        medicineSearchField.clear();
-        suppressSearch = false;
-        medicineSuggestions.getItems().clear();
-        medicineSuggestions.setVisible(false);
-        medicineSuggestions.setManaged(false);
+        medSearch.clear();
         qtyField.setText("1");
         purchasePriceField.setText("0");
     }
@@ -453,12 +418,7 @@ public class SupplierReturnController {
         purchaseRefField.clear();
         refundMethodCombo.setValue("CREDIT");
         reasonArea.clear();
-        suppressSearch = true;
-        medicineSearchField.clear();
-        suppressSearch = false;
-        medicineSuggestions.getItems().clear();
-        medicineSuggestions.setVisible(false);
-        medicineSuggestions.setManaged(false);
+        medSearch.clear();
         qtyField.setText("1");
         purchasePriceField.setText("0");
         returnItems.clear();

@@ -34,9 +34,6 @@
             </HBox>
 
             <!-- ── Search results dropdown (same pattern as billing.fxml) ── -->
-            <ListView fx:id="searchResultList" prefHeight="90"
-                      managed="false" visible="false"
-                      styleClass="search-list"/>
 
             <!-- ── Add-item bar ── -->
             <HBox styleClass="bg-surface, pad-10-14-10-14, bgr-10, bd-border, bw-1, bdr-10" spacing="8" alignment="CENTER_LEFT">

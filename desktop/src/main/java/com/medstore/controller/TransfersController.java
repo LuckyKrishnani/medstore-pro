@@ -41,7 +41,8 @@ public class TransfersController {
     // new transfer
     private final ComboBox<Branch> toCombo = new ComboBox<>();
     private final TextField searchField = new TextField();
-    private final ListView<Medicine> results = new ListView<>();
+    private com.medstore.util.MedicineSearchBox medSearch;
+    private Medicine picked;
     private final TextField qtyField = new TextField("1");
     private final ComboBox<String> unitBox = new ComboBox<>(javafx.collections.FXCollections.observableArrayList("Packs", "Strips"));
     private final TableView<Line> lines = new TableView<>();
@@ -78,20 +79,24 @@ public class TransfersController {
         toCombo.setPromptText("Send to branch");
         toCombo.setPrefWidth(260);
 
-        searchField.setPromptText("Search medicine (name / barcode)");
-        searchField.textProperty().addListener((o, a, v) -> search(v));
-        results.setPrefHeight(160);
-        results.setCellFactory(lv -> new ListCell<>() {
-            @Override protected void updateItem(Medicine m, boolean empty) {
-                super.updateItem(m, empty);
-                setText(empty || m == null ? null : m.getName() + "   |  sellable: "
-                        + Tables.text(m.getSellableQuantity() != null ? m.getSellableQuantity() : m.getStockQuantity()));
-            }
+        // One search bar, as on Quotation: matches drop down under it (↓ ↑ Enter), Enter in Qty adds
+        searchField.setPromptText("Search medicine — type name, generic or company (↓ ↑ Enter)");
+        medSearch = com.medstore.util.MedicineSearchBox.attach(searchField, term -> {
+            try { return medicineDAO.search(term); } catch (Exception e) { throw new RuntimeException(e); }
+        }, m -> {
+            picked = m;
+            medSearch.setTextQuietly(m.getName());
+            qtyField.requestFocus();
+            qtyField.selectAll();
+        }).text(m -> m.getName() + "   |  sellable: "
+                + Tables.text(m.getSellableQuantity() != null ? m.getSellableQuantity() : m.getStockQuantity()));
+        searchField.textProperty().addListener((o, a, v) -> {
+            if (picked != null && (v == null || !v.equals(picked.getName()))) picked = null;
         });
         qtyField.setPrefWidth(70);
+        qtyField.setOnAction(e -> addLine());
         Button add = new Button("Add");
         add.setOnAction(e -> addLine());
-        results.setOnMouseClicked(e -> { if (e.getClickCount() == 2) addLine(); });
 
         Tables.col(lines, "Medicine", 320, l -> l.medicine().getName());
         Tables.col(lines, "Quantity", 120, Line::text);
@@ -107,7 +112,7 @@ public class TransfersController {
         unitBox.setValue("Packs");
         HBox pick = new HBox(8, new Label("Qty:"), qtyField, unitBox, add);
         pick.setAlignment(Pos.CENTER_LEFT);
-        VBox left = new VBox(8, toCombo, searchField, results, pick);
+        VBox left = new VBox(8, toCombo, searchField, pick);
         left.setPrefWidth(380);
         VBox right = new VBox(8, lines, new HBox(8, remove), notesField, dispatch);
         VBox.setVgrow(lines, Priority.ALWAYS);
@@ -117,21 +122,9 @@ public class TransfersController {
         return box;
     }
 
-    private void search(String term) {
-        if (term == null || term.trim().length() < 2) { results.getItems().clear(); return; }
-        new Thread(() -> {
-            try {
-                List<Medicine> found = medicineDAO.search(term.trim());
-                Platform.runLater(() -> {
-                    if (term.equals(searchField.getText())) results.getItems().setAll(found);
-                });
-            } catch (Exception ignored) { }
-        }, "transfer-search").start();
-    }
-
     private void addLine() {
-        Medicine m = results.getSelectionModel().getSelectedItem();
-        if (m == null) { AlertUtil.warn("Medicine", "Select a medicine from the list."); return; }
+        Medicine m = picked;
+        if (m == null) { AlertUtil.warn("Medicine", "Search and pick a medicine first."); return; }
         BigDecimal q;
         try { q = new BigDecimal(qtyField.getText().trim()); }
         catch (NumberFormatException e) { AlertUtil.warn("Quantity", "Enter a number."); return; }
@@ -139,7 +132,8 @@ public class TransfersController {
         if (!com.medstore.model.SaleUnits.isWholePositive(q)) { AlertUtil.warn("Quantity", "Send whole " + (strip ? "strips" : "packs") + " only."); return; }
         if (strip && m.perPack() <= 1) { AlertUtil.warn("Quantity", m.getName() + " is moved by the pack only."); return; }
         lines.getItems().add(new Line(m, q, strip ? com.medstore.model.SaleUnits.STRIP : com.medstore.model.SaleUnits.PACK));
-        searchField.clear();
+        picked = null;
+        medSearch.clear();
         qtyField.setText("1");
         searchField.requestFocus();
     }

@@ -40,6 +40,8 @@ public class SettingsController {
     @FXML private javafx.scene.layout.VBox localBox;
     @FXML private Label     localInfoLabel;
     @FXML private javafx.scene.control.CheckBox localShareCheck;
+    @FXML private javafx.scene.layout.VBox backupBox;
+    @FXML private Label     backupInfoLabel;
 
     // ── Printer (local to this PC) ────────────────────────────────────────────
     @FXML private CheckBox         printEnabledCheck;
@@ -416,6 +418,118 @@ public class SettingsController {
                                               + String.join("  or  ", addrs)
                                               + "\nThis PC must be on, with MedStore open, while they work.")
                          : "Only this PC can use it. Tick the box below to let the other PCs in this shop connect."));
+        // Backup / restore: the Branch Head (owner) only
+        boolean owner = SessionManager.can(com.medstore.model.Permission.SETTINGS_STORE);
+        backupBox.setVisible(owner);
+        backupBox.setManaged(owner);
+        showBackupInfo();
+    }
+
+    private void showBackupInfo() {
+        String last = "none yet";
+        try {
+            var autos = com.medstore.local.LocalBackup.autoBackups();
+            if (!autos.isEmpty()) {
+                var t = java.nio.file.Files.getLastModifiedTime(autos.get(0)).toInstant()
+                        .atZone(java.time.ZoneId.systemDefault()).toLocalDateTime();
+                last = t.format(java.time.format.DateTimeFormatter.ofPattern("dd MMM yyyy, hh:mm a"));
+            }
+        } catch (Exception ignored) { }
+        backupInfoLabel.setText("Updates never delete your data. A safety copy is saved automatically before every update "
+                + "and once a day (the last " + com.medstore.local.LocalBackup.KEEP_AUTO + " are kept). Last automatic copy: " + last + ".\n"
+                + "To move this shop to another PC or laptop: Back up now, copy the file (USB / Google Drive), install MedStore "
+                + "there, choose \"This PC only\" and then \"Restore a backup\".");
+    }
+
+    @FXML
+    private void handleBackupNow() {
+        javafx.stage.FileChooser fc = new javafx.stage.FileChooser();
+        fc.setTitle("Save MedStore backup");
+        fc.setInitialFileName(com.medstore.local.LocalBackup.suggestedName());
+        fc.getExtensionFilters().add(new javafx.stage.FileChooser.ExtensionFilter("MedStore backup (*.zip)", "*.zip"));
+        java.io.File docs = new java.io.File(System.getProperty("user.home"), "Documents");
+        if (docs.isDirectory()) fc.setInitialDirectory(docs);
+        java.io.File f = fc.showSaveDialog(backupBox.getScene().getWindow());
+        if (f == null) return;
+        if (!AlertUtil.confirm("Back up now", "MedStore pauses for a few seconds while the backup is saved. "
+                + "Finish any bill you are making first.\n\nContinue?")) return;
+        runBusy("Backup", status -> {
+            com.medstore.local.LocalServer.backupNow(f.toPath(), status);
+            return "Backup saved:\n" + f + "\n(" + (java.nio.file.Files.size(f.toPath()) / (1024 * 1024)) + " MB)\n\n"
+                    + "Keep a copy off this PC too (USB or Google Drive).";
+        }, false);
+    }
+
+    @FXML
+    private void handleRestore() {
+        javafx.stage.FileChooser fc = new javafx.stage.FileChooser();
+        fc.setTitle("Choose a MedStore backup");
+        fc.getExtensionFilters().add(new javafx.stage.FileChooser.ExtensionFilter("MedStore backup (*.zip)", "*.zip"));
+        java.io.File f = fc.showOpenDialog(backupBox.getScene().getWindow());
+        if (f == null) return;
+        java.util.Properties info;
+        try { info = com.medstore.local.LocalBackup.describe(f.toPath()); }
+        catch (Exception e) { AlertUtil.error("Restore", e.getMessage()); return; }
+        if (!AlertUtil.confirm("Restore from a backup",
+                "Backup of \"" + info.getProperty("branch.name", "?") + "\", made " + info.getProperty("created", "?").replace('T', ' ')
+                + " (MedStore " + info.getProperty("app.version", "?") + ").\n\n"
+                + "ALL data on this PC will be replaced by this backup. The data that is here now is saved first "
+                + "in the backups folder, so this can be undone.\n\nMedStore closes when it is done; open it again and log in "
+                + "with the user IDs and passwords of the backup.\n\nRestore now?")) return;
+        runBusy("Restore", status -> {
+            com.medstore.local.LocalServer.restoreAndStop(f.toPath(), status);
+            return "The backup is restored. MedStore will close now — open it again.";
+        }, true);
+    }
+
+    @FXML
+    private void handleOpenBackups() {
+        try {
+            java.nio.file.Path dir = com.medstore.local.LocalBackup.backupsDir();
+            java.nio.file.Files.createDirectories(dir);
+            new ProcessBuilder("explorer.exe", dir.toString()).start();
+        } catch (Exception e) {
+            AlertUtil.info("Backups folder", com.medstore.local.LocalBackup.backupsDir().toString());
+        }
+    }
+
+    interface BusyJob { String run(java.util.function.Consumer<String> status) throws Exception; }
+
+    /** Runs a backup / restore off the screen thread with a small "please wait" window. */
+    private void runBusy(String title, BusyJob job, boolean exitAfter) {
+        javafx.stage.Stage busy = new javafx.stage.Stage();
+        busy.initOwner(backupBox.getScene().getWindow());
+        busy.initModality(javafx.stage.Modality.APPLICATION_MODAL);
+        busy.setTitle(title);
+        Label msg = new Label("Please wait …");
+        msg.setWrapText(true);
+        javafx.scene.layout.VBox box = new javafx.scene.layout.VBox(14, new javafx.scene.control.ProgressIndicator(), msg);
+        box.setAlignment(javafx.geometry.Pos.CENTER);
+        box.setStyle("-fx-padding: 24;");
+        busy.setScene(new javafx.scene.Scene(box, 380, 180));
+        busy.setOnCloseRequest(javafx.event.Event::consume);
+        busy.show();
+        Thread t = new Thread(() -> {
+            try {
+                String done = job.run(s -> Platform.runLater(() -> msg.setText(s)));
+                Platform.runLater(() -> {
+                    busy.close();
+                    AlertUtil.info(title, done);
+                    showBackupInfo();
+                    if (exitAfter) { Platform.exit(); System.exit(0); }
+                });
+            } catch (Exception e) {
+                log.error(title + " failed", e);
+                Platform.runLater(() -> {
+                    busy.close();
+                    AlertUtil.error(title, e.getMessage()
+                            + (exitAfter ? "\n\nMedStore will close; open it again." : ""));
+                    if (exitAfter) { Platform.exit(); System.exit(0); }
+                });
+            }
+        }, "backup-" + title.toLowerCase());
+        t.setDaemon(true);
+        t.start();
     }
 
     @FXML

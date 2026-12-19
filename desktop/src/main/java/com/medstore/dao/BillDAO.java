@@ -49,6 +49,14 @@ public class BillDAO {
         }
     }
 
+    public java.util.List<com.medstore.model.Bill> findByInvoicePrefix(java.lang.String prefix) throws java.sql.SQLException {
+        try {
+            return Remote.<java.util.List<com.medstore.model.Bill>>call("BillDAO", "findByInvoicePrefix", new TypeToken<java.util.List<com.medstore.model.Bill>>(){}.getType(), prefix);
+        } catch (RemoteError e) {
+            throw e.asSqlException();
+        }
+    }
+
     public java.util.Optional<com.medstore.model.Bill> findByInvoiceStandalone(java.lang.String invoiceNumber) throws java.sql.SQLException {
         try {
             return java.util.Optional.ofNullable(Remote.<com.medstore.model.Bill>call("BillDAO", "findByInvoiceStandalone", new TypeToken<com.medstore.model.Bill>(){}.getType(), invoiceNumber));

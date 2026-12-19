@@ -17,7 +17,7 @@
                 <Label styleClass="screen-header-icon, text-2xl"><graphic><FontIcon iconLiteral="mdi2r-receipt"/></graphic></Label>
                 <VBox spacing="2">
                     <Label text="POS Billing" styleClass="screen-header-title"/>
-                    <Label text="Fast checkout — search on the left, add items on the right"
+                    <Label text="Fast checkout — search a medicine on top, add it to the bill"
                            styleClass="screen-header-sub"/>
                 </VBox>
                 <Region HBox.hgrow="ALWAYS"/>
@@ -45,59 +45,35 @@
          MAIN CONTENT — SplitPane
          ══════════════════════════════════════════════════════════════════ -->
     <center>
-        <SplitPane dividerPositions="0.30" styleClass="split-pane">
-
-            <!-- ════ LEFT: Medicine Search Browser ════ -->
-            <VBox styleClass="bg-app, pad-10-8-10-8, bd-border, bw-0-1-0-0" spacing="6">
-
-                <!-- PRIMARY: Text search at the very top -->
-                <TextField fx:id="searchField"
-                           promptText="Search by name, generic, company…"
-                           styleClass="input-field, billing-search, text-md, prefh-36"/>
-
-                <!-- Barcode scan row -->
-                <HBox styleClass="bg-success-soft, pad-5-8-5-8, bgr-6, bd-success, bw-1, bdr-6" spacing="6" alignment="CENTER_LEFT">
-                    <Label styleClass="text-md"><graphic><FontIcon iconLiteral="mdi2b-barcode-scan"/></graphic></Label>
-                    <TextField fx:id="barcodeField"
-                               promptText="Scan barcode → Enter"
-                               onAction="#handleBarcodeEnter"
-                               HBox.hgrow="ALWAYS" styleClass="input-field, billing-barcode, text-sm, bg-transparent, bw-0"/>
-                </HBox>
-
-                <!-- Company / Distributor filters — compact -->
-                <HBox spacing="4">
-                    <ComboBox fx:id="companyFilterCombo"
-                              promptText="Company"
-                              HBox.hgrow="ALWAYS" maxWidth="Infinity"
-                              styleClass="combo-box-base, text-sm"
-                             />
-                    <ComboBox fx:id="distFilterCombo"
-                              promptText="Distributor"
-                              HBox.hgrow="ALWAYS" maxWidth="Infinity"
-                              styleClass="combo-box-base, text-sm"
-                             />
-                    <Button onAction="#clearFilters"
-                            styleClass="quick-btn, text-sm, pad-4-8-4-8"><graphic><FontIcon iconLiteral="mdi2c-close"/></graphic></Button>
-                </HBox>
-
-                <!-- Results list — fills remaining space -->
-                <ListView fx:id="searchResultList" VBox.vgrow="ALWAYS"
-                          styleClass="search-list, bd-border, bw-1, bgr-8, bdr-8">
-                    <placeholder>
-                        <Label styleClass="text-muted, text-sm" text="Type above to search medicines"
-                              />
-                    </placeholder>
-                </ListView>
-
-                <Button text="Shortcuts" onAction="#handleShowShortcuts"
-                        styleClass="btn-secondary, text-sm, pad-4-10-4-10" maxWidth="Infinity"><graphic><FontIcon iconLiteral="mdi2k-keyboard-outline"/></graphic></Button>
-            </VBox>
-
-            <!-- ════ RIGHT: Cart + Payment ════ -->
+            <!-- ════ Cart + Payment (the medicine search is one bar on top, as on Quotation) ════ -->
             <HBox styleClass="bg-app" spacing="0">
 
-                <!-- ── CENTER: Add Item + Cart ── -->
+                <!-- ── CENTER: Search + Add Item + Cart ── -->
                 <VBox styleClass="bg-app, pad-10-10-10-12" spacing="8" HBox.hgrow="ALWAYS">
+
+                    <!-- One search bar: matches drop down under it (↓ ↑ Enter). Barcode box and filters beside it. -->
+                    <HBox spacing="6" alignment="CENTER_LEFT">
+                        <TextField fx:id="searchField"
+                                   promptText="Search medicine — type name, generic or company (↓ ↑ Enter)"
+                                   HBox.hgrow="ALWAYS"
+                                   styleClass="input-field, billing-search, text-md, prefh-36"/>
+                        <HBox styleClass="bg-success-soft, pad-5-8-5-8, bgr-6, bd-success, bw-1, bdr-6" spacing="6" alignment="CENTER_LEFT">
+                            <Label styleClass="text-md"><graphic><FontIcon iconLiteral="mdi2b-barcode-scan"/></graphic></Label>
+                            <TextField fx:id="barcodeField"
+                                       promptText="Scan barcode → Enter"
+                                       onAction="#handleBarcodeEnter" prefWidth="150"
+                                       styleClass="input-field, billing-barcode, text-sm, bg-transparent, bw-0"/>
+                        </HBox>
+                        <ComboBox fx:id="companyFilterCombo" promptText="Company" prefWidth="130"
+                                  styleClass="combo-box-base, text-sm"/>
+                        <ComboBox fx:id="distFilterCombo" promptText="Distributor" prefWidth="130"
+                                  styleClass="combo-box-base, text-sm"/>
+                        <Button onAction="#clearFilters"
+                                styleClass="quick-btn, text-sm, pad-4-8-4-8"><graphic><FontIcon iconLiteral="mdi2c-close"/></graphic></Button>
+                        <Button onAction="#handleShowShortcuts"
+                                styleClass="btn-secondary, text-sm, pad-4-10-4-10"><graphic><FontIcon iconLiteral="mdi2k-keyboard-outline"/></graphic>
+                            <tooltip><Tooltip text="Keyboard shortcuts"/></tooltip></Button>
+                    </HBox>
 
                     <!-- Selected medicine info strip -->
                     <HBox fx:id="medInfoBox" styleClass="med-info-strip"
@@ -178,7 +154,7 @@
                             <TableColumn fx:id="colTotal" text="Line Total"  prefWidth="110"/>
                         </columns>
                         <placeholder>
-                            <Label styleClass="text-muted, text-md" text="No items yet — search on the left and click a medicine"
+                            <Label styleClass="text-muted, text-md" text="No items yet — search a medicine above (↓ ↑ Enter)"
                                   />
                         </placeholder>
                     </TableView>
@@ -291,7 +267,6 @@
 
             </HBox>
 
-        </SplitPane>
     </center>
 
 </BorderPane>
