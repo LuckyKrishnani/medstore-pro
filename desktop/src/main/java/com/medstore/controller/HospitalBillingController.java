@@ -143,6 +143,14 @@ public class HospitalBillingController {
         if (pendingQuotation != null) Platform.runLater(this::applyPendingQuotation);
 
         loadCustomersAsync();
+        // Hospitals added on the Hospital Customers screen (or another PC) appear without logging out
+        com.medstore.util.ScreenRefresh.whenShownAgain(customerCombo, this::loadCustomersAsync);
+        com.medstore.util.ScreenRefresh.onOpen(customerCombo, this::loadCustomersAsync);
+        // Medicine search like Quotation: results as you type (names that start with the text first),
+        // Down / Up pick a line while you keep typing, Enter takes it (the first when none is picked)
+        medSearchField.textProperty().addListener((o, a, b) -> handleMedSearch());
+        com.medstore.util.SearchKeys.attach(medSearchField, medResultList, this::handleMedSelect);
+        medResultList.setOnKeyPressed(e -> { if (e.getCode() == javafx.scene.input.KeyCode.ENTER) { handleMedSelect(); e.consume(); } });
 
         medResultList.setCellFactory(lv -> new ListCell<>() {
             @Override protected void updateItem(Medicine m, boolean empty) {
@@ -161,14 +169,20 @@ public class HospitalBillingController {
 
     // ── Left panel handlers ───────────────────────────────────────────────────
 
+    private long medSearchSeq;   // only the newest search fills the list
+
     @FXML
     private void handleMedSearch() {
         String q = medSearchField.getText().trim();
+        long seq = ++medSearchSeq;
         if (q.length() < 2) { medResultList.getItems().clear(); return; }
         new Thread(() -> {
             try {
                 List<Medicine> results = medDAO.search(q);
-                Platform.runLater(() -> medResultList.setItems(FXCollections.observableArrayList(results)));
+                Platform.runLater(() -> {
+                    if (seq != medSearchSeq) return;          // a newer search is on its way
+                    medResultList.setItems(FXCollections.observableArrayList(results));
+                });
             } catch (Exception e) { log.error("Med search failed", e); }
         }, "hosp-med-search").start();
     }
@@ -210,7 +224,7 @@ public class HospitalBillingController {
     /** Loads the medicine's batches; the first one that is not expired (FEFO) is pre-selected. */
     private void loadBatches(Medicine m) {
         batchCombo.getItems().clear();
-        batchCombo.setValue(null);
+        batchCombo.setValue(null); batchCombo.getEditor().clear();
         batchCombo.setPromptText("Loading batches…");
         long id = m.getId();
         new Thread(() -> {
@@ -221,7 +235,7 @@ public class HospitalBillingController {
                     batchCombo.getItems().setAll(list);
                     MedicineBatch first = list.stream().filter(b -> !b.isExpired()).findFirst().orElse(null);
                     batchCombo.setValue(first);
-                    batchCombo.setPromptText(list.isEmpty() ? "No stock" : first == null ? "All batches expired" : "Batch");
+                    batchCombo.setPromptText(list.isEmpty() ? "No stock: type a batch or leave empty" : first == null ? "All batches expired: type a batch or leave empty" : "Batch (optional)");
                 });
             } catch (Exception e) { log.error("Batch load failed", e); }
         }, "hosp-batches").start();
@@ -246,6 +260,18 @@ public class HospitalBillingController {
         };
         batchCombo.setCellFactory(cells);
         batchCombo.setButtonCell(cells.call(null));
+        // Batch is optional: pick one from stock, type a batch number, or leave it empty
+        batchCombo.setEditable(true);
+        batchCombo.setPromptText("Batch (optional)");
+        batchCombo.setConverter(new javafx.util.StringConverter<>() {
+            @Override public String toString(MedicineBatch b) { return b == null || b.getBatchNumber() == null ? "" : b.getBatchNumber(); }
+            @Override public MedicineBatch fromString(String s) {
+                if (s == null || s.isBlank()) return null;
+                for (MedicineBatch b : batchCombo.getItems())
+                    if (b.getBatchNumber() != null && b.getBatchNumber().trim().equalsIgnoreCase(s.trim())) return b;
+                return null;
+            }
+        });
         batchCombo.valueProperty().addListener((o, a, b) -> {
             if (b != null) expDateField.setText(BatchRules.formatMonthYear(b.getExpiryDate()));
             if (b != null && b.isExpired()) batchCombo.setValue(a);   // expired batches cannot be chosen
@@ -271,9 +297,37 @@ public class HospitalBillingController {
         item.setDescription(desc);
         item.setPakSize(pakSizeField.getText().trim());
         item.setMfgComp(mfgCompField.getText().trim());
-        MedicineBatch batch = selectedMedicine != null ? batchCombo.getValue() : null;
+        // Batch is optional: a batch from stock is checked and taken from; an empty box takes stock
+        // first-expiry-first; a medicine without stock (or a batch number not in stock) is still
+        // supplied, without taking stock.
+        String typedBatch = batchCombo.getEditor() != null && batchCombo.getEditor().getText() != null
+                ? batchCombo.getEditor().getText().trim() : "";
+        MedicineBatch batch = null;
+        boolean withoutStock = false;
         if (selectedMedicine != null) {
-            if (batch == null) { AlertUtil.warn("Batch", "Choose the batch being supplied (no unexpired stock?)."); return; }
+            for (MedicineBatch b : batchCombo.getItems()) {
+                String no = b.getBatchNumber() == null ? "" : b.getBatchNumber().trim();
+                if (!typedBatch.isEmpty() && no.equalsIgnoreCase(typedBatch)) { batch = b; break; }
+            }
+            if (batch == null && typedBatch.isEmpty()) {
+                long stripsInStock = 0;
+                for (MedicineBatch b : batchCombo.getItems()) if (!b.isExpired()) stripsInStock += SaleUnits.wholeStrips(b.getQuantity(), per);
+                long wanted = strip ? qty.longValue() : qty.longValue() * per;
+                withoutStock = stripsInStock < wanted;
+            } else if (batch == null) {
+                withoutStock = true;
+            }
+        }
+        if (selectedMedicine != null && batch == null) {
+            item.setBatchNo(typedBatch);
+            item.setSaleUnit(strip ? SaleUnits.STRIP : SaleUnits.PACK);
+            if (strip) item.setPakSize("1 strip");
+            if (withoutStock) {
+                com.medstore.util.Toast.info(itemsTable, desc + ": added without taking stock"
+                        + (typedBatch.isEmpty() ? " (not enough in stock)." : " (batch " + typedBatch + " is not in stock)."));
+            }
+        }
+        if (selectedMedicine != null && batch != null) {
             if (batch.isExpired()) { AlertUtil.warn("Expired", "Batch " + batch.getBatchNumber() + " has expired and cannot be supplied."); return; }
             // Strips of this batch already on the invoice
             long usedStrips = 0;
@@ -306,7 +360,7 @@ public class HospitalBillingController {
         item.setExpDate(expDateField.getText().trim());
         item.setQty(qty);
         item.setRate(rate);
-        if (selectedMedicine != null) item.setMedicineId(selectedMedicine.getId());
+        if (selectedMedicine != null && !withoutStock) item.setMedicineId(selectedMedicine.getId());   // no link = no stock taken
 
         items.add(item);
         refreshTotals();
@@ -461,12 +515,25 @@ public class HospitalBillingController {
         });
     }
 
+    private static boolean sameCustomers(List<HospitalCustomer> a, List<HospitalCustomer> b) {
+        if (a == null || b == null || a.size() != b.size()) return false;
+        for (int i = 0; i < a.size(); i++) {
+            if (a.get(i).getId() != b.get(i).getId()
+                    || !java.util.Objects.equals(a.get(i).getName(), b.get(i).getName())) return false;
+        }
+        return true;
+    }
+
     private void loadCustomersAsync() {
         new Thread(() -> {
             try {
                 List<HospitalCustomer> list = custDAO.findAll();
                 Platform.runLater(() -> {
+                    if (sameCustomers(customerCombo.getItems(), list)) return;   // nothing new
+                    HospitalCustomer chosen = customerCombo.getValue();
                     customerCombo.setItems(FXCollections.observableArrayList(list));
+                    if (chosen != null) list.stream().filter(h -> h.getId() == chosen.getId()).findFirst()
+                            .ifPresent(customerCombo::setValue);
                     customerCombo.setConverter(new javafx.util.StringConverter<>() {
                         public String toString(HospitalCustomer c) { return c == null ? "" : c.getName(); }
                         public HospitalCustomer fromString(String s) { return null; }
@@ -480,7 +547,7 @@ public class HospitalBillingController {
     private void clearItemForm() {
         selectedMedicine = null;
         descField.clear(); pakSizeField.clear(); mfgCompField.clear();
-        batchCombo.getItems().clear(); batchCombo.setValue(null); mfgDateField.clear(); expDateField.clear();
+        batchCombo.getItems().clear(); batchCombo.setValue(null); batchCombo.getEditor().clear(); mfgDateField.clear(); expDateField.clear();
         qtyField.clear(); rateField.clear(); unitCombo.getItems().clear();
         medResultList.getItems().clear();
         medSearchField.clear();

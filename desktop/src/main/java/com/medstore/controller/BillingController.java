@@ -54,6 +54,7 @@ public class BillingController {
     // ── Company / Distributor filters ───────────────────────────────────────────
     @FXML private ComboBox<String>   companyFilterCombo;
     @FXML private ComboBox<Supplier> distFilterCombo;
+    private boolean companyListener, distListener;   // filter listeners are added once, though the lists reload
 
     // ── Medicine info strip ─────────────────────────────────────────────────────
     @FXML private HBox   medInfoBox;
@@ -161,6 +162,10 @@ public class BillingController {
         setupEnterNavigation();
         loadCompanyFilter();
         loadDistributorFilter();
+        // Companies and distributors added elsewhere appear without logging out
+        com.medstore.util.ScreenRefresh.whenShownAgain(searchField, () -> { loadCompanyFilter(); loadDistributorFilter(); });
+        com.medstore.util.ScreenRefresh.onOpen(companyFilterCombo, this::loadCompanyFilter);
+        com.medstore.util.ScreenRefresh.onOpen(distFilterCombo, this::loadDistributorFilter);
 
         // Strip / Pack toggle — mutually exclusive; whole strips or whole packs only
         ToggleGroup saleTypeGroup = new ToggleGroup();
@@ -516,6 +521,8 @@ public class BillingController {
             scheduleMedicineSearch(val != null ? val : ""));
 
         searchResultList.setPlaceholder(new javafx.scene.control.Label("Type to search medicines…"));
+        // Same keys as Quotation: keep typing, Down / Up pick a line, Enter takes it (the first when none is picked)
+        com.medstore.util.SearchKeys.attach(searchField, searchResultList, this::selectMedicine);
         searchResultList.setOnMouseClicked(e -> { if (e.getClickCount() >= 1) selectMedicine(); });
         searchResultList.setOnKeyPressed(e -> {
             if (e.getCode() == KeyCode.ENTER) { selectMedicine(); e.consume(); }
@@ -594,8 +601,14 @@ public class BillingController {
             try {
                 List<String> names = new CompanyDAO().findAllNames();
                 Platform.runLater(() -> {
+                    if (names.equals(companyFilterCombo.getItems())) return;
+                    String chosen = companyFilterCombo.getValue();
                     companyFilterCombo.getItems().setAll(names);
-                    companyFilterCombo.valueProperty().addListener((obs, o, v) -> triggerFilteredSearch());
+                    if (chosen != null && names.contains(chosen)) companyFilterCombo.setValue(chosen);
+                    if (!companyListener) {
+                        companyListener = true;
+                        companyFilterCombo.valueProperty().addListener((obs, o, v) -> triggerFilteredSearch());
+                    }
                 });
             } catch (Exception e) { log.warn("Could not load companies for filter", e); }
         }, "load-company-filter").start();
@@ -606,7 +619,11 @@ public class BillingController {
             try {
                 List<Supplier> suppliers = supplierDAO.findAll();
                 Platform.runLater(() -> {
+                    if (PurchaseController.sameSuppliers(distFilterCombo.getItems(), suppliers)) return;
+                    Supplier chosen = distFilterCombo.getValue();
                     distFilterCombo.getItems().setAll(suppliers);
+                    if (chosen != null) suppliers.stream().filter(s -> s.getId() == chosen.getId()).findFirst()
+                            .ifPresent(distFilterCombo::setValue);
                     javafx.util.Callback<javafx.scene.control.ListView<Supplier>,
                                         javafx.scene.control.ListCell<Supplier>> factory =
                         lv -> new javafx.scene.control.ListCell<>() {
@@ -619,7 +636,10 @@ public class BillingController {
                         };
                     distFilterCombo.setCellFactory(factory);
                     distFilterCombo.setButtonCell(factory.call(null));
-                    distFilterCombo.valueProperty().addListener((obs, o, v) -> triggerFilteredSearch());
+                    if (!distListener) {
+                        distListener = true;
+                        distFilterCombo.valueProperty().addListener((obs, o, v) -> triggerFilteredSearch());
+                    }
                 });
             } catch (Exception e) { log.warn("Could not load distributors for filter", e); }
         }, "load-dist-filter").start();

@@ -114,6 +114,9 @@ public class PurchaseController {
         setupItemsTable();
         loadHistory();
         loadSuppliers();
+        // Suppliers added on the Suppliers screen (or another PC) appear without logging out
+        com.medstore.util.ScreenRefresh.whenShownAgain(supplierCombo, this::loadSuppliers);
+        com.medstore.util.ScreenRefresh.onOpen(supplierCombo, this::loadSuppliers);
 
         boolean scan = com.medstore.util.SessionManager.can(com.medstore.model.Permission.PURCHASE_SCAN);
         scanBillBtn.setVisible(scan);
@@ -160,6 +163,8 @@ public class PurchaseController {
             }
         });
 
+        // Same keys as Quotation: keep typing, Down / Up pick a line, Enter takes it (the first when none is picked)
+        com.medstore.util.SearchKeys.attach(medicineSearchField, medicineSuggestions, this::selectMedicine);
         medicineSuggestions.setOnMouseClicked(e -> { if (e.getClickCount() >= 1) selectMedicine(); });
         medicineSuggestions.setOnKeyPressed(e -> {
             if (e.getCode() == javafx.scene.input.KeyCode.ENTER) { selectMedicine(); e.consume(); }
@@ -361,12 +366,26 @@ public class PurchaseController {
 
     // ── Suppliers ──────────────────────────────────────────────────────────────
 
+    /** true if both lists hold the same suppliers with the same names, in the same order. */
+    static boolean sameSuppliers(List<Supplier> a, List<Supplier> b) {
+        if (a == null || b == null || a.size() != b.size()) return false;
+        for (int i = 0; i < a.size(); i++) {
+            if (a.get(i).getId() != b.get(i).getId()
+                    || !java.util.Objects.equals(a.get(i).getName(), b.get(i).getName())) return false;
+        }
+        return true;
+    }
+
     private void loadSuppliers() {
         new Thread(() -> {
             try {
                 List<Supplier> list = supplierDAO.findAll();
                 Platform.runLater(() -> {
+                    if (sameSuppliers(supplierCombo.getItems(), list)) return;   // nothing new: keep the open list as it is
+                    Supplier chosen = supplierCombo.getValue();
                     supplierCombo.setItems(FXCollections.observableArrayList(list));
+                    if (chosen != null) list.stream().filter(s -> s.getId() == chosen.getId()).findFirst()
+                            .ifPresent(supplierCombo::setValue);
                     supplierCombo.setCellFactory(lv -> new ListCell<Supplier>() {
                         @Override protected void updateItem(Supplier s, boolean empty) {
                             super.updateItem(s, empty);

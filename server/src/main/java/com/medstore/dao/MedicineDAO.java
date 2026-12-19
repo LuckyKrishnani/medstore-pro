@@ -103,10 +103,30 @@ public class MedicineDAO {
     }
 
     public List<Medicine> search(String term) throws SQLException {
-        String q = "%" + term + "%";
+        String t = likeEscape(term == null ? "" : term.trim());
+        String q = "%" + t + "%";
+        List<Object> params = new ArrayList<>(List.of(BranchFilter.writeBranch(), q, q, q, q, q));
+        params.addAll(rankParams(t));
         return list(SQL_BASE + "WHERE m.is_active = TRUE AND m.branch_code = ?" + SQL_SEARCH_COND +
-                    " ORDER BY m.name LIMIT 50",
-                    List.of(BranchFilter.writeBranch(), q, q, q, q, q));
+                    " ORDER BY " + SQL_RANK + ", m.name LIMIT 50", params);
+    }
+
+    /**
+     * Best matches first: names that start with the typed text, then names with a word that starts
+     * with it, then generic names that start with it, then everything else that contains it.
+     * Without this, a common text such as "pan" filled the 50 results with names that merely
+     * contain it, and the medicine the user meant was cut off.
+     */
+    static final String SQL_RANK =
+        "CASE WHEN m.name LIKE ? THEN 0 WHEN m.name LIKE ? THEN 1 WHEN m.generic_name LIKE ? THEN 2 ELSE 3 END";
+
+    static List<Object> rankParams(String escapedTerm) {
+        return List.of(escapedTerm + "%", "% " + escapedTerm + "%", escapedTerm + "%");
+    }
+
+    /** Typed % and _ are searched for as themselves, not as LIKE wildcards. */
+    static String likeEscape(String s) {
+        return s.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 
     /**
@@ -118,8 +138,9 @@ public class MedicineDAO {
         List<Object> params = new ArrayList<>();
         params.add(BranchFilter.writeBranch());
 
-        if (term != null && !term.isBlank()) {
-            String q = "%" + term + "%";
+        String t = term == null ? "" : likeEscape(term.trim());
+        if (!t.isEmpty()) {
+            String q = "%" + t + "%";
             sql.append(SQL_SEARCH_COND);
             params.add(q); params.add(q); params.add(q); params.add(q); params.add(q);
         }
@@ -131,7 +152,8 @@ public class MedicineDAO {
             sql.append(" AND m.supplier_id = ?");
             params.add(supplierId);
         }
-        sql.append(" ORDER BY m.name LIMIT 100");
+        if (t.isEmpty()) sql.append(" ORDER BY m.name LIMIT 100");
+        else { sql.append(" ORDER BY ").append(SQL_RANK).append(", m.name LIMIT 100"); params.addAll(rankParams(t)); }
         return list(sql.toString(), params);
     }
 

@@ -271,7 +271,11 @@ public final class LocalServer {
         Path dir = home().resolve("server");
         Files.createDirectories(dir);
         Path jar = dir.resolve("medstore-server-" + AppVersion.get() + ".jar");
-        if (!Files.isRegularFile(jar)) {
+        java.net.URL res = LocalServer.class.getResource(SERVER_RESOURCE);
+        long want = -1;
+        if (res != null) { try { want = res.openConnection().getContentLengthLong(); } catch (IOException ignored) { } }
+        // Copied out again when missing, or when a rebuilt app with the same version number carries another server
+        if (!Files.isRegularFile(jar) || (want > 0 && Files.size(jar) != want)) {
             try (InputStream in = LocalServer.class.getResourceAsStream(SERVER_RESOURCE)) {
                 if (in == null) throw new IOException("This copy of MedStore has no built-in server.");
                 Path tmp = dir.resolve("server.tmp");
