@@ -7,6 +7,8 @@
 # It installs Docker if needed, downloads the server from GitHub, writes a .env file with
 # random passwords, and starts MySQL + the MedStore API + Caddy (automatic HTTPS).
 # Running it again upgrades the server to the latest release and keeps the data and .env.
+# Without questions: MEDSTORE_UNATTENDED=1 (optional MEDSTORE_DOMAIN, MEDSTORE_BRANCH_NAME, MEDSTORE_TZ,
+# MEDSTORE_ADMIN_PASSWORD; with no password a random one is made and saved for root).
 set -euo pipefail
 
 REPO="LuckyKrishnani/medstore-pro"
@@ -50,22 +52,36 @@ say "3/5  Settings"
 if [ -f "$DIR/.env" ]; then
   echo "Keeping the existing $DIR/.env"
 else
-  echo "If you own a domain, it must already point at this server's IP address (an A record)."
-  echo "No domain? Just press Enter: a free address is made from this server's IP (sslip.io)."
-  DOMAIN="$(ask 'Domain for the server (or press Enter for a free address): ')"
+  if [ "${MEDSTORE_UNATTENDED:-0}" = "1" ]; then
+    # No questions: answers come from MEDSTORE_DOMAIN, MEDSTORE_BRANCH_NAME, MEDSTORE_TZ, MEDSTORE_ADMIN_PASSWORD.
+    DOMAIN="${MEDSTORE_DOMAIN:-}"
+    BRANCH_NAME="${MEDSTORE_BRANCH_NAME:-}"
+    TZ_NAME="${MEDSTORE_TZ:-}"
+    ADMIN_PW="${MEDSTORE_ADMIN_PASSWORD:-}"
+    if [ "${#ADMIN_PW}" -lt 8 ]; then
+      ADMIN_PW="$(random 12)"
+      ( umask 077; printf '%s\n' "$ADMIN_PW" > /root/medstore-admin-password.txt )
+      echo "First ADMIN password (change it at the first sign-in): $ADMIN_PW"
+      echo "It is also saved in /root/medstore-admin-password.txt (delete that file after signing in)."
+    fi
+  else
+    echo "If you own a domain, it must already point at this server's IP address (an A record)."
+    echo "No domain? Just press Enter: a free address is made from this server's IP (sslip.io)."
+    DOMAIN="$(ask 'Domain for the server (or press Enter for a free address): ')"
+    BRANCH_NAME="$(ask 'Name of the main branch [Head Office]: ')"
+    TZ_NAME="$(ask 'Time zone [Asia/Karachi]: ')"
+    while :; do
+      read -r -s -p "First password for the ADMIN user (8+ characters): " ADMIN_PW < /dev/tty; echo
+      [ "${#ADMIN_PW}" -ge 8 ] && break
+      echo "Too short, try again."
+    done
+  fi
   if [ -z "$DOMAIN" ]; then
     IP="$(curl -fsS -4 https://api.ipify.org || curl -fsS -4 https://ifconfig.me || true)"
     [[ "$IP" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "cannot find this server's public IP; type a domain instead"
     DOMAIN="${IP//./-}.sslip.io"
     echo "Free address: $DOMAIN"
   fi
-  BRANCH_NAME="$(ask 'Name of the main branch [Head Office]: ')"
-  TZ_NAME="$(ask 'Time zone [Asia/Karachi]: ')"
-  while :; do
-    read -r -s -p "First password for the ADMIN user (8+ characters): " ADMIN_PW < /dev/tty; echo
-    [ "${#ADMIN_PW}" -ge 8 ] && break
-    echo "Too short, try again."
-  done
   umask 077
   cat > "$DIR/.env" <<ENV
 DOMAIN=$DOMAIN
