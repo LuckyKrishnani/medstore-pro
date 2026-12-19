@@ -80,8 +80,11 @@ Everything installs from this GitHub page. Nothing needs to be built.
 
 ### 1. The server (once, on a Linux VPS)
 
-You need any Ubuntu or Debian VPS with 2 GB RAM and a domain (for example `medstore.yourshop.com`)
-pointing at its IP address. On the VPS run:
+**No money and no domain?** Follow **[the free server guide](docs/FREE-SERVER.md)**: Oracle Cloud Always Free
+and a free sslip.io address, step by step for beginners.
+
+Otherwise you need any Ubuntu or Debian VPS with 2 GB RAM. A domain is optional: press Enter at the domain question
+and the script makes a free address from the server IP. On the VPS run:
 
 ```bash
 curl -fsSLO https://github.com/LuckyKrishnani/medstore-pro/releases/latest/download/install-server.sh

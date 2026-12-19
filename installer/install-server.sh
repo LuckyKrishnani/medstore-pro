@@ -50,9 +50,15 @@ say "3/5  Settings"
 if [ -f "$DIR/.env" ]; then
   echo "Keeping the existing $DIR/.env"
 else
-  echo "The domain must already point at this server's IP address (an A record)."
-  DOMAIN="$(ask 'Domain for the server (e.g. medstore.yourshop.com): ')"
-  [ -n "$DOMAIN" ] || fail "a domain is needed for HTTPS"
+  echo "If you own a domain, it must already point at this server's IP address (an A record)."
+  echo "No domain? Just press Enter: a free address is made from this server's IP (sslip.io)."
+  DOMAIN="$(ask 'Domain for the server (or press Enter for a free address): ')"
+  if [ -z "$DOMAIN" ]; then
+    IP="$(curl -fsS -4 https://api.ipify.org || curl -fsS -4 https://ifconfig.me || true)"
+    [[ "$IP" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "cannot find this server's public IP; type a domain instead"
+    DOMAIN="${IP//./-}.sslip.io"
+    echo "Free address: $DOMAIN"
+  fi
   BRANCH_NAME="$(ask 'Name of the main branch [Head Office]: ')"
   TZ_NAME="$(ask 'Time zone [Asia/Karachi]: ')"
   while :; do
@@ -81,6 +87,23 @@ ENV
 fi
 
 say "4/5  Starting"
+# Open the web ports in this server's own firewall (Oracle Cloud's Ubuntu image blocks them by default).
+if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q "Status: active"; then
+  ufw allow 80/tcp >/dev/null; ufw allow 443/tcp >/dev/null
+fi
+if command -v iptables >/dev/null 2>&1 && iptables -S INPUT 2>/dev/null | grep -q -- "-j REJECT"; then
+  for p in 80 443; do
+    iptables -C INPUT -p tcp --dport "$p" -j ACCEPT 2>/dev/null || iptables -I INPUT 1 -p tcp --dport "$p" -j ACCEPT
+  done
+  if command -v netfilter-persistent >/dev/null 2>&1; then netfilter-persistent save >/dev/null 2>&1 || true; fi
+fi
+# Small servers (under 2 GB memory): add 2 GB of swap so MySQL and the API both fit.
+if [ "$(awk '/MemTotal/ {print $2}' /proc/meminfo)" -lt 2000000 ] && [ "$(awk 'NR>1' /proc/swaps | wc -l)" -eq 0 ]; then
+  fallocate -l 2G /swapfile 2>/dev/null || dd if=/dev/zero of=/swapfile bs=1M count=2048 status=none
+  chmod 600 /swapfile && mkswap /swapfile >/dev/null && swapon /swapfile
+  grep -q '^/swapfile ' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
+  echo "Added 2 GB of swap."
+fi
 cd "$DIR"
 docker compose up -d --build
 
@@ -110,5 +133,6 @@ Next:
      from $DIR/.env
 
 The HTTPS certificate can take a minute after the first start.
+On Oracle Cloud (or another cloud) also open ports 80 and 443 in the cloud firewall (Ingress Rules).
 Upgrade later by running this script again. Backups: see $DIR/DEPLOY-CLOUD.md
 DONE

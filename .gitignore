@@ -37,3 +37,7 @@ memory/
 # Release builds and signing (the private key must never be committed)
 dist/
 *private*.key
+
+# Local server settings with passwords
+server/server.properties
+start-server.log

@@ -28,6 +28,10 @@
 Stock is kept **per branch**: a bill can only use the stock of the branch it is made in.
 Customers, suppliers, companies and categories are shared by all branches.
 
+## Free option — Oracle Cloud Always Free, no domain
+
+Step by step for beginners: **[docs/FREE-SERVER.md](docs/FREE-SERVER.md)**.
+
 ## Option A — one VPS with Docker (recommended, ~US$6–12/month)
 
 Any Linux VPS (DigitalOcean, Hetzner, Contabo, AWS Lightsail …) with 2 GB RAM.
