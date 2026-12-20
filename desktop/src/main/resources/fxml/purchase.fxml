@@ -212,7 +212,7 @@
                                styleClass="input-field" HBox.hgrow="ALWAYS"/>
                     <Button text="Clear" onAction="#handleNewPurchase"
                             styleClass="btn-secondary, pad-8-14-8-14"><graphic><FontIcon iconLiteral="mdi2c-close"/></graphic></Button>
-                    <Button text="Save Purchase" onAction="#handleSavePurchase"
+                    <Button fx:id="savePurchaseBtn" text="Save Purchase" onAction="#handleSavePurchase"
                             styleClass="btn-success, pad-8-18-8-18"><graphic><FontIcon iconLiteral="mdi2c-content-save-outline"/></graphic></Button>
                 </HBox>
 

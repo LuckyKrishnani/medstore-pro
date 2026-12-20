@@ -64,6 +64,7 @@ public class HospitalBillingController {
     @FXML private TableColumn<HospitalInvoiceItem, String> colAmount;
     @FXML private TableColumn<HospitalInvoiceItem, Void>   colDel;
 
+    @FXML private Button saveBtn;
     @FXML private Label subTotalLabel;
     @FXML private Label discAmtLabel;
     @FXML private Label taxAmtLabel;
@@ -97,6 +98,51 @@ public class HospitalBillingController {
         pendingQuotation = q;
         HospitalBillingController c = live.get();
         if (c != null) Platform.runLater(c::applyPendingQuotation);
+    }
+
+    // ── Revising a saved invoice ──────────────────────────────────────────────
+    /** Invoice waiting for this screen to open in edit mode (see startEdit). */
+    private static volatile HospitalInvoice pendingEdit;
+    /** The saved invoice being revised; null while making a new one. */
+    private HospitalInvoice editing;
+
+    /**
+     * Opens a saved invoice for changes under the same number: add medicines, change or remove
+     * lines, then Save Changes. Stock and the hospital's balance follow on the server.
+     */
+    public static void startEdit(HospitalInvoice inv) {
+        pendingEdit = inv;
+        // Picked up by the screen opened next (its own window), not one already open with other work
+    }
+
+    private void applyPendingEdit() {
+        HospitalInvoice inv = pendingEdit;
+        pendingEdit = null;
+        if (inv == null) return;
+        if (!items.isEmpty() && editing == null && !AlertUtil.confirm("Edit invoice",
+                "The invoice being made here has " + items.size() + " line(s) not saved yet. Discard them and open invoice #"
+                + inv.getInvoiceNumber() + "?")) { com.medstore.util.Shell.goBack(itemsTable); return; }
+        handleClear();
+        editing = inv;
+        quotedCustomer = inv.getCustomerName();   // selected once the hospital list is loaded
+        selectQuotedCustomer();
+        customerCombo.setDisable(true);
+        custAddressField.setText(inv.getCustomerAddress() != null ? inv.getCustomerAddress() : "");
+        refField.setText(inv.getRefNumber() != null ? inv.getRefNumber() : "");
+        challanField.setText(inv.getChallanNo() != null ? inv.getChallanNo() : "");
+        grnField.setText(inv.getGrnNo() != null ? inv.getGrnNo() : "");
+        notesField.setText(inv.getNotes() != null ? inv.getNotes() : "");
+        discRateField.setText(inv.getDiscountRate() != null ? inv.getDiscountRate().stripTrailingZeros().toPlainString() : "0");
+        taxRateField.setText(inv.getTaxRate() != null ? inv.getTaxRate().stripTrailingZeros().toPlainString() : "0");
+        if (inv.getInvoiceDate() != null) invDatePicker.setValue(inv.getInvoiceDate());
+        invDatePicker.setDisable(true);
+        items.addAll(inv.getItems());
+        invNumberLabel.setText("#" + inv.getInvoiceNumber() + "  (editing)");
+        if (saveBtn != null) saveBtn.setText("Save Changes");
+        refreshTotals();
+        medSearchField.requestFocus();
+        com.medstore.util.Toast.info(itemsTable, "Editing invoice #" + inv.getInvoiceNumber()
+            + ": add medicines, remove lines with ✕, then Save Changes (F10). Stock is adjusted when you save.");
     }
 
     private void applyPendingQuotation() {
@@ -140,6 +186,9 @@ public class HospitalBillingController {
         invNumberLabel.setText("(auto-assigned on save)");
         live = new java.lang.ref.WeakReference<>(this);
         if (pendingQuotation != null) Platform.runLater(this::applyPendingQuotation);
+        if (pendingEdit != null) Platform.runLater(this::applyPendingEdit);
+        // The screen stays open between visits: an edit asked for on Hospital Invoices is loaded when shown again
+        com.medstore.util.ScreenRefresh.whenShownAgain(itemsTable, () -> { if (pendingEdit != null) Platform.runLater(this::applyPendingEdit); });
 
         loadCustomersAsync();
         // Hospitals added on the Hospital Customers screen (or another PC) appear without logging out
@@ -355,6 +404,7 @@ public class HospitalBillingController {
 
     @FXML
     private void handleSave() {
+        if (editing != null) { saveChanges(); return; }
         if (customerCombo.getValue() == null) {
             AlertUtil.warn("Required", "Select a hospital/clinic customer."); return;
         }
@@ -413,8 +463,55 @@ public class HospitalBillingController {
         discRateField.setText("0");
         taxRateField.setText("0");
         invDatePicker.setValue(LocalDate.now());
+        // Leave edit mode: the next invoice is a new one
+        editing = null;
+        customerCombo.setDisable(false);
+        invDatePicker.setDisable(false);
+        invNumberLabel.setText("(auto-assigned on save)");
+        if (saveBtn != null) saveBtn.setText("Save Invoice");
         refreshTotals();
         clearItemForm();
+    }
+
+    /** Saves the changes to the invoice being revised (same number). */
+    private void saveChanges() {
+        if (items.isEmpty()) {
+            AlertUtil.warn("Empty Invoice", "Keep at least one line. To drop the whole invoice, cancel it from Hospital Invoices.");
+            return;
+        }
+        HospitalInvoice inv = new HospitalInvoice();
+        inv.setId(editing.getId());
+        inv.setInvoiceNumber(editing.getInvoiceNumber());
+        inv.setInvoiceDate(editing.getInvoiceDate());
+        inv.setCustomerId(editing.getCustomerId());
+        inv.setCustomerName(editing.getCustomerName());
+        inv.setCustomerAddress(custAddressField.getText().trim());
+        inv.setRefNumber(refField.getText().trim());
+        inv.setChallanNo(challanField.getText().trim());
+        inv.setGrnNo(grnField.getText().trim());
+        inv.setNotes(notesField.getText().trim());
+        inv.setStage(editing.getStage());
+        inv.setStatus(editing.getStatus());
+        inv.setBranchCode(editing.getBranchCode());
+        inv.getItems().addAll(items);
+        inv.setDiscountRate(parse(discRateField.getText()));
+        inv.setTaxRate(parse(taxRateField.getText()));
+        inv.recalcTotals();
+        BigDecimal before = editing.getTotalAmount() != null ? editing.getTotalAmount() : BigDecimal.ZERO;
+        if (!AlertUtil.confirm("Save Changes", "Save the changes to invoice #" + inv.getInvoiceNumber() + "?\n\n"
+                + "Total: Rs. " + fmt(before) + "  →  Rs. " + fmt(inv.getTotalAmount()) + "\n"
+                + "Removed lines go back into stock; new lines are taken from stock.")) return;
+        try {
+            invDAO.revise(inv);
+            HospitalInvoice saved = invDAO.findById(inv.getId()).orElse(inv);
+            AlertUtil.info("Saved", "Invoice #" + saved.getInvoiceNumber() + " updated.\nTotal: Rs. " + fmt(saved.getTotalAmount()));
+            if (AlertUtil.confirm("Print", "Open print preview?")) printSvc.printInvoice(saved);
+            handleClear();
+            // Opened from Hospital Invoices: back to the list
+            com.medstore.util.Shell.goBack(itemsTable);
+        } catch (SQLException e) {
+            AlertUtil.error("Save Failed", e.getMessage());
+        }
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────

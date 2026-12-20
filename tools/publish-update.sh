@@ -25,7 +25,7 @@ COMMON="common/target/medstore-common-$VER.jar"
 OUT="dist/update-$VER"
 rm -rf "$OUT"; mkdir -p "$OUT"
 echo "== Downloading medstore-desktop.jar from $TAG"
-curl -fL --progress-bar -o "$OUT/medstore-desktop.jar" "https://github.com/$REPO/releases/download/$TAG/medstore-desktop.jar"
+curl -fsSL --retry 5 --retry-all-errors -o "$OUT/medstore-desktop.jar" "https://github.com/$REPO/releases/download/$TAG/medstore-desktop.jar"
 
 NOTES="release-notes/$VER-en.txt"
 if [ ! -f "$NOTES" ]; then

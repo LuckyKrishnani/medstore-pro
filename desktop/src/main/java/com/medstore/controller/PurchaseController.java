@@ -101,6 +101,7 @@ public class PurchaseController {
     @FXML private TextField amountPaidField;
     @FXML private Label     balanceLabel;
     @FXML private Label     statusLabel;
+    @FXML private Button    savePurchaseBtn;
     @FXML private TextField notesField;
 
     private final ObservableList<Purchase>     history = FXCollections.observableArrayList();
@@ -133,6 +134,9 @@ public class PurchaseController {
         });
 
         purchaseDatePicker.setValue(LocalDate.now());
+        if (pendingEdit != null) Platform.runLater(this::applyPendingEdit);
+        // The screen stays open between visits: an edit asked for elsewhere is loaded when it is shown again
+        com.medstore.util.ScreenRefresh.whenShownAgain(itemsTable, () -> { if (pendingEdit != null) Platform.runLater(this::applyPendingEdit); });
         paymentCombo.setItems(FXCollections.observableArrayList("CREDIT", "CASH", "CHEQUE", "BANK"));
         paymentCombo.setValue("CREDIT");
 
@@ -304,6 +308,31 @@ public class PurchaseController {
         dlg.getDialogPane().setContent(content);
         dlg.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
         dlg.getDialogPane().setPrefWidth(700);
+        // Double-click a purchase to change it here (add medicines, change or remove lines)
+        historyTable.setRowFactory(tv -> {
+            TableRow<Purchase> r = new TableRow<>();
+            r.setOnMouseClicked(e -> {
+                if (e.getClickCount() != 2 || r.isEmpty()) return;
+                if (!items.isEmpty() && !AlertUtil.confirm("Edit purchase",
+                        "The purchase being entered has " + items.size() + " line(s). Discard it and open "
+                        + r.getItem().getPurchaseNumber() + "?")) return;
+                long id = r.getItem().getId();
+                dlg.close();
+                new Thread(() -> {
+                    try {
+                        Purchase full = purchaseDAO.findById(id).orElse(null);
+                        if (full == null) return;
+                        Platform.runLater(() -> { pendingEdit = full; pendingFromElsewhere = false; applyPendingEdit(); });
+                    } catch (Exception ex) {
+                        Platform.runLater(() -> AlertUtil.error("Edit purchase", ex.getMessage()));
+                    }
+                }, "purchase-open-edit").start();
+            });
+            return r;
+        });
+        Label tip = new Label("Double-click a purchase to change it.");
+        Styles.set(tip, "text-muted");
+        content.getChildren().add(tip);
         loadHistory();
         dlg.showAndWait();
     }
@@ -512,6 +541,49 @@ public class PurchaseController {
         iColAmount.setCellValueFactory(c    -> new SimpleStringProperty(
             "Rs." + c.getValue().getNetAmount().toPlainString()));
         itemsTable.setItems(items);
+        // Double-click a line to change it: it goes back into the entry row, Enter adds it again
+        itemsTable.setRowFactory(tv -> {
+            TableRow<PurchaseItem> r = new TableRow<>();
+            r.setOnMouseClicked(e -> { if (e.getClickCount() == 2 && !r.isEmpty()) editLine(r.getItem()); });
+            return r;
+        });
+        itemsTable.setTooltip(new Tooltip("Double-click a line to change it"));
+    }
+
+    /** Takes a line off the list and back into the entry row for changes. */
+    private void editLine(PurchaseItem it) {
+        new Thread(() -> {
+            Medicine m;
+            try { m = medicineDAO.findById(it.getMedicineId()).orElse(null); }
+            catch (Exception e) { m = null; }
+            final Medicine med = m;
+            Platform.runLater(() -> {
+                if (med == null) { AlertUtil.warn("Change line", "This medicine was not found in your branch."); return; }
+                items.remove(it);
+                recalcTotals();
+                fillEntryRow(med);
+                packSizeField.setText(String.valueOf(it.getPackSize() > 0 ? it.getPackSize() : 1));
+                purchasePriceField.setText(plainOrEmpty(it.getPurchasePrice()));
+                mrpField.setText(plainOrEmpty(it.getMrp()));
+                qtyField.setText(plainOrEmpty(it.getQuantity()));
+                bonusQtyField.setText(it.getBonusQuantity() != null ? it.getBonusQuantity().stripTrailingZeros().toPlainString() : "0");
+                discountField.setText(it.getDiscountPercent() != null && it.getDiscountPercent().signum() > 0
+                        ? it.getDiscountPercent().stripTrailingZeros().toPlainString() : "");
+                taxField.setText(it.getTaxPercent() != null && it.getTaxPercent().signum() > 0
+                        ? it.getTaxPercent().stripTrailingZeros().toPlainString() : "");
+                batchField.setText(it.getBatchNumber() != null ? it.getBatchNumber() : "");
+                expiryField.setText(it.getExpiryDate() != null ? it.getExpiryDate().format(DateTimeFormatter.ofPattern("MM/yy")) : "");
+                mfgDateField.setText(it.getMfgDate() != null ? it.getMfgDate() : "");
+                updateCalcStrip();
+                qtyField.requestFocus();
+                qtyField.selectAll();
+                statusLabel.setText("Changing " + it.getMedicineName() + " — edit the values, press Enter (or Add) to put it back.");
+            });
+        }, "purchase-edit-line").start();
+    }
+
+    private static String plainOrEmpty(BigDecimal v) {
+        return v == null || v.signum() == 0 ? "" : v.stripTrailingZeros().toPlainString();
     }
 
     @FXML
@@ -708,6 +780,25 @@ public class PurchaseController {
             p.setNotes(notesField.getText().trim());
             p.setItems(new java.util.ArrayList<>(items));
 
+            if (editing != null) {
+                p.setId(editing.getId());
+                p.setPurchaseNumber(editing.getPurchaseNumber());
+                BigDecimal before = editing.getTotalAmount() != null ? editing.getTotalAmount() : BigDecimal.ZERO;
+                if (!AlertUtil.confirm("Save Changes", "Save the changes to purchase " + editing.getPurchaseNumber() + "?\n\n"
+                        + String.format("Total: Rs. %.2f  →  Rs. %.2f", before, net) + "\n"
+                        + "Only the differences change stock: added or increased lines come in, "
+                        + "removed or reduced lines go out of their batch. The distributor's balance follows.")) return;
+                purchaseDAO.revise(p);
+                statusLabel.setText("Updated: " + p.getPurchaseNumber()
+                    + "  |  Net Payable: Rs. " + String.format("%.2f", net));
+                AlertUtil.info("Saved", "Purchase " + p.getPurchaseNumber() + " updated.");
+                boolean goBack = editOpenedFromElsewhere;
+                clearAll();
+                loadHistory();
+                if (goBack) com.medstore.util.Shell.goBack(itemsTable);
+                return;
+            }
+
             purchaseDAO.save(p);
             statusLabel.setText("Saved: " + p.getPurchaseNumber()
                 + "  |  Net Payable: Rs. " + String.format("%.2f", net));
@@ -747,7 +838,75 @@ public class PurchaseController {
         medicineSearchField.requestFocus();
     }
 
+    // ── Revising a saved purchase ──────────────────────────────────────────────
+
+    /** Purchase waiting for this screen to open in edit mode (see startEdit). */
+    private static volatile Purchase pendingEdit;
+    /** The saved purchase being revised; null while entering a new one. */
+    private Purchase editing;
+
+    /**
+     * Opens a saved purchase (with its lines) for changes under the same number: add medicines,
+     * change or remove lines, then Save Changes. Picked up by the Purchase screen opened next.
+     */
+    public static void startEdit(Purchase p) {
+        pendingEdit = p;
+        pendingFromElsewhere = true;
+    }
+
+    private static volatile boolean pendingFromElsewhere;
+    /** Opened from another screen (Purchase Analytics): Save goes back there. */
+    private boolean editOpenedFromElsewhere;
+
+    private void applyPendingEdit() {
+        Purchase p = pendingEdit;
+        pendingEdit = null;
+        if (p == null) return;
+        boolean fromElsewhere = pendingFromElsewhere;
+        pendingFromElsewhere = false;
+        if (!items.isEmpty() && editing == null && fromElsewhere && !AlertUtil.confirm("Edit purchase",
+                "The purchase being entered here has " + items.size() + " line(s) not saved yet. Discard them and open "
+                + p.getPurchaseNumber() + "?")) { com.medstore.util.Shell.goBack(itemsTable); return; }
+        clearAll();
+        editing = p;
+        editOpenedFromElsewhere = fromElsewhere;
+        Supplier s = null;
+        for (Supplier x : supplierCombo.getItems()) if (x.getId() == p.getSupplierId()) s = x;
+        if (s == null && p.getSupplierId() > 0) { s = new Supplier(); s.setId(p.getSupplierId()); s.setName(p.getSupplierName()); }
+        supplierCombo.setValue(s);
+        supplierCombo.setDisable(true);
+        invoiceRefField.setText(p.getInvoiceRef() != null ? p.getInvoiceRef() : "");
+        if (p.getPurchaseDate() != null) purchaseDatePicker.setValue(p.getPurchaseDate().toLocalDate());
+        purchaseDatePicker.setDisable(true);
+        if (p.getPaymentMethod() != null) paymentCombo.setValue(p.getPaymentMethod());
+        notesField.setText(p.getNotes() != null ? p.getNotes() : "");
+        for (PurchaseItem it : p.getItems()) {
+            if (it.getPackSize() <= 0) it.setPackSize(1);
+            it.setTotalAmount(it.getNetAmount());
+        }
+        items.setAll(p.getItems());
+        // The bill tax % is not stored: it is what the saved tax has beyond the lines' own tax
+        Totals lines = totals(items, BigDecimal.ZERO);
+        BigDecimal net = lines.total();
+        BigDecimal billTax = (p.getTaxAmount() != null ? p.getTaxAmount() : BigDecimal.ZERO).subtract(lines.tax());
+        if (net.signum() > 0 && billTax.compareTo(new BigDecimal("0.01")) > 0) {
+            billTaxRateField.setText(billTax.multiply(BigDecimal.valueOf(100)).divide(net, 2, RoundingMode.HALF_UP)
+                    .stripTrailingZeros().toPlainString());
+        }
+        amountPaidField.setText(p.getAmountPaid() != null ? p.getAmountPaid().stripTrailingZeros().toPlainString() : "0");
+        recalcTotals();
+        if (savePurchaseBtn != null) savePurchaseBtn.setText("Save Changes");
+        statusLabel.setText("Editing purchase " + p.getPurchaseNumber() + " — add medicines, remove a line with Remove Selected, "
+                + "then Save Changes.");
+        medicineSearchField.requestFocus();
+    }
+
     private void clearAll() {
+        editing = null;
+        editOpenedFromElsewhere = false;
+        supplierCombo.setDisable(false);
+        purchaseDatePicker.setDisable(false);
+        if (savePurchaseBtn != null) savePurchaseBtn.setText("Save Purchase");
         items.clear();
         supplierCombo.setValue(null);
         invoiceRefField.clear();

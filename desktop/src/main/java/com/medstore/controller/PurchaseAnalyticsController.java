@@ -468,148 +468,15 @@ public class PurchaseAnalyticsController {
         t.setDaemon(true); t.start();
     }
 
-    /** Fully editable invoice dialog — double-click any cell to edit. */
+    /**
+     * Opens a saved purchase on the Purchase screen to add medicines and change or remove lines.
+     * The server moves only the differences in stock and keeps the distributor's balance right.
+     */
     private void openEditDialog(Purchase p) {
-        ObservableList<PurchaseItem> items = FXCollections.observableArrayList(p.getItems());
-
-        Dialog<ButtonType> dlg = new Dialog<>();
-        dlg.setTitle("Edit Invoice: " + p.getPurchaseNumber());
-        dlg.setHeaderText(null);
-        dlg.getDialogPane().setMinWidth(1020);
-        dlg.getDialogPane().setMinHeight(640);
-        ButtonType saveBt = new ButtonType("Save Changes", ButtonBar.ButtonData.OK_DONE);
-        dlg.getDialogPane().getButtonTypes().addAll(saveBt, ButtonType.CANCEL);
-
-        VBox content = new VBox(10);
-        content.setPadding(new Insets(14));
-
-        // ── Editable header fields ────────────────────────────────────────────
-        GridPane grid = new GridPane();
-        grid.setHgap(12); grid.setVgap(8);
-        Styles.set(grid, "pad-10-14-10-14", "bg-primary-soft", "bgr-6", "bd-border", "bdr-6");
-
-        TextField fSupplier = editField(p.getSupplierName(), 220);
-        TextField fRef      = editField(p.getInvoiceRef(), 140);
-        TextField fPaid     = editField(fmt(p.getAmountPaid()), 120);
-        TextField fNotes    = editField(p.getNotes(), 280);
-
-        ComboBox<String> cbPayment = new ComboBox<>(
-            FXCollections.observableArrayList("CASH","CREDIT","CARD","UPI","CHEQUE"));
-        cbPayment.setValue(p.getPaymentMethod() != null ? p.getPaymentMethod() : "CREDIT");
-        Styles.set(cbPayment, "fs-12");
-
-        ComboBox<String> cbStatus = new ComboBox<>(
-            FXCollections.observableArrayList("RECEIVED","PARTIAL","CANCELLED"));
-        cbStatus.setValue(p.getStatus() != null ? p.getStatus() : "RECEIVED");
-        Styles.set(cbStatus, "fs-12");
-
-        addEditRow(grid, 0, "Invoice #:",
-                   new Label(p.getPurchaseNumber()),
-                   "Date:",
-                   new Label(p.getPurchaseDate() != null ? p.getPurchaseDate().format(DATE_LONG) : ""));
-        addEditRow(grid, 1, "Distributor:", fSupplier, "Invoice Ref:", fRef);
-        addEditRow(grid, 2, "Payment:",     cbPayment,  "Status:",     cbStatus);
-        addEditRow(grid, 3, "Amount Paid:", fPaid,      "Notes:",      fNotes);
-        content.getChildren().add(grid);
-
-        // ── Editable items table ───────────────────────────────────────────────
-        Label hint = new Label("Items — double-click any cell to edit (TP = purchase rate, Sale = telling price):");
-        Styles.set(hint, "fs-12", "fg-text-muted", "pad-6-0-2-0");
-        content.getChildren().add(hint);
-
-        TableView<PurchaseItem> tbl = new TableView<>(items);
-        tbl.setEditable(true);
-        tbl.setPrefHeight(330);
-
-        // String columns
-        tbl.getColumns().add(editStrCol("Medicine Name", 160,
-            i -> i.getMedicineName() != null ? i.getMedicineName() : "",
-            (i, v) -> i.setMedicineName(v)));
-        tbl.getColumns().add(editStrCol("Batch", 90,
-            i -> i.getBatchNumber() != null ? i.getBatchNumber() : "",
-            (i, v) -> i.setBatchNumber(v)));
-        tbl.getColumns().add(editStrCol("Expiry (MM/YY)", 105,
-            i -> i.getExpiryDate() != null ? i.getExpiryDate().format(java.time.format.DateTimeFormatter.ofPattern("MM/yy")) : "",
-            (i, v) -> i.setExpiryDate(parseExpiryStr(v))));
-
-        // BigDecimal columns
-        tbl.getColumns().add(editBdCol("Qty", 60,
-            i -> fmt(i.getQuantity()), (i, v) -> i.setQuantity(parseBd(v))));
-        tbl.getColumns().add(editBdCol("Bonus", 60,
-            i -> fmt(i.getBonusQuantity()), (i, v) -> i.setBonusQuantity(parseBd(v))));
-        tbl.getColumns().add(editBdCol("TP ₨ (Rate)", 90,
-            i -> fmt(i.getPurchasePrice()), (i, v) -> i.setPurchasePrice(parseBd(v))));
-        tbl.getColumns().add(editBdCol("Sale ₨ (Telling)", 105,
-            i -> fmt(i.getSalePrice()), (i, v) -> i.setSalePrice(parseBd(v))));
-        tbl.getColumns().add(editBdCol("MRP ₨", 80,
-            i -> fmt(i.getMrp()), (i, v) -> i.setMrp(parseBd(v))));
-        tbl.getColumns().add(editBdCol("Disc %", 65,
-            i -> fmt(i.getDiscountPercent()), (i, v) -> i.setDiscountPercent(parseBd(v))));
-        tbl.getColumns().add(editBdCol("Tax %", 60,
-            i -> fmt(i.getTaxPercent()), (i, v) -> i.setTaxPercent(parseBd(v))));
-
-        // Read-only total column
-        TableColumn<PurchaseItem,String> totCol = new TableColumn<>("Net ₨");
-        totCol.setPrefWidth(85);
-        totCol.setEditable(false);
-        totCol.setCellValueFactory(r -> new SimpleStringProperty(fmt(r.getValue().getTotalAmount())));
-        totCol.setCellFactory(col -> new TableCell<>() {
-            @Override protected void updateItem(String v, boolean empty) {
-                super.updateItem(v, empty);
-                setText(empty || v == null ? null : v);
-                Styles.set(this, "fw-bold", "fg-success");
-            }
-        });
-        tbl.getColumns().add(totCol);
-
-        tbl.setTooltip(new Tooltip("Double-click any cell to edit. Press Enter to confirm, Esc to cancel."));
-        content.getChildren().add(tbl);
-
-        // Totals row (read-only summary)
-        HBox tots = new HBox(20);
-        Styles.set(tots, "pad-8-14-8-14", "bg-primary-soft", "bgr-6");
-        tots.getChildren().addAll(
-            boldLabel("Subtotal: ₨ " + fmt(p.getSubtotal()), "-ms-text"),
-            boldLabel("Discount: ₨ " + fmt(p.getDiscountAmount()), "-ms-warning-hover"),
-            boldLabel("Tax: ₨ " + fmt(p.getTaxAmount()), "-ms-text-2"),
-            boldLabel("NET PAYABLE: ₨ " + fmt(p.getTotalAmount()), "-ms-success"),
-            boldLabel("PAID: ₨ " + fmt(p.getAmountPaid()), "-ms-primary"),
-            boldLabel("BALANCE: ₨ " + fmt(orZero(p.getTotalAmount()).subtract(orZero(p.getAmountPaid()))), "-ms-danger")
-        );
-        content.getChildren().add(tots);
-
-        dlg.getDialogPane().setContent(content);
-
-        java.util.Optional<ButtonType> result = dlg.showAndWait();
-        if (result.isPresent() && result.get() == saveBt) {
-            // Commit any in-progress cell edit
-            tbl.getSelectionModel().clearSelection();
-
-            // Apply header changes to the model
-            p.setSupplierName(fSupplier.getText().trim());
-            p.setInvoiceRef(fRef.getText().trim());
-            p.setPaymentMethod(cbPayment.getValue());
-            p.setStatus(cbStatus.getValue());
-            try { p.setAmountPaid(new BigDecimal(fPaid.getText().trim().replace(",", ""))); }
-            catch (Exception ignored) {}
-            p.setNotes(fNotes.getText().trim());
-
-            // Persist in background
-            Thread t = new Thread(() -> {
-                try {
-                    dao.updateHeader(p);
-                    for (PurchaseItem item : items) dao.updateItem(item);
-                    Platform.runLater(() -> {
-                        loadAll();
-                        setStatus("Invoice " + p.getPurchaseNumber() + " saved.");
-                    });
-                } catch (Exception e) {
-                    log.error("Save invoice", e);
-                    Platform.runLater(() -> setStatus("Save failed: " + e.getMessage()));
-                }
-            });
-            t.setDaemon(true); t.start();
-        }
+        var shell = com.medstore.util.Shell.of(statusLabel);
+        if (shell == null) { setStatus("Open Purchase Analytics from the main window to edit a purchase."); return; }
+        PurchaseController.startEdit(p);
+        shell.open("purchase.fxml", "Edit Purchase " + p.getPurchaseNumber());
     }
 
     private void showDistributorDetail(DistributorSummary d) {

@@ -33,6 +33,14 @@ public class HospitalInvoiceDAO {
         }
     }
 
+    public void revise(com.medstore.model.HospitalInvoice inv) throws java.sql.SQLException {
+        try {
+            Remote.call("HospitalInvoiceDAO", "revise", void.class, inv);
+        } catch (RemoteError e) {
+            throw e.asSqlException();
+        }
+    }
+
     public void delete(long id) throws java.sql.SQLException {
         try {
             Remote.call("HospitalInvoiceDAO", "delete", void.class, id);

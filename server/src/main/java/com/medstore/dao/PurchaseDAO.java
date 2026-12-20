@@ -513,6 +513,180 @@ public class PurchaseDAO {
         }
     }
 
+    /**
+     * Revises a saved purchase under the same number: lines added, changed or removed. Only the
+     * differences move stock (a batch that gets more is topped up, one that gets less gives the
+     * difference back, refused when that stock has already been sold), lines are rewritten, the
+     * totals and amount paid replace the old ones and the distributor's balance moves by the
+     * change in what is owed. The distributor and the date stay as they were.
+     */
+    public void revise(Purchase p) throws SQLException {
+        if (p.getItems() == null || p.getItems().isEmpty())
+            throw new SQLException("Keep at least one line on the purchase.");
+        try (Connection c = DatabaseConfig.getConnection()) {
+            c.setAutoCommit(false);
+            try {
+                Purchase old;
+                try (PreparedStatement ps = c.prepareStatement(
+                        "SELECT * FROM purchases WHERE id = ? AND branch_code = @write_branch FOR UPDATE")) {
+                    ps.setLong(1, p.getId());
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (!rs.next()) throw new SQLException("That purchase does not exist in your branch.");
+                        old = mapHeader(rs);
+                    }
+                }
+                if ("CANCELLED".equals(old.getStatus())) throw new SQLException("Purchase " + old.getPurchaseNumber() + " is cancelled.");
+                String pNum = old.getPurchaseNumber();
+                if (StockLedger.movements(c, StockLedger.PURCHASE, pNum).isEmpty()) {
+                    throw new SQLException("Purchase " + pNum + " was entered before batch tracking, so its lines cannot be "
+                            + "changed. Enter the extra medicines as a new purchase.");
+                }
+                String ref = cleanRef(p.getInvoiceRef());
+                String dup = duplicatePurchase(c, old.getSupplierId(), ref, old.getId());
+                if (dup != null) throw new SQLException("Invoice " + ref + " from this distributor is already entered as purchase " + dup + ".");
+                for (PurchaseItem item : p.getItems()) checkBatchLine(item);
+
+                List<PurchaseItem> before = new ArrayList<>();
+                try (PreparedStatement ps = c.prepareStatement(SQL_FIND_ITEMS)) {
+                    ps.setLong(1, old.getId());
+                    try (ResultSet rs = ps.executeQuery()) { while (rs.next()) before.add(mapItem(rs)); }
+                }
+
+                // Stock this purchase still holds, per batch (receipts less earlier revisions)
+                java.util.Map<String, BigDecimal> held = new java.util.LinkedHashMap<>();
+                java.util.Map<String, StockLedger.Movement> batchOf = new java.util.HashMap<>();
+                for (String t : List.of(StockLedger.PURCHASE, StockLedger.PURCHASE_EDIT_REVERSE)) {
+                    for (StockLedger.Movement m : StockLedger.movements(c, t, pNum)) {
+                        if (m.batchId() == null) continue;
+                        StockLedger.BatchInfo b = StockLedger.batch(c, m.batchId());
+                        if (b == null) continue;
+                        String k = stockKey(m.medicineId(), b.batchNumber(), b.expiry());
+                        held.merge(k, m.qtyChange(), BigDecimal::add);
+                        batchOf.putIfAbsent(k, m);
+                    }
+                }
+                // Stock the revised lines should hold, per batch
+                java.util.Map<String, BigDecimal> wanted = new java.util.LinkedHashMap<>();
+                java.util.Map<String, PurchaseItem> lineOf = new java.util.LinkedHashMap<>();
+                for (PurchaseItem item : p.getItems()) {
+                    String k = stockKey(item.getMedicineId(), item.getBatchNumber(), item.getExpiryDate());
+                    wanted.merge(k, item.getTotalReceivedQty(), BigDecimal::add);
+                    lineOf.put(k, item);
+                }
+                // Less first (so a corrected expiry can reuse its batch number), then more
+                java.util.Set<String> keys = new java.util.LinkedHashSet<>(held.keySet());
+                keys.addAll(wanted.keySet());
+                for (String k : keys) {
+                    BigDecimal diff = wanted.getOrDefault(k, BigDecimal.ZERO).subtract(held.getOrDefault(k, BigDecimal.ZERO));
+                    if (diff.signum() >= 0) continue;
+                    StockLedger.Movement m = batchOf.get(k);
+                    try {
+                        StockLedger.takeFromBatch(c, m.medicineId(), m.batchId(), diff.negate(), true,
+                                StockLedger.PURCHASE_EDIT_REVERSE, pNum);
+                    } catch (StockLedger.StockException e) {
+                        throw new SQLException("\"" + medicineName(before, m.medicineId()) + "\": cannot take "
+                                + diff.negate().stripTrailingZeros().toPlainString() + " back off purchase " + pNum + " — "
+                                + e.getMessage() + ". It has been sold or returned since; enter a supplier return instead.");
+                    }
+                }
+                for (String k : keys) {
+                    PurchaseItem item = lineOf.get(k);
+                    if (item == null) continue;
+                    BigDecimal diff = wanted.get(k).subtract(held.getOrDefault(k, BigDecimal.ZERO));
+                    StockLedger.Receipt receipt = new StockLedger.Receipt(item.getSalePrice(), item.getStripPrice(),
+                            old.getSupplierId() > 0 ? old.getSupplierId() : null, pNum, false);
+                    // Medicine prices follow the line; the batch gets the extra quantity (if any)
+                    addMedicineStock(c, pNum, item.getMedicineId(), diff.signum() > 0 ? diff : BigDecimal.ZERO,
+                            item.getBatchNumber(), item.getExpiryDate(), item.getPurchasePrice(),
+                            item.getSalePrice(), item.getMrp(), receipt);
+                    StockLedger.Movement m = batchOf.get(k);
+                    if (m != null) {
+                        try (PreparedStatement ps = c.prepareStatement(
+                                "UPDATE medicine_batches SET purchase_price = ?, " +
+                                "sale_price = CASE WHEN ? > 0 THEN ? ELSE sale_price END, " +
+                                "mrp = CASE WHEN ? > 0 THEN ? ELSE mrp END WHERE id = ?")) {
+                            BigDecimal sp = orZero(item.getSalePrice()), mrp = orZero(item.getMrp());
+                            ps.setBigDecimal(1, orZero(item.getPurchasePrice()));
+                            ps.setBigDecimal(2, sp); ps.setBigDecimal(3, sp);
+                            ps.setBigDecimal(4, mrp); ps.setBigDecimal(5, mrp);
+                            ps.setLong(6, m.batchId());
+                            ps.executeUpdate();
+                        }
+                    }
+                }
+
+                // Lines rewritten
+                try (PreparedStatement ps = c.prepareStatement("DELETE FROM purchase_items WHERE purchase_id = ?")) {
+                    ps.setLong(1, old.getId()); ps.executeUpdate();
+                }
+                for (PurchaseItem item : p.getItems()) {
+                    item.setPurchaseId(old.getId());
+                    insertItem(c, item);
+                }
+
+                // Header and money
+                BigDecimal paid = orZero(p.getAmountPaid());
+                BigDecimal total = orZero(p.getTotalAmount());
+                String status = paid.compareTo(total) >= 0 ? "RECEIVED" : "PARTIAL";
+                try (PreparedStatement ps = c.prepareStatement(
+                        "UPDATE purchases SET invoice_ref=?, subtotal=?, discount_amount=?, tax_amount=?, total_amount=?, " +
+                        "amount_paid=?, payment_method=?, status=?, notes=? WHERE id=?")) {
+                    ps.setString(1, ref);
+                    ps.setBigDecimal(2, orZero(p.getSubtotal()));
+                    ps.setBigDecimal(3, orZero(p.getDiscountAmount()));
+                    ps.setBigDecimal(4, orZero(p.getTaxAmount()));
+                    ps.setBigDecimal(5, total);
+                    ps.setBigDecimal(6, paid);
+                    ps.setString(7, p.getPaymentMethod() != null ? p.getPaymentMethod() : old.getPaymentMethod());
+                    ps.setString(8, status);
+                    ps.setString(9, p.getNotes());
+                    ps.setLong(10, old.getId());
+                    ps.executeUpdate();
+                }
+                BigDecimal owedBefore = orZero(old.getTotalAmount()).subtract(orZero(old.getAmountPaid()));
+                BigDecimal owedNow = total.subtract(paid);
+                if (old.getSupplierId() > 0 && owedNow.compareTo(owedBefore) != 0) {
+                    new SupplierDAO().adjustBalance(c, old.getSupplierId(), owedNow.subtract(owedBefore));
+                }
+                BigDecimal morePaid = paid.subtract(orZero(old.getAmountPaid()));
+                if (morePaid.signum() != 0 && "CASH".equals(p.getPaymentMethod())) {
+                    try (PreparedStatement ps = c.prepareStatement(
+                            "INSERT INTO cash_flow (entry_date,entry_type,reference_number,description," +
+                            "debit_amount,credit_amount,branch_code,user_id) VALUES (?,?,?,?,?,?,?,?)")) {
+                        ps.setTimestamp(1, Timestamp.valueOf(LocalDateTime.now()));
+                        ps.setString(2, "PURCHASE");
+                        ps.setString(3, pNum);
+                        ps.setString(4, (morePaid.signum() > 0 ? "Further payment" : "Payment reduced") + " on revised purchase from "
+                                + old.getSupplierName());
+                        ps.setBigDecimal(5, morePaid.max(BigDecimal.ZERO));
+                        ps.setBigDecimal(6, morePaid.negate().max(BigDecimal.ZERO));
+                        ps.setString(7, old.getBranchCode());
+                        ps.setString(8, SessionManager.getCurrentUser().getUserId());
+                        ps.executeUpdate();
+                    }
+                }
+                AuditDAO.log(c, "PURCHASE_EDIT", "PURCHASE", pNum,
+                        before.size() + " line(s), Rs " + orZero(old.getTotalAmount()).toPlainString(),
+                        p.getItems().size() + " line(s), Rs " + total.toPlainString(), p.getNotes());
+                c.commit();
+            } catch (SQLException | RuntimeException e) {
+                c.rollback();
+                throw e;
+            } finally {
+                c.setAutoCommit(true);
+            }
+        }
+    }
+
+    private static String stockKey(long medicineId, String batch, java.time.LocalDate expiry) {
+        return medicineId + "|" + BatchRules.normaliseBatchNo(batch) + "|" + BatchRules.monthEnd(expiry);
+    }
+
+    private static String medicineName(List<PurchaseItem> lines, long medicineId) {
+        for (PurchaseItem i : lines) if (i.getMedicineId() == medicineId && i.getMedicineName() != null) return i.getMedicineName();
+        return "medicine " + medicineId;
+    }
+
     /** Updates price/qty/name fields of one purchase item row. */
     public void updateItem(PurchaseItem item) throws SQLException {
         String sql = "UPDATE purchase_items SET medicine_name=?, batch_number=?, expiry_date=?, " +

@@ -17,7 +17,7 @@
             <Label styleClass="text-sm, text-muted" text="F10 Save  ·  Esc Clear"/>
             <Separator styleClass="prefh-24" orientation="VERTICAL"/>
             <Button text="Print Preview" onAction="#handlePrint" styleClass="btn-secondary"><graphic><FontIcon iconLiteral="mdi2p-printer"/></graphic></Button>
-            <Button text="Save Invoice" onAction="#handleSave" styleClass="btn-dark-green"><graphic><FontIcon iconLiteral="mdi2c-content-save-outline"/></graphic></Button>
+            <Button fx:id="saveBtn" text="Save Invoice" onAction="#handleSave" styleClass="btn-dark-green"><graphic><FontIcon iconLiteral="mdi2c-content-save-outline"/></graphic></Button>
         </HBox>
     </top>
 

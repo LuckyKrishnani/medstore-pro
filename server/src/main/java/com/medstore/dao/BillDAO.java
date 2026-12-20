@@ -197,6 +197,40 @@ public class BillDAO {
         }
     }
 
+    /**
+     * A bill as it stands after its sale returns, for a revised invoice: each line keeps only the
+     * quantity the customer still has, and fully returned lines are left out.
+     */
+    public Optional<Bill> findForRevision(String invoiceNumber) throws SQLException {
+        Optional<Bill> found = findByInvoiceStandalone(invoiceNumber);
+        if (found.isEmpty()) return found;
+        Bill b = found.get();
+        java.util.Map<Long, java.math.BigDecimal> returned = new java.util.HashMap<>();
+        try (Connection conn = DatabaseConfig.getConnection();
+             PreparedStatement ps = conn.prepareStatement(
+                 "SELECT r.bill_item_id, COALESCE(SUM(r.quantity),0) FROM sale_return_items r " +
+                 "JOIN sale_returns sr ON sr.id = r.return_id " +
+                 "WHERE sr.bill_id = ? AND sr.status <> 'CANCELLED' AND r.bill_item_id IS NOT NULL GROUP BY r.bill_item_id")) {
+            ps.setLong(1, b.getId());
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) returned.put(rs.getLong(1), rs.getBigDecimal(2));
+            }
+        }
+        if (returned.isEmpty()) return found;
+        List<BillItem> left = new ArrayList<>();
+        for (BillItem it : b.getItems()) {
+            java.math.BigDecimal back = returned.get(it.getId());
+            if (back == null) { left.add(it); continue; }
+            java.math.BigDecimal q = it.getQuantity().subtract(back);
+            if (q.signum() <= 0) continue;
+            it.setQuantity(q);
+            it.recalculate();
+            left.add(it);
+        }
+        b.setItems(left);
+        return found;
+    }
+
     /** Bills whose invoice number starts with the typed text (search as you type), newest first. */
     public List<Bill> findByInvoicePrefix(String prefix) throws SQLException {
         String p = prefix == null ? "" : prefix.trim();

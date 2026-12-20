@@ -109,7 +109,7 @@ ALTER TABLE hospital_customers ADD COLUMN last_bounce_date DATE NULL;
 
 -- ── Cash Flow: hospital receipts are a type of their own ────
 ALTER TABLE cash_flow MODIFY entry_type ENUM('SALE','PURCHASE','EXPENSE','REFUND',
-    'ADJUSTMENT','OPENING_BALANCE','HOSPITAL_RECEIPT','HOSPITAL_BOUNCE') NOT NULL;
+    'ADJUSTMENT','OPENING_BALANCE','HOSPITAL_RECEIPT','HOSPITAL_BOUNCE','EDIT_REVERSAL') NOT NULL;
 
 -- ── Old payments: one Cleared receipt + one allocation each ─
 INSERT INTO hospital_receipts (receipt_no, customer_id, branch_code, mode, cheque_no, received_date,

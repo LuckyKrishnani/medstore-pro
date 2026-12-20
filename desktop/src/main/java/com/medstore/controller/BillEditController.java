@@ -70,6 +70,7 @@ public class BillEditController {
     private final ObservableList<BillItem> cartItems       = FXCollections.observableArrayList();
     private       Medicine                 selectedMedicine;
     private       Bill                     originalBill;
+    private       BigDecimal               lastTotal = BigDecimal.ZERO;
 
     private final MedicineDAO    medicineDAO    = new MedicineDAO();
     private final BillingService billingService = new BillingService();
@@ -104,7 +105,17 @@ public class BillEditController {
 
         // Amount paid → update change
         amountPaidField.textProperty().addListener((obs, old, val) -> updateTotals());
+
+        Bill b = pendingBill;
+        pendingBill = null;
+        if (b != null) Platform.runLater(() -> loadOriginalBill(b));
     }
+
+    /** Bill to load when this screen opens in the main window (see {@link #startWith}). */
+    private static volatile Bill pendingBill;
+
+    /** Opens the bill on this screen when it is next loaded (Bill Lookup → Edit / Add Medicines). */
+    public static void startWith(Bill bill) { pendingBill = bill; }
 
     private void setupCart() {
         colMed.setCellValueFactory(c -> new SimpleStringProperty(
@@ -171,11 +182,10 @@ public class BillEditController {
         }
 
         updateTotals();
-        if (bill.getTotalAmount() != null)
-            amountPaidField.setText(bill.getTotalAmount().toPlainString());
+        amountPaidField.setText(lastTotal.toPlainString());
 
         statusLabel.setText("Loaded " + bill.getItems().size() +
-            " item(s) — remove unwanted items, add new ones, then save.");
+            " item(s) — double-click a line to change its quantity (0 = returned), add new ones, then save.");
         Platform.runLater(searchField::requestFocus);
     }
 
@@ -264,17 +274,17 @@ public class BillEditController {
         TextInputDialog dlg = new TextInputDialog(sel.getQuantity().toPlainString());
         dlg.setTitle("Edit Item");
         dlg.setHeaderText("Editing: " + sel.getMedicineName());
-        dlg.setContentText("New Quantity:");
+        dlg.setContentText("New Quantity (0 = returned):");
         dlg.showAndWait().ifPresent(val -> {
             try {
                 BigDecimal newQty = new BigDecimal(val.trim());
-                if (newQty.compareTo(BigDecimal.ZERO) <= 0) throw new NumberFormatException();
+                if (newQty.signum() < 0) throw new NumberFormatException();   // 0 = the customer returned it all
                 sel.setQuantity(newQty);
                 sel.recalculate();
                 cartTable.refresh();
                 updateTotals();
             } catch (NumberFormatException e) {
-                AlertUtil.warn("Invalid Qty", "Enter a valid positive quantity.");
+                AlertUtil.warn("Invalid Qty", "Enter a quantity of 0 or more (0 = returned).");
             }
         });
     }
@@ -301,6 +311,7 @@ public class BillEditController {
 
         String cur = AppConfig.get("currency_symbol", "Rs.");
         totalLabel.setText(cur + " " + rounded.toPlainString());
+        lastTotal = rounded;
 
         try {
             BigDecimal paid = new BigDecimal(amountPaidField.getText().trim());
@@ -315,10 +326,10 @@ public class BillEditController {
 
     @FXML
     private void handleSave() {
-        if (cartItems.isEmpty()) {
-            AlertUtil.warn("Empty Cart", "Add at least one item to the edited bill.");
-            return;
-        }
+        // Lines set to 0 were returned: they go back into stock and leave the bill
+        List<BillItem> kept = new ArrayList<>();
+        for (BillItem it : cartItems) if (it.getQuantity() != null && it.getQuantity().signum() > 0) kept.add(it);
+        if (kept.isEmpty()) { returnWholeBill(); return; }
 
         BigDecimal paid;
         try {
@@ -343,7 +354,7 @@ public class BillEditController {
 
         new Thread(() -> {
             try {
-                List<BillItem> items = new ArrayList<>(cartItems);
+                List<BillItem> items = kept;
                 String name = custName.isEmpty() ? "Walk-in" : custName;
                 Bill edited;
                 try {
@@ -382,6 +393,33 @@ public class BillEditController {
         }, "edit-bill-thread").start();
     }
 
+    /** Every line is 0: the customer returned everything, so the whole bill is voided (stock back, refund). */
+    private void returnWholeBill() {
+        if (cartItems.isEmpty()) {
+            AlertUtil.warn("Empty Cart", "Add at least one item to the edited bill.");
+            return;
+        }
+        if (!AlertUtil.confirm("Everything Returned",
+                "All quantities are 0: the customer is returning everything on bill "
+                + originalBill.getInvoiceNumber() + ".\n\nCancel the whole bill? All medicines go back into stock "
+                + "and the refund is entered in cash flow.")) return;
+        saveButton.setDisable(true);
+        new Thread(() -> {
+            try {
+                billingService.cancelBill(originalBill.getInvoiceNumber());
+                Platform.runLater(() -> {
+                    AlertUtil.info("Bill Cancelled", "Bill " + originalBill.getInvoiceNumber() + " cancelled; all items restocked.");
+                    closeWindow();
+                });
+            } catch (Exception ex) {
+                Platform.runLater(() -> {
+                    saveButton.setDisable(false);
+                    AlertUtil.error("Cancel Bill Error", ex.getMessage());
+                });
+            }
+        }, "edit-bill-cancel").start();
+    }
+
     @FXML
     private void handleCancel() {
         closeWindow();
@@ -416,7 +454,8 @@ public class BillEditController {
         searchField.requestFocus();
     }
 
+    /** Back to the screen this was opened from (Bill Lookup). */
     private void closeWindow() {
-        ((Stage) saveButton.getScene().getWindow()).close();
+        com.medstore.util.Shell.goBack(saveButton);
     }
 }

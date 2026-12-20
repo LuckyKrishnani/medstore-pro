@@ -57,7 +57,7 @@
                             <TableColumn styleClass="align-right" fx:id="colInvBalance"  text="Balance (Rs.)" prefWidth="105"/>
                             <TableColumn styleClass="align-center" fx:id="colInvAge"      text="Age"           prefWidth="70" />
                             <TableColumn styleClass="align-center" fx:id="colInvStatus"   text="Status"        prefWidth="95" />
-                            <TableColumn styleClass="align-center" fx:id="colInvActions"  text="Actions"       prefWidth="290"/>
+                            <TableColumn styleClass="align-center" fx:id="colInvActions"  text="Actions"       prefWidth="345"/>
                         </columns>
                         <placeholder><Label styleClass="text-muted" text="No invoices found."/></placeholder>
                     </TableView>

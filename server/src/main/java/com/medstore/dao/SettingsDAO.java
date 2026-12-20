@@ -24,6 +24,7 @@ public class SettingsDAO {
         "return.days",                 // returns accepted up to this many days after the bill date
         "hospital_wht_rate", "hospital_max_due_days",   // hospital receipts (Settings → Hospital)
         "quotation.valid_days", "quotation.terms", "quotation.signatory", "quotation.footer",
+        "pos_default_discount",        // POS: discount % filled in on every new line (the cashier can change it)
         SettingsDAO.MAX_DISCOUNT_KEY   // qualified: declared below
     );
     /** Highest line discount (%) a salesman may give without a manager PIN. */
@@ -51,7 +52,7 @@ public class SettingsDAO {
              PreparedStatement ps = c.prepareStatement(UPSERT)) {
             for (Map.Entry<String, String> e : values.entrySet()) {
                 if (!WRITABLE.contains(e.getKey())) throw new IllegalArgumentException("Setting not editable: " + e.getKey());
-                if (MAX_DISCOUNT_KEY.equals(e.getKey())) validatePercent(e.getValue());
+                if (MAX_DISCOUNT_KEY.equals(e.getKey()) || "pos_default_discount".equals(e.getKey())) validatePercent(e.getValue());
                 if ("return.days".equals(e.getKey())) validateDays(e.getValue());
                 validateOther(e.getKey(), e.getValue());
                 ps.setString(1, e.getKey());

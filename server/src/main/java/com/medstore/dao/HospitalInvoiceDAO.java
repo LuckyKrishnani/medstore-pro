@@ -185,6 +185,86 @@ public class HospitalInvoiceDAO {
         }
     }
 
+    /**
+     * Revises a saved invoice under the same number: its lines are replaced (medicines added,
+     * changed or removed), the old lines' stock goes back and the new lines are supplied, the
+     * totals and the hospital's balance follow. Refused for a cancelled invoice, and when the new
+     * total would be below what has already been received against it.
+     */
+    public void revise(HospitalInvoice inv) throws SQLException {
+        if (inv.getItems() == null || inv.getItems().isEmpty())
+            throw new IllegalArgumentException("Keep at least one line on the invoice (cancel it instead).");
+        try (Connection c = DatabaseConfig.getConnection()) {
+            c.setAutoCommit(false);
+            try {
+                long customerId = lockOwn(c, inv.getId());
+                String num, status;
+                BigDecimal oldTotal, settled;
+                try (PreparedStatement ps = c.prepareStatement(
+                        "SELECT invoice_number, status, total_amount, amount_paid + deducted + written_off FROM hospital_invoices WHERE id=?")) {
+                    ps.setLong(1, inv.getId());
+                    try (ResultSet rs = ps.executeQuery()) {
+                        rs.next();
+                        num = rs.getString(1); status = rs.getString(2);
+                        oldTotal = rs.getBigDecimal(3); settled = rs.getBigDecimal(4);
+                    }
+                }
+                if ("CANCELLED".equals(status)) throw new IllegalArgumentException("Invoice " + num + " is cancelled; it cannot be changed.");
+                int minExpiryDays;
+                try (PreparedStatement ps = c.prepareStatement("SELECT min_expiry_days FROM hospital_customers WHERE id=?")) {
+                    ps.setLong(1, customerId);
+                    try (ResultSet rs = ps.executeQuery()) { minExpiryDays = rs.next() ? rs.getInt(1) : 0; }
+                }
+                inv.recalcTotals();
+                if (settled != null && inv.getTotalAmount().compareTo(settled) < 0)
+                    throw new IllegalArgumentException("Rs " + settled.toPlainString() + " has already been received or settled against invoice "
+                            + num + "; the new total Rs " + inv.getTotalAmount().toPlainString() + " cannot be lower. Cancel the receipt first.");
+                BigDecimal increase = inv.getTotalAmount().subtract(oldTotal == null ? BigDecimal.ZERO : oldTotal);
+                if (increase.signum() > 0) HospitalReceiptService.requireCreditApproval(c, customerId, increase);
+
+                List<HospitalInvoiceItem> before = loadItems(inv.getId(), c);
+                // Old lines back into their batches (net of earlier revisions), then the new lines out
+                try {
+                    StockLedger.reverseNet(c, StockLedger.HOSPITAL_SUPPLY, List.of(StockLedger.HOSPITAL_EDIT_REVERSE),
+                            num, StockLedger.HOSPITAL_EDIT_REVERSE);
+                } catch (StockLedger.StockException e) {
+                    throw new IllegalArgumentException("Could not put the old lines' stock back: " + e.getMessage());
+                }
+                try (PreparedStatement ps = c.prepareStatement("DELETE FROM hospital_invoice_items WHERE invoice_id=?")) {
+                    ps.setLong(1, inv.getId()); ps.executeUpdate();
+                }
+                int order = 1;
+                for (HospitalInvoiceItem item : inv.getItems()) {
+                    item.setInvoiceId(inv.getId());
+                    item.setSortOrder(order++);
+                    supplyStock(c, num, item, minExpiryDays);
+                    insertItem(item, c);
+                }
+                try (PreparedStatement ps = c.prepareStatement(
+                        "UPDATE hospital_invoices SET ref_number=?, sub_total=?, discount_rate=?, discount_amount=?, tax_rate=?, " +
+                        "tax_amount=?, total_amount=?, notes=?, updated_at=NOW() WHERE id=?")) {
+                    ps.setString(1, inv.getRefNumber());
+                    ps.setBigDecimal(2, inv.getSubTotal());
+                    ps.setBigDecimal(3, inv.getDiscountRate());
+                    ps.setBigDecimal(4, inv.getDiscountAmount());
+                    ps.setBigDecimal(5, inv.getTaxRate());
+                    ps.setBigDecimal(6, inv.getTaxAmount());
+                    ps.setBigDecimal(7, inv.getTotalAmount());
+                    ps.setString(8, inv.getNotes());
+                    ps.setLong(9, inv.getId());
+                    ps.executeUpdate();
+                }
+                String change = before.size() + " line(s), Rs " + (oldTotal == null ? "0" : oldTotal.toPlainString())
+                        + " → " + inv.getItems().size() + " line(s), Rs " + inv.getTotalAmount().toPlainString();
+                HospitalReceiptService.event(c, inv.getId(), "EDIT", null, null, null, null, "Invoice revised: " + change);
+                AuditDAO.log(c, "HOSP_INVOICE_EDIT", "hospital_invoice", String.valueOf(inv.getId()),
+                        "Rs " + (oldTotal == null ? "0" : oldTotal.toPlainString()), "Rs " + inv.getTotalAmount().toPlainString(), change);
+                HospitalLedger.recalcCustomer(c, customerId);
+                c.commit();
+            } catch (SQLException | RuntimeException e) { c.rollback(); throw e; }
+        }
+    }
+
     // ── Changes ───────────────────────────────────────────────────────────────
 
     /** Only cancelling is done through this: the other statuses follow from the stage and the money. */
@@ -436,7 +516,8 @@ public class HospitalInvoiceDAO {
         }
         if (!StockLedger.movements(c, StockLedger.HOSPITAL_SUPPLY_CANCEL, num).isEmpty()) return;  // already returned
         try {
-            StockLedger.reverse(c, StockLedger.HOSPITAL_SUPPLY, num, StockLedger.HOSPITAL_SUPPLY_CANCEL);
+            StockLedger.reverseNet(c, StockLedger.HOSPITAL_SUPPLY, List.of(StockLedger.HOSPITAL_EDIT_REVERSE), num,
+                    StockLedger.HOSPITAL_SUPPLY_CANCEL);
         } catch (StockLedger.StockException e) {
             throw new IllegalArgumentException("Could not put the stock back: " + e.getMessage());
         }

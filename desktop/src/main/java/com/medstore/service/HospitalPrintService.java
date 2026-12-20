@@ -21,6 +21,16 @@ public class HospitalPrintService {
     private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("d/M/yyyy");
     private static final int MIN_ITEM_ROWS = 8;
 
+    /** Item table columns and their widths (relative; printed as % so the filler lines match). */
+    private static final String[] COLS = {"S.NO", "DESCRIPTION", "PAK SIZE", "MFG COMP", "BATCH NO", "MFG DATE", "EXP DATE", "QTY", "RATE", "AMOUNT"};
+    private static final int[] COL_PX = {43, 230, 64, 94, 88, 70, 70, 52, 70, 102};
+
+    private static double pct(int px) {
+        int sum = 0;
+        for (int w : COL_PX) sum += w;
+        return Math.round(px * 10000.0 / sum) / 100.0;
+    }
+
     public void printInvoice(HospitalInvoice inv) {
         try {
             String html = buildHtml(inv);
@@ -58,8 +68,12 @@ public class HospitalPrintService {
         // These are configurable from Settings → Printer Settings.
         String topMm    = AppConfig.get("letterhead.top.mm",    "68");
         String bottomMm = AppConfig.get("letterhead.bottom.mm", "40");
-        String pagePadding      = letterhead ? topMm + "mm 8mm " + bottomMm + "mm" : "9mm 8mm 7mm";
-        String pagePaddingPrint = letterhead ? topMm + "mm 8mm " + bottomMm + "mm" : "8mm 8mm 6mm";
+        // Totals at the bottom: the item table fills the page and the totals sit in the bottom-right
+        // corner, on the bottom line (letterhead: its bottom margin; plain paper: plain.bottom.mm)
+        boolean bottom = Boolean.parseBoolean(AppConfig.get("print.totals_at_bottom", "true"));
+        String plainBottomMm = AppConfig.get("plain.bottom.mm", "7");
+        String pagePadding      = letterhead ? topMm + "mm 8mm " + bottomMm + "mm" : "9mm 8mm " + plainBottomMm + "mm";
+        String pagePaddingPrint = letterhead ? topMm + "mm 8mm " + bottomMm + "mm" : "8mm 8mm " + plainBottomMm + "mm";
 
         StringBuilder sb = new StringBuilder();
 
@@ -104,7 +118,27 @@ public class HospitalPrintService {
         sb.append(".lh-contact{font-size:11px;color:#333;margin-top:3px;}");
         sb.append(".contact{display:flex;gap:14px;justify-content:space-between;font-size:10px;font-weight:700;padding-top:6px;text-transform:none;color:#1f2f54;}");
         sb.append(".contact span{white-space:nowrap;}");
-        sb.append("@media print{body{background:#fff;} .page{margin:0;padding:").append(pagePaddingPrint).append(";} @page{size:A4 portrait;margin:0;}}");
+        if (bottom) {
+            // One A4 column: the table area grows, the last block sits on the bottom line
+            sb.append(".page{display:flex;flex-direction:column;min-height:296.5mm;}");
+            sb.append(".items{table-layout:fixed;}");
+            sb.append(".items-fill{flex:1 1 auto;}");
+            sb.append(".items tr.fill td{height:0;padding:0;}");
+            sb.append(".end{display:grid;grid-template-columns:1fr 252px;break-inside:avoid;page-break-inside:avoid;}");
+            sb.append(".end-left{display:flex;flex-direction:column;}");
+            sb.append(".end-left .words{flex:1 1 auto;}");
+            sb.append(".end .signature-box,.end .words{border-right:0;}");
+            sb.append(".end .totals{height:100%;}");
+            sb.append(".footer{margin-top:6px;}");
+        }
+        if (bottom) {
+            // Every printed page keeps the top and bottom lines (a long bill goes on to page 2 below the letterhead header)
+            String t = letterhead ? topMm : "9", b = letterhead ? bottomMm : plainBottomMm;
+            sb.append("@media print{body{background:#fff;} .page{margin:0;padding:0 8mm;min-height:calc(296.5mm - ").append(t).append("mm - ").append(b)
+              .append("mm);} @page{size:A4 portrait;margin:").append(t).append("mm 0 ").append(b).append("mm 0;}}");
+        } else {
+            sb.append("@media print{body{background:#fff;} .page{margin:0;padding:").append(pagePaddingPrint).append(";} @page{size:A4 portrait;margin:0;}}");
+        }
 
         sb.append("</style></head><body>");
 
@@ -155,16 +189,9 @@ public class HospitalPrintService {
         // TABLE
         sb.append("<table class='items'>");
         sb.append("<thead><tr>");
-        sb.append("<th style='width:43px;'>S.NO</th>");
-        sb.append("<th style='width:230px;'>DESCRIPTION</th>");
-        sb.append("<th style='width:64px;'>PAK SIZE</th>");
-        sb.append("<th style='width:94px;'>MFG COMP</th>");
-        sb.append("<th style='width:88px;'>BATCH NO</th>");
-        sb.append("<th style='width:70px;'>MFG DATE</th>");
-        sb.append("<th style='width:70px;'>EXP DATE</th>");
-        sb.append("<th style='width:52px;'>QTY</th>");
-        sb.append("<th style='width:70px;'>RATE</th>");
-        sb.append("<th style='width:102px;'>AMOUNT</th>");
+        for (int c = 0; c < COLS.length; c++) {
+            sb.append("<th style='width:").append(pct(COL_PX[c])).append("%;'>").append(COLS[c]).append("</th>");
+        }
         sb.append("</tr></thead><tbody>");
 
         int i = 1;
@@ -182,39 +209,39 @@ public class HospitalPrintService {
             sb.append("<td class='right'>").append(fmtMoney(item.calcAmount())).append("</td>");
             sb.append("</tr>");
         }
-        for (int filler = items.size(); filler < MIN_ITEM_ROWS; filler++) {
+        for (int filler = items.size(); !bottom && filler < MIN_ITEM_ROWS; filler++) {
             sb.append("<tr>");
             sb.append("<td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td>");
             sb.append("</tr>");
         }
 
+        if (bottom) sb.append("<tr class='fill'>").append("<td></td>".repeat(COLS.length)).append("</tr>");
         sb.append("</tbody></table>");
 
-        // WORDS + TOTALS
-        sb.append("<div class='summary'>");
-        sb.append("<div class='words'>");
-        sb.append("<div class='t'>AMOUNT IN WORDS</div>");
-        sb.append("<div class='v'>").append(esc(amountInWords(total))).append("</div>");
-        sb.append("</div>");
+        String totalsTable = "<table class='totals'>"
+            + "<tr><td class='label'>SUB TOTAL</td><td class='right'>" + fmtMoney(sub) + "</td></tr>"
+            + "<tr><td class='label'>DIS RATE</td><td class='right'>" + fmtPercent(dRate) + "</td></tr>"
+            + "<tr><td class='label'>DISCOUNT</td><td class='right'>" + fmtMoney(dAmt) + "</td></tr>"
+            + "<tr><td class='label'>TAX RATE</td><td class='right'>" + fmtPercent(tRate) + "</td></tr>"
+            + "<tr><td class='label'>TAX</td><td class='right'>" + fmtMoney(tAmt) + "</td></tr>"
+            + "<tr class='total-row'><td class='label'>TOTAL</td><td class='right'>" + fmtMoney(total) + "</td></tr>"
+            + "</table>";
+        String words = "<div class='words'><div class='t'>AMOUNT IN WORDS</div><div class='v'>"
+            + esc(amountInWords(total)) + "</div></div>";
+        String signature = "<div class='signature-box'><div class='signature-top'>FOR,</div>"
+            + "<div class='signature-name'>M/S " + esc(name) + "</div></div>";
 
-        sb.append("<table class='totals'>");
-        sb.append("<tr><td class='label'>SUB TOTAL</td><td class='right'>").append(fmtMoney(sub)).append("</td></tr>");
-        sb.append("<tr><td class='label'>DIS RATE</td><td class='right'>").append(fmtPercent(dRate)).append("</td></tr>");
-        sb.append("<tr><td class='label'>DISCOUNT</td><td class='right'>").append(fmtMoney(dAmt)).append("</td></tr>");
-        sb.append("<tr><td class='label'>TAX RATE</td><td class='right'>").append(fmtPercent(tRate)).append("</td></tr>");
-        sb.append("<tr><td class='label'>TAX</td><td class='right'>").append(fmtMoney(tAmt)).append("</td></tr>");
-        sb.append("<tr class='total-row'><td class='label'>TOTAL</td><td class='right'>").append(fmtMoney(total)).append("</td></tr>");
-        sb.append("</table>");
-        sb.append("</div>");
-
-        // SIGNATURE
-        sb.append("<div class='lower'>");
-        sb.append("<div class='lower-left'></div>");
-        sb.append("<div class='signature-box'>");
-        sb.append("<div class='signature-top'>FOR,</div>");
-        sb.append("<div class='signature-name'>M/S ").append(esc(name)).append("</div>");
-        sb.append("</div>");
-        sb.append("</div>");
+        if (bottom) {
+            // Free space below the lines: the table's last (empty) row is stretched over it on load,
+            // so the column lines carry on down to the last block however few lines there are
+            sb.append("<div class='items-fill'></div>");
+            // Last block on the bottom line: words and signature on the left, totals in the bottom-right corner
+            sb.append("<div class='end'><div class='end-left'>").append(words).append(signature).append("</div>")
+              .append(totalsTable).append("</div>");
+        } else {
+            sb.append("<div class='summary'>").append(words).append(totalsTable).append("</div>");
+            sb.append("<div class='lower'><div class='lower-left'></div>").append(signature).append("</div>");
+        }
 
         // FOOTER — skipped when printing on pre-printed letterhead paper
         if (!letterhead) {
@@ -234,7 +261,15 @@ public class HospitalPrintService {
             sb.append("</div>");
         }
 
-        sb.append("</div></body></html>");
+        sb.append("</div>");
+        if (bottom) {
+            // Moves the free space into the table's last row (the page keeps its height)
+            sb.append("<script>function fit(){var s=document.querySelector('.items-fill'),c=document.querySelectorAll('tr.fill td');")
+              .append("if(!s||!c.length)return;var h=s.getBoundingClientRect().height;if(h<1)return;")
+              .append("var cur=c[0].getBoundingClientRect().height;c.forEach(function(t){t.style.height=(cur+h)+'px';});}")
+              .append("window.addEventListener('load',fit);window.addEventListener('beforeprint',fit);</script>");
+        }
+        sb.append("</body></html>");
 
         return sb.toString();
     }

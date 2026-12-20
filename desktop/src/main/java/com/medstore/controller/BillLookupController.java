@@ -74,6 +74,8 @@ public class BillLookupController {
         setupBillTable();
         setupItemTable();
         searchField.setOnAction(e -> handleSearch());
+        // Kept open between visits: back from Edit Bill the list shows the new status
+        com.medstore.util.ScreenRefresh.whenShownAgain(billTable, () -> { if (!searchField.getText().isBlank()) handleSearch(); });
 
         // Barcode scanner support: if the typed text is all digits, auto-select
         // Invoice No radio so scanning a bill barcode goes straight to that bill.
@@ -250,29 +252,24 @@ public class BillLookupController {
                 "This bill's status is: " + selected.getStatus());
             return;
         }
+        // After a return the revised invoice starts from what the customer kept
+        Bill current;
         try {
-            FXMLLoader loader = new FXMLLoader(
-                getClass().getResource("/fxml/bill_edit.fxml"));
-            Scene scene = com.medstore.util.FxmlLoader.themed(loader.load());
-
-            BillEditController ctrl = loader.getController();
-            ctrl.loadOriginalBill(selected);
-
-            Stage stage = new Stage();
-            stage.setTitle("Edit Bill \u2014 " + selected.getInvoiceNumber());
-            stage.setScene(scene);
-            stage.initOwner(billTable.getScene().getWindow());
-            stage.initModality(Modality.APPLICATION_MODAL);
-            stage.setResizable(true);
-            stage.showAndWait();
-
-            // Refresh results to reflect updated bill status
-            if (!searchField.getText().isBlank()) handleSearch();
-
+            current = billDAO.findForRevision(selected.getInvoiceNumber()).orElse(selected);
         } catch (Exception e) {
-            log.error("Failed to open edit bill window", e);
-            AlertUtil.error("Error", "Could not open edit window: " + e.getMessage());
+            log.warn("Could not load returns for {}", selected.getInvoiceNumber(), e);
+            current = selected;
         }
+        if (current.getItems() == null || current.getItems().isEmpty()) {
+            if (!AlertUtil.confirm("Everything Returned",
+                    "Every medicine on " + selected.getInvoiceNumber() + " has been returned.\n\n"
+                    + "Make a revised invoice with new medicines only?")) return;
+        }
+        // Opens in this window; Back (or Save / Cancel) returns here with the list refreshed
+        var shell = com.medstore.util.Shell.of(billTable);
+        if (shell == null) { AlertUtil.warn("Edit Bill", "Open Bill Lookup from the main window to edit a bill."); return; }
+        BillEditController.startWith(current);
+        shell.open("bill_edit.fxml", "Edit Bill " + selected.getInvoiceNumber());
     }
 
     // ── Cancel Bill ───────────────────────────────────────────────────────────

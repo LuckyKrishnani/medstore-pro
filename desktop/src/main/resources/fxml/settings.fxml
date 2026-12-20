@@ -196,6 +196,17 @@
                                 <Label styleClass="text-sm, text-muted" text="Increase top if content overlaps the header. Increase bottom if content overlaps the footer."
                                        wrapText="true"/>
                             </HBox>
+                            <HBox alignment="CENTER_LEFT" spacing="20">
+                                <CheckBox styleClass="text-sm, bold, text-primary" fx:id="totalsBottomCheck"
+                                          text="Hospital invoice: totals in the bottom-right corner"/>
+                                <HBox alignment="CENTER_LEFT" spacing="8">
+                                    <Label styleClass="text-sm, bold, text-primary" text="Plain paper bottom margin (mm):"/>
+                                    <TextField fx:id="plainBottomField" prefWidth="60"
+                                               styleClass="input-field" promptText="e.g. 7"/>
+                                </HBox>
+                                <Label styleClass="text-sm, text-muted" wrapText="true"
+                                       text="The table fills the page and the totals sit on the bottom line, even with one medicine. On letterhead the bottom line is the Bottom Margin above."/>
+                            </HBox>
                         </VBox>
 
                         <!-- Printer selection row -->
@@ -279,6 +290,13 @@
                             <Button fx:id="saveDiscountBtn" text="Save" onAction="#handleSaveMaxDiscount"><graphic><FontIcon iconLiteral="mdi2c-content-save-outline"/></graphic></Button>
                         </HBox>
                         <Label styleClass="text-sm, text-muted" fx:id="discountNoteLabel" wrapText="true"/>
+                        <HBox spacing="12" alignment="CENTER_LEFT">
+                            <Label text="Default POS discount (%)" styleClass="form-label" prefWidth="240"/>
+                            <TextField fx:id="posDiscountField" styleClass="input-field" prefWidth="80" promptText="e.g. 10"/>
+                            <Button fx:id="savePosDiscountBtn" text="Save" onAction="#handleSavePosDiscount"><graphic><FontIcon iconLiteral="mdi2c-content-save-outline"/></graphic></Button>
+                        </HBox>
+                        <Label styleClass="text-sm, text-muted" wrapText="true"
+                               text="Filled in on every new POS line. The cashier can still change it on a line (e.g. less on taxed items). Keep it at or below the max discount above, or every bill will need approval."/>
                         <HBox spacing="12" alignment="CENTER_LEFT">
                             <Label text="Warn when selling a batch expiring within (days)" styleClass="form-label" prefWidth="240" wrapText="true"/>
                             <TextField fx:id="nearExpiryField" styleClass="input-field" prefWidth="80"/>

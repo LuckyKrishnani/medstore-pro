@@ -134,10 +134,10 @@
                                 maxWidth="Infinity"><graphic><FontIcon iconLiteral="mdi2p-printer"/></graphic>
                             <tooltip><Tooltip text="Reprint receipt for selected bill"/></tooltip>
                         </Button>
-                        <Button text="Edit Bill" onAction="#handleEditBill"
+                        <Button text="Edit / Add Medicines" onAction="#handleEditBill"
                                 styleClass="btn-primary" HBox.hgrow="ALWAYS"
                                 maxWidth="Infinity"><graphic><FontIcon iconLiteral="mdi2p-pencil-outline"/></graphic>
-                            <tooltip><Tooltip text="Modify items on a COMPLETED bill"/></tooltip>
+                            <tooltip><Tooltip text="Revised invoice: add medicines, change or remove lines (after a return, only what the customer kept is loaded)"/></tooltip>
                         </Button>
                         <Button text="Cancel" onAction="#handleCancelBill"
                                 styleClass="btn-danger" HBox.hgrow="ALWAYS"

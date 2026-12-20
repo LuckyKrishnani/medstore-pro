@@ -66,7 +66,7 @@ public final class AccessPolicy {
         write(BILLING_CREATE, "BillingService", "createBill");
         write(BILLING_EDIT,   "BillingService", "editBill", "cancelBill");
         read(BILLING_VIEW, "BillDAO", "findByCustomerId", "findByCustomerName", "findByCustomerPhone",
-                "findByDateRange", "findByInvoiceStandalone", "findByInvoicePrefix", "getLastBill");
+                "findByDateRange", "findByInvoiceStandalone", "findByInvoicePrefix", "findForRevision", "getLastBill");
 
         read(RETURNS_SALE,  "SaleReturnDAO", "findAll", "findById", "search", "soldBatches", "billForReturn");
         write(RETURNS_SALE, "SaleReturnDAO", "save");
@@ -98,7 +98,7 @@ public final class AccessPolicy {
         // ── purchases ─────────────────────────────────────────────────────────
         read(PURCHASE_RECEIVE, "PurchaseDAO", "findAll", "findById", "findByDateRange", "findBySupplierId",
                 "findByCompanyName", "search");
-        write(PURCHASE_RECEIVE, "PurchaseDAO", "save", "updateHeader", "updateItem");
+        write(PURCHASE_RECEIVE, "PurchaseDAO", "save", "revise", "updateHeader", "updateItem");
         // ── scanned distributor bills (drafts until Save) ──────────────────────
         read(PURCHASE_SCAN, "PurchaseScanService", "findDraft", "findOpenDrafts", "pageImage");
         write(PURCHASE_SCAN, "PurchaseScanService", "scan", "refresh", "confirm", "deleteDraft", "enterByHand", "retryNow", "rotatePage");
@@ -129,7 +129,7 @@ public final class AccessPolicy {
         write(HOSPITAL_MANAGE, "QuotationDAO", "save", "delete");
         read(HOSPITAL_MANAGE, "HospitalInvoiceDAO", "findAll", "findByCustomer", "findById", "findByStatus",
                 "findYearEndChaseList", "findEvents", "listDocuments", "getDocument");
-        write(HOSPITAL_MANAGE, "HospitalInvoiceDAO", "save", "delete", "updateStatus", "setStage",
+        write(HOSPITAL_MANAGE, "HospitalInvoiceDAO", "save", "revise", "delete", "updateStatus", "setStage",
                 "updateDocuments", "addFollowUp", "addDocument");   // save: credit override checked inside
         read(HOSPITAL_MANAGE, "HospitalReceiptService", "findReceipts", "findReceipt", "chequesDue", "openInvoices",
                 "invoiceHistory", "receiptAllocations", "deductionsReport", "creditCheck");

@@ -158,8 +158,11 @@ public class BillingService {
             }
             DiscountCheck dc = checkDiscounts(conn, newItems);
 
-            // Undo the original
-            restock(conn, original, StockLedger.SALE_EDIT_REVERSE);
+            // Undo the original. Units the customer already returned are back in stock (and any
+            // cash refund already left the drawer), so only what is still out is undone.
+            Returns rets = returnsOf(conn, original);
+            if (rets.numbers().isEmpty()) restock(conn, original, StockLedger.SALE_EDIT_REVERSE);
+            else restockNetOfReturns(conn, original, rets.numbers(), StockLedger.SALE_EDIT_REVERSE);
             addCredit(conn, original.getPaymentMethod(), original.getCustomerId(),
                       original.getTotalAmount(), original.getAmountPaid(), -1);
             ControlledDrugDAO.markInvoice(conn, originalInvoiceNumber, "EDITED");
@@ -170,7 +173,9 @@ public class BillingService {
                 ps.executeUpdate();
             }
             cashFlowDAO.insert(conn, new CashFlowEntry("EDIT_REVERSAL", originalInvoiceNumber,
-                    "Edit reversal of " + originalInvoiceNumber, BigDecimal.ZERO, original.getTotalAmount(),
+                    "Edit reversal of " + originalInvoiceNumber
+                            + (rets.numbers().isEmpty() ? "" : " (after returns " + String.join(", ", rets.numbers()) + ")"),
+                    BigDecimal.ZERO, original.getTotalAmount().subtract(rets.cashRefunded()).max(BigDecimal.ZERO),
                     original.getBranchCode(), currentUser != null ? currentUser.getUserId() : "ADMIN"));
 
             // Save the replacement (stock first, so lines carry their batch prices)
@@ -234,12 +239,14 @@ public class BillingService {
                 ps.setString(1, invoiceNumber);
                 ps.executeUpdate();
             }
-            restock(conn, bill, StockLedger.SALE_CANCEL);
+            Returns rets = returnsOf(conn, bill);
+            if (rets.numbers().isEmpty()) restock(conn, bill, StockLedger.SALE_CANCEL);
+            else restockNetOfReturns(conn, bill, rets.numbers(), StockLedger.SALE_CANCEL);
             addCredit(conn, bill.getPaymentMethod(), bill.getCustomerId(),
                       bill.getTotalAmount(), bill.getAmountPaid(), -1);
             ControlledDrugDAO.markInvoice(conn, invoiceNumber, "CANCELLED");
             cashFlowDAO.insert(conn, new CashFlowEntry("REFUND", invoiceNumber, "Refund/Cancel for " + invoiceNumber,
-                    BigDecimal.ZERO, bill.getTotalAmount(), bill.getBranchCode(),
+                    BigDecimal.ZERO, bill.getTotalAmount().subtract(rets.cashRefunded()).max(BigDecimal.ZERO), bill.getBranchCode(),
                     SessionManager.getCurrentUser() != null ? SessionManager.getCurrentUser().getUserId() : "ADMIN"));
             AuditDAO.log(conn, "BILL_CANCEL", "BILL", invoiceNumber,
                     describe(invoiceNumber, bill.getTotalAmount(), bill.getItems()), "CANCELLED", null);
@@ -452,6 +459,59 @@ public class BillingService {
             }
         } catch (StockLedger.StockException e) {
             throw new BillingException("Cannot restock bill " + bill.getInvoiceNumber() + ": " + e.getMessage());
+        }
+    }
+
+    /** Sale returns made against a bill: their numbers and the cash already refunded. */
+    record Returns(List<String> numbers, BigDecimal cashRefunded) {}
+
+    private static Returns returnsOf(Connection conn, Bill bill) throws SQLException {
+        List<String> nos = new ArrayList<>();
+        BigDecimal cash = BigDecimal.ZERO;
+        try (java.sql.PreparedStatement ps = conn.prepareStatement(
+                "SELECT return_number, total_amount, refund_method FROM sale_returns " +
+                "WHERE (bill_id = ? OR original_invoice = ?) AND status <> 'CANCELLED' ORDER BY id")) {
+            ps.setLong(1, bill.getId());
+            ps.setString(2, bill.getInvoiceNumber());
+            try (java.sql.ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    nos.add(rs.getString(1));
+                    if ("CASH".equals(rs.getString(3)) && rs.getBigDecimal(2) != null) cash = cash.add(rs.getBigDecimal(2));
+                }
+            }
+        }
+        return new Returns(nos, cash);
+    }
+
+    /** Puts back what a bill took from each batch, less what its returns already put back. */
+    private void restockNetOfReturns(Connection conn, Bill bill, List<String> returnNos, String movementType)
+            throws SQLException, BillingException {
+        String inv = bill.getInvoiceNumber();
+        List<StockLedger.Movement> sold = StockLedger.movements(conn, StockLedger.SALE, inv);
+        if (sold.isEmpty()) {
+            throw new BillingException("Bill " + inv + " was made before batch tracking and has returns, so it cannot be "
+                    + "revised. Make a new bill for the extra medicines.");
+        }
+        Map<String, BigDecimal> back = new java.util.HashMap<>();
+        for (String rn : returnNos) {
+            for (StockLedger.Movement m : StockLedger.movements(conn, StockLedger.SALE_RETURN, rn)) {
+                if (m.qtyChange().signum() > 0) back.merge(m.medicineId() + ":" + m.batchId(), m.qtyChange(), BigDecimal::add);
+            }
+        }
+        try {
+            for (StockLedger.Movement m : sold) {
+                if (m.qtyChange().signum() >= 0) continue;
+                String key = m.medicineId() + ":" + m.batchId();
+                BigDecimal qty = m.qtyChange().negate();
+                BigDecimal already = back.getOrDefault(key, BigDecimal.ZERO).min(qty);
+                back.put(key, back.getOrDefault(key, BigDecimal.ZERO).subtract(already));
+                qty = qty.subtract(already);
+                if (qty.signum() <= 0) continue;
+                if (m.batchId() != null) StockLedger.putBack(conn, m.medicineId(), m.batchId(), qty, movementType, inv);
+                else StockLedger.put(conn, m.medicineId(), qty, "", null, null, null, movementType, inv);
+            }
+        } catch (StockLedger.StockException e) {
+            throw new BillingException("Cannot restock bill " + inv + ": " + e.getMessage());
         }
     }
 

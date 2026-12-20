@@ -46,7 +46,7 @@ public final class Shell {
     private static final String KEY    = "medstore.shell";
     private static final String SCREEN = "medstore.shell.screen";
     private static final PseudoClass SELECTED = PseudoClass.getPseudoClass("selected");
-    private static final Set<String> KEEP_ALIVE = Set.of("billing.fxml", "purchase.fxml", "hospital_billing.fxml");
+    private static final Set<String> KEEP_ALIVE = Set.of("billing.fxml", "purchase.fxml", "hospital_billing.fxml", "bill_lookup.fxml");
 
     /** A place the user can go to: shown in the sidebar and in the command palette. */
     public record Destination(String fxml, String title, String iconLiteral, String section) {}
@@ -61,6 +61,10 @@ public final class Shell {
     private ButtonBase homeButton;
     private Runnable onHome;
     private String current;          // FXML of the open screen; null = home
+    private String currentTitle;
+    /** Screens to go back to (most recent first); emptied when the dashboard is shown. */
+    private final java.util.Deque<Destination> history = new java.util.ArrayDeque<>();
+    private javafx.scene.control.Button backButton;
     private boolean adminHome;
 
     // Compact sidebar (icons only) gives screens room on 1366-wide shop PCs. Automatic: compact while
@@ -130,10 +134,48 @@ public final class Shell {
     public void showHome() {
         frame.setCenter(home);
         current = null;
+        currentTitle = null;
+        history.clear();
+        updateBack();
         select(homeButton);
         setTitle(homeTitle);
         applyCompact();
         if (onHome != null) onHome.run();
+    }
+
+    /** Back to the screen before this one (the dashboard when there is none). */
+    public void back() {
+        Destination prev = history.poll();
+        if (prev == null) { showHome(); return; }
+        if (open(prev.fxml(), prev.title(), true) == null) showHome();
+    }
+
+    /** Back from the screen holding {@code anyNodeInScreen}; closes its window when it is not in the shell. */
+    public static void goBack(Node anyNodeInScreen) {
+        Shell shell = of(anyNodeInScreen);
+        if (shell != null) shell.back();
+        else if (anyNodeInScreen.getScene() != null && anyNodeInScreen.getScene().getWindow() instanceof Stage s) s.close();
+    }
+
+    /** The "← Back" button on the top bar, shown while there is a screen to go back to. */
+    private void updateBack() {
+        if (backButton == null) {
+            if (titleLabel == null || !(titleLabel.getParent() instanceof javafx.scene.layout.Pane bar)) return;
+            backButton = new javafx.scene.control.Button();
+            backButton.setGraphic(new FontIcon("mdi2a-arrow-left"));
+            backButton.getStyleClass().addAll("btn-secondary");
+            backButton.setFocusTraversable(false);
+            backButton.setOnAction(e -> back());
+            int at = bar.getChildren().indexOf(titleLabel);
+            bar.getChildren().add(Math.max(at, 0), backButton);
+        }
+        Destination prev = history.peek();
+        boolean show = current != null;
+        backButton.setVisible(show);
+        backButton.setManaged(show);
+        String to = prev != null ? prev.title() : homeTitle;
+        backButton.setText("Back to " + to);
+        backButton.setTooltip(new javafx.scene.control.Tooltip("Back to " + to + "  (Alt+←)"));
     }
 
     public void go(Destination d) {
@@ -141,7 +183,9 @@ public final class Shell {
     }
 
     /** Opens a screen in the main area. Returns its root (or null if it could not be loaded). */
-    public Parent open(String fxml, String title) {
+    public Parent open(String fxml, String title) { return open(fxml, title, false); }
+
+    private Parent open(String fxml, String title, boolean fromBack) {
         if (fxml.equals(current)) return (Parent) frame.getCenter();
         try {
             Parent root = alive.get(fxml);
@@ -150,10 +194,18 @@ public final class Shell {
                 root.getProperties().put(SCREEN, fxml);   // before it joins the scene: see onKeys
                 if (KEEP_ALIVE.contains(fxml)) alive.put(fxml, root);
             }
+            if (current != null && !fromBack) {
+                history.remove(new Destination(current, currentTitle, null, null));
+                history.push(new Destination(current, currentTitle, null, null));
+                while (history.size() > 20) history.removeLast();
+            }
+            history.removeIf(d -> d.fxml().equals(fxml));
             frame.setCenter(root);
             current = fxml;
+            currentTitle = title;
             select(navButtons.get(fxml));
             setTitle(title);
+            updateBack();
             applyCompact();
             return root;
         } catch (Exception e) {
@@ -232,6 +284,9 @@ public final class Shell {
                 e.consume();
             } else if (e.isShortcutDown() && e.getCode() == KeyCode.R && HotReloadService.isDevMode()) {
                 reloadCurrent();
+                e.consume();
+            } else if (e.isAltDown() && e.getCode() == KeyCode.LEFT && current != null) {
+                back();
                 e.consume();
             } else if (e.isShortcutDown() && (e.getCode() == KeyCode.SLASH || e.getCode() == KeyCode.DIVIDE)) {
                 KeyboardHelp.show(scene.getWindow(), current, adminHome);

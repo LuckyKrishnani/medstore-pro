@@ -115,6 +115,8 @@ public class BillingController {
     private       boolean                  manualRate;
     /** Warn before selling a batch that expires within this many days (Settings: near_expiry_days). */
     private       int                      nearExpiryDays  = BatchRules.DEFAULT_NEAR_EXPIRY_DAYS;
+    /** Discount % put on each new line (Settings → Default POS discount); the cashier may change it per line. */
+    private volatile String                defaultDiscount = "0";
 
     private final MedicineDAO       medicineDAO    = new MedicineDAO();
     private final SupplierDAO       supplierDAO    = new SupplierDAO();
@@ -182,6 +184,8 @@ public class BillingController {
         // Wire keyboard shortcuts once scene is available
         // Shortcuts live on this screen (not the whole window), so they stop when another screen is shown
         setupKeyboardShortcuts();
+        // A new default discount (Settings) applies when you come back to POS, without logging out
+        com.medstore.util.ScreenRefresh.whenShownAgain(discField, this::loadNearExpiryDays);
         rateField.setOnKeyTyped(e -> manualRate = true);
         loadNearExpiryDays();
 
@@ -825,7 +829,16 @@ public class BillingController {
     private void loadNearExpiryDays() {
         new Thread(() -> {
             try {
-                String v = new com.medstore.dao.SettingsDAO().getAll().get("near_expiry_days");
+                java.util.Map<String, String> s = new com.medstore.dao.SettingsDAO().getAll();
+                String dd = s.get("pos_default_discount");
+                String dflt = dd == null || dd.isBlank() ? "0" : new BigDecimal(dd.trim()).stripTrailingZeros().toPlainString();
+                Platform.runLater(() -> {
+                    // Settings → default POS discount: filled in on each new line; the cashier can still change it
+                    boolean untouched = discField.getText().isBlank() || discField.getText().trim().equals(defaultDiscount);
+                    defaultDiscount = dflt;
+                    if (untouched) discField.setText(dflt);
+                });
+                String v = s.get("near_expiry_days");
                 if (v != null && !v.isBlank()) {
                     int d = Integer.parseInt(v.trim());
                     Platform.runLater(() -> nearExpiryDays = Math.max(0, d));
@@ -1479,7 +1492,7 @@ public class BillingController {
         qtyField.setText("1");
         rateField.clear();
         Styles.set(rateField);
-        discField.setText("0");
+        discField.setText(defaultDiscount);
         hideMedInfo();
         barcodeField.requestFocus();
     }

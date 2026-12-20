@@ -48,6 +48,8 @@ public class SettingsController {
     @FXML private CheckBox         letterheadCheck;
     @FXML private TextField        letterheadTopField;
     @FXML private TextField        letterheadBottomField;
+    @FXML private CheckBox         totalsBottomCheck;
+    @FXML private TextField        plainBottomField;
     @FXML private ComboBox<String> printerCombo;
     @FXML private ComboBox<String> paperSizeCombo;
     @FXML private TextField        receiptWidthField;
@@ -66,6 +68,8 @@ public class SettingsController {
     @FXML private PasswordField pinField;
     @FXML private PasswordField pinConfirmField;
     @FXML private TextField     maxDiscountField;
+    @FXML private TextField     posDiscountField;
+    @FXML private Button        savePosDiscountBtn;
     @FXML private TextField     nearExpiryField;
     @FXML private TextField     returnDaysField;
     @FXML private Button        saveNearExpiryBtn;
@@ -155,6 +159,7 @@ public class SettingsController {
                     setIfPresent(currencyField,     s.get("currency_symbol"));
                     if (s.get("receipt_footer") != null) receiptFooterArea.setText(s.get("receipt_footer"));
                     maxDiscountField.setText(s.getOrDefault("max_discount_percent", "10"));
+                    posDiscountField.setText(s.getOrDefault("pos_default_discount", "0"));
                     nearExpiryField.setText(s.getOrDefault("near_expiry_days", "30"));
                     returnDaysField.setText(s.getOrDefault("return.days", "7"));
                     hospWhtField.setText(s.getOrDefault("hospital_wht_rate", "1"));
@@ -178,6 +183,8 @@ public class SettingsController {
         letterheadCheck.setSelected(Boolean.parseBoolean(AppConfig.get("print_on_letterhead", "false")));
         letterheadTopField.setText(AppConfig.get("letterhead.top.mm", "68"));
         letterheadBottomField.setText(AppConfig.get("letterhead.bottom.mm", "40"));
+        totalsBottomCheck.setSelected(Boolean.parseBoolean(AppConfig.get("print.totals_at_bottom", "true")));
+        plainBottomField.setText(AppConfig.get("plain.bottom.mm", "7"));
         paperSizeCombo.setItems(FXCollections.observableArrayList("A4", "A5", "Thermal 80mm", "Thermal 58mm"));
         paperSizeCombo.setValue(AppConfig.get("print_paper_size", "A4"));
         receiptWidthField.setText(AppConfig.get("printer.receipt.width", "48"));
@@ -228,6 +235,8 @@ public class SettingsController {
         boolean headOffice = SessionManager.can(com.medstore.model.Permission.SETTINGS_STORE);
         maxDiscountField.setDisable(!headOffice);
         saveDiscountBtn.setDisable(!headOffice);
+        posDiscountField.setDisable(!headOffice);
+        savePosDiscountBtn.setDisable(!headOffice);
         nearExpiryField.setDisable(!headOffice);
         returnDaysField.setDisable(!headOffice);
         saveNearExpiryBtn.setDisable(!headOffice);
@@ -287,6 +296,34 @@ public class SettingsController {
                 Platform.runLater(() -> AlertUtil.error("Discount limit", e.getMessage()));
             }
         }, "discount-save").start();
+    }
+
+    @FXML
+    private void handleSavePosDiscount() {
+        String v = posDiscountField.getText().trim();
+        if (v.isEmpty()) v = "0";
+        java.math.BigDecimal p;
+        try {
+            p = new java.math.BigDecimal(v);
+            if (p.signum() < 0 || p.compareTo(java.math.BigDecimal.valueOf(100)) > 0) throw new NumberFormatException();
+        } catch (NumberFormatException e) {
+            AlertUtil.warn("Default discount", "Enter a percentage from 0 to 100."); return;
+        }
+        try {
+            java.math.BigDecimal max = new java.math.BigDecimal(maxDiscountField.getText().trim());
+            if (p.compareTo(max) > 0 && !AlertUtil.confirm("Default discount",
+                    v + "% is above the max discount without approval (" + max.stripTrailingZeros().toPlainString()
+                    + "%), so every POS bill will ask for a manager's approval.\n\nSave it anyway?")) return;
+        } catch (NumberFormatException ignored) { }
+        String value = p.stripTrailingZeros().toPlainString();
+        new Thread(() -> {
+            try {
+                settingsDAO.putAll(Map.of("pos_default_discount", value));
+                Platform.runLater(() -> statusLabel.setText("Default POS discount saved: " + value + "%"));
+            } catch (Exception e) {
+                Platform.runLater(() -> AlertUtil.error("Default discount", e.getMessage()));
+            }
+        }, "pos-discount-save").start();
     }
 
     @FXML
@@ -577,6 +614,8 @@ public class SettingsController {
         AppConfig.set("print_on_letterhead",   String.valueOf(letterheadCheck.isSelected()));
         AppConfig.set("letterhead.top.mm",     letterheadTopField.getText().trim().isEmpty() ? "68" : letterheadTopField.getText().trim());
         AppConfig.set("letterhead.bottom.mm",  letterheadBottomField.getText().trim().isEmpty() ? "40" : letterheadBottomField.getText().trim());
+        AppConfig.set("print.totals_at_bottom", String.valueOf(totalsBottomCheck.isSelected()));
+        AppConfig.set("plain.bottom.mm",       plainBottomField.getText().trim().matches("\\d+(\\.\\d+)?") ? plainBottomField.getText().trim() : "7");
         AppConfig.set("print_paper_size",      paperSizeCombo.getValue() != null ? paperSizeCombo.getValue() : "A4");
         try {
             String width = receiptWidthField.getText().trim();

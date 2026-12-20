@@ -43,6 +43,10 @@ public final class StockLedger {
     public static final String HOSPITAL_SUPPLY        = "HOSPITAL_SUPPLY";
     public static final String HOSPITAL_SUPPLY_CANCEL = "HOSPITAL_SUPPLY_CANCEL";
     public static final String EXPIRED_WRITE_OFF      = "EXPIRED_WRITE_OFF";
+    /** A hospital invoice revised: its old lines go back before the new lines are supplied. */
+    public static final String HOSPITAL_EDIT_REVERSE  = "HOSPITAL_EDIT_REVERSE";
+    /** A purchase invoice revised: its old lines leave stock before the new lines come in. */
+    public static final String PURCHASE_EDIT_REVERSE  = "PURCHASE_EDIT_REVERSE";
 
     /** Stock refused, with a message a cashier understands. */
     public static final class StockException extends Exception {
@@ -515,6 +519,65 @@ public final class StockLedger {
             else put(c, m.medicineId(), qty, "", null, null, null, reversalType, refNo);
         }
         return true;
+    }
+
+    /**
+     * Puts back what a document still has out of stock: for each batch, what its {@code takeType}
+     * movements took minus what its {@code backTypes} movements already returned. Used when a
+     * document that keeps its number is revised more than once, or cancelled after revisions.
+     * @return false when the document never took stock
+     */
+    public static boolean reverseNet(Connection c, String takeType, List<String> backTypes, String refNo,
+                                     String reversalType) throws SQLException, StockException {
+        List<Movement> taken = movements(c, takeType, refNo);
+        if (taken.isEmpty()) return false;
+        java.util.Map<String, BigDecimal> out = new java.util.LinkedHashMap<>();
+        java.util.Map<String, Movement> sample = new java.util.HashMap<>();
+        for (Movement m : taken) {
+            String k = m.medicineId() + ":" + m.batchId();
+            out.merge(k, m.qtyChange().negate(), BigDecimal::add);
+            sample.putIfAbsent(k, m);
+        }
+        for (String t : backTypes) {
+            for (Movement m : movements(c, t, refNo)) {
+                out.merge(m.medicineId() + ":" + m.batchId(), m.qtyChange().negate(), BigDecimal::add);
+            }
+        }
+        for (var e : out.entrySet()) {
+            BigDecimal qty = e.getValue();
+            Movement m = sample.get(e.getKey());
+            if (m == null || qty.signum() <= 0) continue;
+            if (m.batchId() != null) putBack(c, m.medicineId(), m.batchId(), qty, reversalType, refNo);
+            else put(c, m.medicineId(), qty, "", null, null, null, reversalType, refNo);
+        }
+        return true;
+    }
+
+    /**
+     * Takes back out what a document still has in stock: for each batch, what its {@code inTypes}
+     * movements added minus what its {@code outTypes} movements already removed. Refuses when part
+     * of it has been sold or used since (the batch no longer holds it).
+     */
+    public static void takeBackNet(Connection c, List<String> inTypes, List<String> outTypes, String refNo,
+                                   String reversalType) throws SQLException, StockException {
+        java.util.Map<String, BigDecimal> in = new java.util.LinkedHashMap<>();
+        java.util.Map<String, Movement> sample = new java.util.HashMap<>();
+        for (String t : inTypes) {
+            for (Movement m : movements(c, t, refNo)) {
+                String k = m.medicineId() + ":" + m.batchId();
+                in.merge(k, m.qtyChange(), BigDecimal::add);
+                sample.putIfAbsent(k, m);
+            }
+        }
+        for (String t : outTypes) {
+            for (Movement m : movements(c, t, refNo)) in.merge(m.medicineId() + ":" + m.batchId(), m.qtyChange(), BigDecimal::add);
+        }
+        for (var e : in.entrySet()) {
+            BigDecimal qty = e.getValue();
+            Movement m = sample.get(e.getKey());
+            if (m == null || m.batchId() == null || qty.signum() <= 0) continue;
+            takeFromBatch(c, m.medicineId(), m.batchId(), qty, true, reversalType, refNo);
+        }
     }
 
     // ── Helpers ─────────────────────────────────────────────────────────────

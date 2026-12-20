@@ -138,19 +138,9 @@ public class HospitalInvoicesController {
 
     @FXML
     private void handleNewInvoice() {
-        try {
-            javafx.scene.Parent root = FxmlLoader.loadRoot("hospital_billing.fxml");
-            Scene scene = FxmlLoader.themed(root);
-            Stage stage = new Stage();
-            stage.setTitle("Darshan Medical Store — Hospital Supply Invoice");
-            stage.setScene(scene);
-            stage.setMaximized(true);
-            stage.show();
-            stage.setOnHidden(e -> reloadAll());
-        } catch (Exception e) {
-            log.error("Open billing failed", e);
-            AlertUtil.error("Error", e.getMessage());
-        }
+        var shell = com.medstore.util.Shell.of(invoiceTable);
+        if (shell != null) { shell.open("hospital_billing.fxml", "Create Invoice"); return; }
+        AlertUtil.warn("New Invoice", "Open Hospital Supply → Create Invoice from the main window.");
     }
 
     private void applyInvoiceFilter() {
@@ -804,12 +794,15 @@ public class HospitalInvoicesController {
             private final Button btnPay    = sBtn("Receive",  "-ms-success");
             private final Button btnDet    = sBtn("Details",  "-ms-primary-hover");
             private final Button btnPrint  = sBtn("Print",    "-ms-primary");
+            private final Button btnEdit   = sBtn("Edit",     "-ms-warning-hover");
             private final Button btnCancel = sBtn("Cancel",   "-ms-danger");
-            private final HBox   box       = new HBox(4, btnPay, btnDet, btnPrint, btnCancel);
+            private final HBox   box       = new HBox(4, btnPay, btnDet, btnEdit, btnPrint, btnCancel);
             {
                 btnPay.setOnAction(e -> openReceiptFor(customerById(row().getCustomerId())));
                 btnDet.setOnAction(e -> showDetails(row().getId()));
                 btnPrint.setOnAction(e -> loadAndPrint(row().getId()));
+                btnEdit.setTooltip(new Tooltip("Add medicines, change or remove lines (same invoice number)"));
+                btnEdit.setOnAction(e -> openForEdit(row().getId()));
                 btnCancel.setOnAction(e -> {
                     HospitalInvoice inv = row();
                     if (AlertUtil.confirm("Cancel Invoice", "Cancel invoice #" + inv.getInvoiceNumber() + "?"))
@@ -824,6 +817,7 @@ public class HospitalInvoicesController {
                 boolean live = counts(inv);
                 btnPay.setDisable(!live || "PAID".equals(inv.getStatus()));
                 btnCancel.setDisable(!live || inv.getSettled().signum() > 0);
+                btnEdit.setDisable("CANCELLED".equals(inv.getStatus()));
                 setGraphic(box);
             }
         });
@@ -910,6 +904,20 @@ public class HospitalInvoicesController {
             Platform.runLater(() -> {
                 try { printSvc.printInvoice(inv); }
                 catch (Exception e) { AlertUtil.error("Print Error", e.getMessage()); }
+            });
+        });
+    }
+
+    /** Opens a saved invoice on the invoice screen (in this window) to add, change or remove medicines. */
+    private void openForEdit(long invoiceId) {
+        var shell = com.medstore.util.Shell.of(invoiceTable);
+        if (shell == null) { AlertUtil.warn("Edit invoice", "Open Hospital Invoices from the main window to edit."); return; }
+        bg("hosp-inv-edit", () -> {
+            HospitalInvoice inv = invDAO.findById(invoiceId).orElse(null);
+            if (inv == null) return;
+            Platform.runLater(() -> {
+                HospitalBillingController.startEdit(inv);
+                shell.open("hospital_billing.fxml", "Edit Invoice #" + inv.getInvoiceNumber());
             });
         });
     }

@@ -197,6 +197,14 @@ public class PurchaseDAO {
         }
     }
 
+    public void revise(com.medstore.model.Purchase p) throws java.sql.SQLException {
+        try {
+            Remote.call("PurchaseDAO", "revise", void.class, p);
+        } catch (RemoteError e) {
+            throw e.asSqlException();
+        }
+    }
+
     public void updateHeader(com.medstore.model.Purchase p) throws java.sql.SQLException {
         try {
             Remote.call("PurchaseDAO", "updateHeader", void.class, p);
