@@ -2,29 +2,94 @@ package com.medstore.server;
 
 import org.junit.jupiter.api.Test;
 
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
+import java.math.BigDecimal;
+import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** The built-in medicine catalogue ships inside the server jar and parses cleanly. */
+/** The shop's order lists ship inside the server jar and parse cleanly. */
 class CatalogSeederTest {
 
     @Test
-    void catalogueLoadsWithUniqueNamesAndSaneFields() throws Exception {
-        List<CatalogSeeder.Entry> all = CatalogSeeder.load();
-        assertTrue(all.size() > 13_000, "expected the full catalogue, got " + all.size());
+    void orderListsLoadWithUniqueNamesAndSaneFields() throws Exception {
+        Map<String, List<CatalogSeeder.Item>> batches = CatalogSeeder.load();
+        assertEquals(CatalogSeeder.batchNames(), new ArrayList<>(batches.keySet()));
+        List<CatalogSeeder.Item> all = batches.get("shop_2026_12");
+        assertNotNull(all);
+        assertTrue(all.size() > 5_000, "expected the December 2026 lists, got " + all.size());
 
-        Set<String> names = new HashSet<>();
-        for (CatalogSeeder.Entry e : all) {
+        Set<String> keys = new HashSet<>();
+        Set<String> suppliers = new HashSet<>();
+        for (CatalogSeeder.Item e : all) {
             assertFalse(e.name().isBlank());
             assertTrue(e.name().length() <= 255, e.name());
-            assertTrue(names.add(e.name().toLowerCase()), "duplicate name " + e.name());
-            assertTrue(e.packSize() >= 1);
-            assertTrue(e.salePrice().signum() >= 0 && e.mrp().signum() >= 0);
-            assertFalse(e.name().contains("\t"));
+            assertTrue(keys.add(CatalogSeeder.key(e.name())), "duplicate name " + e.name());
+            assertTrue(e.packSize() >= 1 && e.packSize() <= 1000, e.name());
+            assertFalse(e.suppliers().isEmpty(), "no distributor for " + e.name());
+            assertTrue(e.tp() == null || e.tp().signum() >= 0, e.name());
+            assertTrue(e.company() == null || !e.company().contains("?"), e.name());
+            suppliers.addAll(e.suppliers().keySet());
         }
-        assertTrue(all.stream().anyMatch(e -> "Paracetamol".equalsIgnoreCase(e.generic())));
+        assertTrue(suppliers.containsAll(List.of("WELCOME MEDICOS", "PREMIER SALES (PVT.) LTD.", "SHAH SURGICAL",
+                "TRADELINK & CO.", "HR PHARMA", "ROYAL MEDICOSE PHARMA")), suppliers.toString());
+
+        // names, companies and TP exactly as the lists print them
+        CatalogSeeder.Item calent = find(all, "CALENT 100MG+25+200MG TAB");
+        assertEquals("GENIX PHARMA", calent.company());
+        assertEquals(new BigDecimal("392.70"), calent.tp());
+        assertNull(find(all, "ACELAR 10MG TAB 60s").tp(), "Pharmevo list has no TP");
+    }
+
+    @Test
+    void mullerOrderFormIsItsOwnBatch() throws Exception {
+        List<CatalogSeeder.Item> muller = CatalogSeeder.load().get("muller_2026_12");
+        assertNotNull(muller, "Muller & Phipps list is missing from index.txt");
+        assertTrue(muller.size() > 1_200, "expected the whole order form, got " + muller.size());
+        Set<String> keys = new HashSet<>();
+        for (CatalogSeeder.Item e : muller) {
+            assertTrue(keys.add(CatalogSeeder.key(e.name())), "duplicate name " + e.name());
+            assertEquals(Set.of("MULLER & PHIPPS PAKISTAN (PVT) LTD"), e.suppliers().keySet(), e.name());
+            assertNotNull(e.company(), "no company for " + e.name());
+        }
+        assertEquals("GETZ PHARMA", find(muller, "TREVIA TAB 50 MG").company());          // was "TRVIA" on the form
+        assertEquals("NOVO NORDISK", find(muller, "OZEMPIC 1mg").company());
+        assertEquals(30, find(muller, "GETRYL 2 MG TAB 30s").packSize());
+    }
+
+    @Test
+    void sameNameWithDifferentPacksGetsThePackInItsName() {
+        List<CatalogSeeder.Raw> rows = List.of(
+                new CatalogSeeder.Raw("A", "X", "Inventive Syp:", "120ml", new BigDecimal("591.60"), null, null, null),
+                new CatalogSeeder.Raw("A", "X", "Inventive Syp:", "60ml", new BigDecimal("310.25"), null, null, null),
+                new CatalogSeeder.Raw("A", "X", "Eco Vier Cap:", "30s", new BigDecimal("391"), null, null, null),
+                new CatalogSeeder.Raw("B", "X", "Eco Vier Cap", "30s", null, null, null, null));
+        List<CatalogSeeder.Item> items = CatalogSeeder.merge(rows);
+        assertEquals(List.of("Inventive Syp: 120ml", "Inventive Syp: 60ml", "Eco Vier Cap:"),
+                items.stream().map(CatalogSeeder.Item::name).toList());
+        CatalogSeeder.Item eco = items.get(2);
+        assertEquals(30, eco.packSize());
+        assertEquals(new BigDecimal("391"), eco.tp());
+        assertEquals(Set.of("A", "B"), eco.suppliers().keySet(), "both distributors are linked");
+    }
+
+    @Test
+    void packSizeFromPackOrName() {
+        assertEquals(30, CatalogSeeder.packSize("30's", "x"));
+        assertEquals(10, CatalogSeeder.packSize("10s", "x"));
+        assertEquals(14, CatalogSeeder.packSize("14,S", "x"));
+        assertEquals(20, CatalogSeeder.packSize("2 X 10", "x"));
+        assertEquals(100, CatalogSeeder.packSize("10x10", "x"));
+        assertEquals(1, CatalogSeeder.packSize("120ml", "x"));
+        assertEquals(1, CatalogSeeder.packSize("10 Vail", "x"));
+        assertEquals(14, CatalogSeeder.packSize(null, "MONTI 10MG TAB 2*7S"));
+        assertEquals(30, CatalogSeeder.packSize(null, "ZESTIFOL TABLET 30S"));
+        assertEquals(6, CatalogSeeder.packSize(null, "ARCEVA 80/480 MG.TABLETS6S"));
+        assertEquals(1, CatalogSeeder.packSize(null, "CEREMIN INJ"));
+        assertEquals(1, CatalogSeeder.packSize(null, "Sterol-D Softgel (10000 Iu)"));
+    }
+
+    private static CatalogSeeder.Item find(List<CatalogSeeder.Item> all, String name) {
+        return all.stream().filter(i -> i.name().equals(name)).findFirst()
+                  .orElseThrow(() -> new AssertionError("missing " + name));
     }
 }

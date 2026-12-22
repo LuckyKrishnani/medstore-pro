@@ -50,6 +50,8 @@ public class HospitalBillingController {
     @FXML private TextField   challanField;
     @FXML private TextField   grnField;
     @FXML private TextArea    notesField;
+    /** Print on bill: each optional column on its own (walk-in customers usually do not need them). */
+    @FXML private CheckBox    showPakSizeCheck, showMfgCompCheck, showBatchNoCheck, showMfgDateCheck, showExpDateCheck;
 
     @FXML private TableView<HospitalInvoiceItem> itemsTable;
     @FXML private TableColumn<HospitalInvoiceItem, String> colSno;
@@ -132,6 +134,7 @@ public class HospitalBillingController {
         challanField.setText(inv.getChallanNo() != null ? inv.getChallanNo() : "");
         grnField.setText(inv.getGrnNo() != null ? inv.getGrnNo() : "");
         notesField.setText(inv.getNotes() != null ? inv.getNotes() : "");
+        setPrintColumns(inv);
         discRateField.setText(inv.getDiscountRate() != null ? inv.getDiscountRate().stripTrailingZeros().toPlainString() : "0");
         taxRateField.setText(inv.getTaxRate() != null ? inv.getTaxRate().stripTrailingZeros().toPlainString() : "0");
         if (inv.getInvoiceDate() != null) invDatePicker.setValue(inv.getInvoiceDate());
@@ -182,6 +185,12 @@ public class HospitalBillingController {
         setupItemsTable();
         setupBatchCombo();
         itemsTable.setItems(items);
+        // The invoice table shows the batch columns only when they will be printed
+        colPakSize.visibleProperty().bind(showPakSizeCheck.selectedProperty());
+        colMfgComp.visibleProperty().bind(showMfgCompCheck.selectedProperty());
+        colBatch.visibleProperty().bind(showBatchNoCheck.selectedProperty());
+        colMfgDate.visibleProperty().bind(showMfgDateCheck.selectedProperty());
+        colExpDate.visibleProperty().bind(showExpDateCheck.selectedProperty());
         invDatePicker.setValue(LocalDate.now());
         invNumberLabel.setText("(auto-assigned on save)");
         live = new java.lang.ref.WeakReference<>(this);
@@ -460,6 +469,7 @@ public class HospitalBillingController {
         challanField.clear();
         grnField.clear();
         notesField.clear();
+        setPrintColumns(new HospitalInvoice());   // every column ticked
         discRateField.setText("0");
         taxRateField.setText("0");
         invDatePicker.setValue(LocalDate.now());
@@ -490,6 +500,7 @@ public class HospitalBillingController {
         inv.setChallanNo(challanField.getText().trim());
         inv.setGrnNo(grnField.getText().trim());
         inv.setNotes(notesField.getText().trim());
+        readPrintColumns(inv);
         inv.setStage(editing.getStage());
         inv.setStatus(editing.getStatus());
         inv.setBranchCode(editing.getBranchCode());
@@ -516,6 +527,27 @@ public class HospitalBillingController {
 
     // ── Helpers ───────────────────────────────────────────────────────────────
 
+    /** Each "Print on bill" box with the invoice column it controls. */
+    private java.util.Map<String, CheckBox> printColumnChecks() {
+        java.util.Map<String, CheckBox> m = new java.util.LinkedHashMap<>();
+        m.put(HospitalInvoice.PAK_SIZE, showPakSizeCheck);
+        m.put(HospitalInvoice.MFG_COMP, showMfgCompCheck);
+        m.put(HospitalInvoice.BATCH_NO, showBatchNoCheck);
+        m.put(HospitalInvoice.MFG_DATE, showMfgDateCheck);
+        m.put(HospitalInvoice.EXP_DATE, showExpDateCheck);
+        return m;
+    }
+
+    /** Ticks the boxes as the invoice prints its columns. */
+    private void setPrintColumns(HospitalInvoice inv) {
+        printColumnChecks().forEach((col, box) -> box.setSelected(inv.shows(col)));
+    }
+
+    /** Puts the ticked boxes on the invoice. */
+    private void readPrintColumns(HospitalInvoice inv) {
+        printColumnChecks().forEach((col, box) -> inv.setShown(col, box.isSelected()));
+    }
+
     private HospitalInvoice buildInvoice() {
         HospitalCustomer cust = customerCombo.getValue();
         HospitalInvoice inv = new HospitalInvoice();
@@ -528,6 +560,7 @@ public class HospitalBillingController {
         inv.setCustomerName(cust.getName());
         inv.setCustomerAddress(custAddressField.getText().trim());
         inv.setNotes(notesField.getText().trim());
+        readPrintColumns(inv);
         inv.setBranchCode(AppConfig.getActiveBranchCode().trim());
         inv.setCreatedBy(SessionManager.getCurrentUser() != null
             ? SessionManager.getCurrentUser().getUserId() : "SYSTEM");

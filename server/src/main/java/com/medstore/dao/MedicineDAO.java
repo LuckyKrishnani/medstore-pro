@@ -67,9 +67,10 @@ public class MedicineDAO {
                     + " ORDER BY m.name, m.branch_code", null);
     }
 
-    /** Medicines this branch actually uses: everything except never-stocked catalogue entries. */
+    /** Medicines this branch actually uses: everything except never-stocked old-catalogue entries
+     *  (the shop's order-list medicines, from_catalog = 2, are shown). */
     public List<Medicine> findInUse() throws SQLException {
-        return list(SQL_BASE + "WHERE m.is_active = TRUE AND m.from_catalog = 0" + BranchFilter.and("m.branch_code")
+        return list(SQL_BASE + "WHERE m.is_active = TRUE AND m.from_catalog <> 1" + BranchFilter.and("m.branch_code")
                     + " ORDER BY m.name, m.branch_code", null);
     }
 
@@ -824,7 +825,8 @@ public class MedicineDAO {
         try { m.setBonusThreshold(rs.getInt("bonus_threshold")); } catch (SQLException ignored) {}
         try { m.setBonusQty(rs.getInt("bonus_qty")); } catch (SQLException ignored) {}
         try { m.setControlled(rs.getBoolean("is_controlled")); } catch (SQLException ignored) {}
-        try { m.setFromCatalog(rs.getBoolean("from_catalog")); } catch (SQLException ignored) {}
+        // 1 = old online catalogue ("Catalogue" in Inventory); 2 = from the shop's order lists, shown as normal
+        try { m.setFromCatalog(rs.getInt("from_catalog") == 1); } catch (SQLException ignored) {}
         try {
             m.setSellableQuantity(rs.getBigDecimal("sellable_qty"));
             Date ne = rs.getDate("next_expiry");

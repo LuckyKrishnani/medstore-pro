@@ -12,3 +12,8 @@ ALTER TABLE bills MODIFY status ENUM('COMPLETED','CANCELLED','REFUNDED','EDITED'
 -- list of entry types did not allow either.
 ALTER TABLE cash_flow MODIFY entry_type ENUM('SALE','PURCHASE','EXPENSE','REFUND',
     'ADJUSTMENT','OPENING_BALANCE','HOSPITAL_RECEIPT','HOSPITAL_BOUNCE','EDIT_REVERSAL') NOT NULL;
+
+-- v2.3.2: a hospital invoice can leave any of Pak Size, MFG Comp, Batch No, MFG Date and Exp Date
+-- off the printed bill (walk-in customers do not need them): the hidden ones, comma separated.
+-- NULL (every existing invoice) = all columns printed, as before.
+ALTER TABLE hospital_invoices ADD COLUMN hidden_columns VARCHAR(100) NULL;

@@ -45,7 +45,7 @@ public class HospitalInvoiceDAO {
         "INSERT INTO hospital_invoices " +
         "(invoice_number,invoice_date,ref_number,customer_id,customer_name,customer_address," +
         "sub_total,discount_rate,discount_amount,tax_rate,tax_amount,total_amount,amount_paid," +
-        "status,stage,challan_no,grn_no,due_date,notes,branch_code,created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,0,?,?,?,?,?,?,?,?)";
+        "status,stage,challan_no,grn_no,due_date,notes,branch_code,created_by,hidden_columns) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,0,?,?,?,?,?,?,?,?,?)";
 
     private static final String SQL_ITEMS =
         "SELECT * FROM hospital_invoice_items WHERE invoice_id=? ORDER BY sort_order,id";
@@ -163,6 +163,7 @@ public class HospitalInvoiceDAO {
                     inv.setBranchCode(branch);
                     ps.setString(19,     branch);
                     ps.setString(20,     userId());
+                    ps.setString(21,     inv.getHiddenColumns());
                     ps.executeUpdate();
                     try (ResultSet gk = ps.getGeneratedKeys()) {
                         id = gk.next() ? gk.getLong(1) : -1;
@@ -242,7 +243,7 @@ public class HospitalInvoiceDAO {
                 }
                 try (PreparedStatement ps = c.prepareStatement(
                         "UPDATE hospital_invoices SET ref_number=?, sub_total=?, discount_rate=?, discount_amount=?, tax_rate=?, " +
-                        "tax_amount=?, total_amount=?, notes=?, updated_at=NOW() WHERE id=?")) {
+                        "tax_amount=?, total_amount=?, notes=?, hidden_columns=?, updated_at=NOW() WHERE id=?")) {
                     ps.setString(1, inv.getRefNumber());
                     ps.setBigDecimal(2, inv.getSubTotal());
                     ps.setBigDecimal(3, inv.getDiscountRate());
@@ -251,7 +252,8 @@ public class HospitalInvoiceDAO {
                     ps.setBigDecimal(6, inv.getTaxAmount());
                     ps.setBigDecimal(7, inv.getTotalAmount());
                     ps.setString(8, inv.getNotes());
-                    ps.setLong(9, inv.getId());
+                    ps.setString(9, inv.getHiddenColumns());
+                    ps.setLong(10, inv.getId());
                     ps.executeUpdate();
                 }
                 String change = before.size() + " line(s), Rs " + (oldTotal == null ? "0" : oldTotal.toPlainString())
@@ -618,6 +620,7 @@ public class HospitalInvoiceDAO {
         inv.setStage(rs.getString("stage"));
         inv.setChallanNo(rs.getString("challan_no"));
         inv.setGrnNo(rs.getString("grn_no"));
+        inv.setHiddenColumns(rs.getString("hidden_columns"));
         Date so = rs.getDate("submitted_on");
         if (so != null) inv.setSubmittedOn(so.toLocalDate());
         Date dd = rs.getDate("due_date");

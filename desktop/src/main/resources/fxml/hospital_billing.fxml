@@ -113,6 +113,15 @@
                             <TextField fx:id="challanField" promptText="Delivery challan no." prefWidth="140"/>
                             <TextField fx:id="grnField" promptText="Receiving note no." prefWidth="140"/>
                         </HBox>
+                        <!-- Each column on its own: walk-in customers usually do not need them on their bill -->
+                        <HBox spacing="10" alignment="CENTER_LEFT">
+                            <Label styleClass="text-sm, bold" text="Print on bill:"/>
+                            <CheckBox fx:id="showPakSizeCheck" selected="true" styleClass="text-sm" text="Pak Size"/>
+                            <CheckBox fx:id="showMfgCompCheck" selected="true" styleClass="text-sm" text="MFG Comp"/>
+                            <CheckBox fx:id="showBatchNoCheck" selected="true" styleClass="text-sm" text="Batch No"/>
+                            <CheckBox fx:id="showMfgDateCheck" selected="true" styleClass="text-sm" text="MFG Date"/>
+                            <CheckBox fx:id="showExpDateCheck" selected="true" styleClass="text-sm" text="Exp Date"/>
+                        </HBox>
                     </VBox>
                 </HBox>
 

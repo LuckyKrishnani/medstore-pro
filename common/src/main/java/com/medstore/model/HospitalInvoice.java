@@ -112,6 +112,34 @@ public class HospitalInvoice {
     public void setChallanNo(String v) { challanNo = v; }
     public String getGrnNo() { return grnNo; }
     public void setGrnNo(String v) { grnNo = v; }
+
+    /**
+     * Item columns that can each be left off the printed bill (walk-in customers usually do not need them).
+     * Kept as the hidden ones, comma separated (e.g. "BATCH_NO,MFG_DATE"); empty = every column is printed.
+     */
+    public static final String PAK_SIZE = "PAK_SIZE", MFG_COMP = "MFG_COMP", BATCH_NO = "BATCH_NO",
+                               MFG_DATE = "MFG_DATE", EXP_DATE = "EXP_DATE";
+    public static final java.util.List<String> OPTIONAL_COLUMNS = java.util.List.of(PAK_SIZE, MFG_COMP, BATCH_NO, MFG_DATE, EXP_DATE);
+
+    private String hiddenColumns;
+    public String getHiddenColumns() { return hiddenColumns; }
+    public void setHiddenColumns(String v) { hiddenColumns = v == null || v.isBlank() ? null : v; }
+
+    /** true if this column is printed on the bill. */
+    public boolean shows(String column) {
+        if (hiddenColumns == null) return true;
+        for (String c : hiddenColumns.split(",")) if (c.trim().equalsIgnoreCase(column)) return false;
+        return true;
+    }
+
+    /** Prints or hides one column. */
+    public void setShown(String column, boolean shown) {
+        java.util.List<String> hidden = new java.util.ArrayList<>();
+        for (String c : OPTIONAL_COLUMNS) if (!c.equals(column) && !shows(c)) hidden.add(c);
+        if (!shown) hidden.add(column);
+        hidden.sort(java.util.Comparator.comparingInt(OPTIONAL_COLUMNS::indexOf));
+        setHiddenColumns(String.join(",", hidden));
+    }
     public LocalDate getSubmittedOn() { return submittedOn; }
     public void setSubmittedOn(LocalDate v) { submittedOn = v; }
     public LocalDate getDueDate() { return dueDate; }

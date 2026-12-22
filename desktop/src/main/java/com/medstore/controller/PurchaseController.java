@@ -60,7 +60,12 @@ public class PurchaseController {
     private com.medstore.util.MedicineSearchBox medSearch;
     @FXML private TextField          packSizeField;
     @FXML private TextField          discountField;   // Disc % on this line
-    @FXML private TextField          taxField;        // Tax % on this line
+    @FXML private TextField          taxField;        // Sales Tax % on this line
+    @FXML private TextField          taxAmtField;     // Sales Tax in Rs (type either; the other follows)
+    @FXML private TextField          furtherTaxField;    // Further Tax %
+    @FXML private TextField          furtherTaxAmtField; // Further Tax in Rs
+    /** Which box of each tax the user typed last: true = the amount, so the % follows it. */
+    private boolean salesTaxByAmount, furtherTaxByAmount, syncingTax;
     @FXML private TextField          purchasePriceField;
     @FXML private TextField          qtyField;
     @FXML private TextField          bonusQtyField;
@@ -90,12 +95,18 @@ public class PurchaseController {
     @FXML private TableColumn<PurchaseItem, String>  iColRate;
     @FXML private TableColumn<PurchaseItem, String>  iColDisc;
     @FXML private TableColumn<PurchaseItem, String>  iColTax;
+    @FXML private TableColumn<PurchaseItem, String>  iColFurtherTax;
     @FXML private TableColumn<PurchaseItem, String>  iColAmount;
 
     // ── Totals ───────────────────────────────────────────────────────────────
     @FXML private Label     subtotalLabel;
     @FXML private Label     discountAmtLabel;
-    @FXML private TextField billTaxRateField;
+    @FXML private TextField billTaxRateField;   // Advance Tax % on the whole bill
+    @FXML private TextField billTaxAmtField;    // Advance Tax in Rs (type either; the other follows)
+    @FXML private Label     salesTaxTotalLabel;
+    @FXML private Label     furtherTaxTotalLabel;
+    /** true = the Advance Tax Rs box was typed last, so the % follows it. */
+    private boolean advanceTaxByAmount;
     @FXML private Label     taxAmtLabel;
     @FXML private Label     totalLabel;
     @FXML private TextField amountPaidField;
@@ -154,7 +165,11 @@ public class PurchaseController {
 
         ChangeListener<String> lineCalc = (obs, o, n) -> updateCalcStrip();
         discountField.textProperty().addListener(lineCalc);
-        taxField.textProperty().addListener(lineCalc);
+        // Each tax: typing the % works out the amount, typing the amount works out the %
+        taxField.textProperty().addListener((obs, o, n) -> { if (!syncingTax) { salesTaxByAmount = false; updateCalcStrip(); } });
+        taxAmtField.textProperty().addListener((obs, o, n) -> { if (!syncingTax) { salesTaxByAmount = true; updateCalcStrip(); } });
+        furtherTaxField.textProperty().addListener((obs, o, n) -> { if (!syncingTax) { furtherTaxByAmount = false; updateCalcStrip(); } });
+        furtherTaxAmtField.textProperty().addListener((obs, o, n) -> { if (!syncingTax) { furtherTaxByAmount = true; updateCalcStrip(); } });
 
         // Auto-calc MRP = TP / 0.85 when TP is typed
         purchasePriceField.textProperty().addListener((obs, o, val) -> {
@@ -185,7 +200,9 @@ public class PurchaseController {
         });
 
         amountPaidField.textProperty().addListener((obs, o, n) -> recalcBalance());
-        billTaxRateField.textProperty().addListener((obs, o, n) -> recalcTotals());
+        // Advance Tax on the whole bill: type the % or the Rs, the other one is worked out
+        billTaxRateField.textProperty().addListener((obs, o, n) -> { if (!syncingTax) { advanceTaxByAmount = false; recalcTotals(); } });
+        billTaxAmtField.textProperty().addListener((obs, o, n) -> { if (!syncingTax) { advanceTaxByAmount = true; recalcTotals(); } });
 
         // History fields are initialized lazily inside handleShowHistory()
 
@@ -195,24 +212,24 @@ public class PurchaseController {
                 purchasePriceField.requestFocus(); purchasePriceField.selectAll(); e.consume();
             }
         });
-        // Enter walks Rate → Disc % → Tax % → adds the line
-        purchasePriceField.setOnKeyPressed(e -> {
-            if (e.getCode() == javafx.scene.input.KeyCode.ENTER) {
-                discountField.requestFocus(); discountField.selectAll(); e.consume();
-            }
-        });
-        discountField.setOnKeyPressed(e -> {
-            if (e.getCode() == javafx.scene.input.KeyCode.ENTER) {
-                taxField.requestFocus(); taxField.selectAll(); e.consume();
-            }
-        });
-        taxField.setOnKeyPressed(e -> {
-            if (e.getCode() == javafx.scene.input.KeyCode.ENTER) {
-                handleAddItem(); e.consume();
-            }
-        });
+        // Enter walks Rate → Disc % → Sales Tax → Further Tax → adds the line
+        enterGoesTo(purchasePriceField, discountField);
+        enterGoesTo(discountField, taxField);
+        enterGoesTo(taxField, furtherTaxField);
+        enterGoesTo(taxAmtField, furtherTaxField);
+        for (TextField f : new TextField[]{furtherTaxField, furtherTaxAmtField}) {
+            f.setOnKeyPressed(e -> {
+                if (e.getCode() == javafx.scene.input.KeyCode.ENTER) { handleAddItem(); e.consume(); }
+            });
+        }
 
         Platform.runLater(medicineSearchField::requestFocus);
+    }
+
+    private static void enterGoesTo(TextField from, TextField to) {
+        from.setOnKeyPressed(e -> {
+            if (e.getCode() == javafx.scene.input.KeyCode.ENTER) { to.requestFocus(); to.selectAll(); e.consume(); }
+        });
     }
 
     /** Line amount: Qty × TP, less Disc %, plus Tax % on what is left. */
@@ -225,17 +242,78 @@ public class PurchaseController {
         return p.getNetAmount();
     }
 
+    /** The % that gives this amount on the taxable value (null when there is nothing to work it out on). */
+    static BigDecimal percentOf(BigDecimal amount, BigDecimal taxable) {
+        if (amount == null || taxable == null || taxable.signum() <= 0) return null;
+        return amount.multiply(BigDecimal.valueOf(100)).divide(taxable, 2, RoundingMode.HALF_UP);
+    }
+
+    /** The amount this % gives on the taxable value. */
+    static BigDecimal amountOf(BigDecimal pct, BigDecimal taxable) {
+        if (pct == null || taxable == null) return null;
+        return taxable.multiply(pct).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+    }
+
+    /** The entry row as a line (taxes as typed: by % or by amount), for the live amount. */
+    private PurchaseItem entryLine() {
+        PurchaseItem p = new PurchaseItem();
+        p.setQuantity(parseDec(qtyField.getText()));
+        p.setPurchasePrice(parseDec(purchasePriceField.getText()));
+        p.setDiscountPercent(parseDec(discountField.getText()));
+        BigDecimal taxable = p.getTaxableAmount();
+        if (salesTaxByAmount) {
+            BigDecimal amt = blankOrDec(taxAmtField.getText());
+            p.setSalesTaxAmount(amt);
+            p.setTaxPercent(percentOf(amt, taxable));
+        } else {
+            p.setTaxPercent(blankOrDec(taxField.getText()));
+        }
+        if (furtherTaxByAmount) {
+            BigDecimal amt = blankOrDec(furtherTaxAmtField.getText());
+            p.setFurtherTaxAmount(amt);
+            p.setFurtherTaxPercent(percentOf(amt, taxable));
+        } else {
+            p.setFurtherTaxPercent(blankOrDec(furtherTaxField.getText()));
+        }
+        return p;
+    }
+
+    /** Fills the box of each tax the user did not type: the amount from the %, or the % from the amount. */
+    private void syncTaxBoxes(PurchaseItem line) {
+        BigDecimal taxable = line.getTaxableAmount();
+        syncingTax = true;
+        try {
+            if (salesTaxByAmount) taxField.setText(text(line.getTaxPercent()));
+            else taxAmtField.setText(line.getTaxPercent() == null ? "" : text(amountOf(line.getTaxPercent(), taxable)));
+            if (furtherTaxByAmount) furtherTaxField.setText(text(line.getFurtherTaxPercent()));
+            else furtherTaxAmtField.setText(line.getFurtherTaxPercent() == null ? "" : text(amountOf(line.getFurtherTaxPercent(), taxable)));
+        } finally {
+            syncingTax = false;
+        }
+    }
+
+    private static BigDecimal blankOrDec(String s) {
+        if (s == null || s.isBlank()) return null;
+        try { return new BigDecimal(s.trim()); } catch (NumberFormatException e) { return null; }
+    }
+
+    private static String text(BigDecimal v) {
+        return v == null ? "" : v.setScale(2, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString();
+    }
+
     // ── Real-time auto-calc strip ─────────────────────────────────────────────
 
     private void updateCalcStrip() {
         try {
+            PurchaseItem entry = entryLine();
+            syncTaxBoxes(entry);
             int        pack      = parseInt(packSizeField.getText(), 1);
             BigDecimal tp        = parseDec(purchasePriceField.getText());
             BigDecimal qty       = parseDec(qtyField.getText());
             BigDecimal bonus     = parseDec(bonusQtyField.getText());
             BigDecimal totalPacks = qty.add(bonus);
             BigDecimal totalUnits = totalPacks.multiply(BigDecimal.valueOf(pack));
-            BigDecimal amount    = lineAmount(qty, tp, parseDec(discountField.getText()), parseDec(taxField.getText()));
+            BigDecimal amount    = entry.getNetAmount();
             BigDecimal mrp       = parseDec(mrpField.getText());
 
             // MRP per pack + per tablet (if pack > 1)
@@ -537,7 +615,10 @@ public class PurchaseController {
             c.getValue().getPurchasePrice() != null
                 ? c.getValue().getPurchasePrice().toPlainString() : "0"));
         iColDisc.setCellValueFactory(c      -> new SimpleStringProperty(pct(c.getValue().getDiscountPercent())));
-        iColTax.setCellValueFactory(c       -> new SimpleStringProperty(pct(c.getValue().getTaxPercent())));
+        iColTax.setCellValueFactory(c       -> new SimpleStringProperty(
+            taxCell(c.getValue().getTaxPercent(), c.getValue().getSalesTax())));
+        iColFurtherTax.setCellValueFactory(c -> new SimpleStringProperty(
+            taxCell(c.getValue().getFurtherTaxPercent(), c.getValue().getFurtherTax())));
         iColAmount.setCellValueFactory(c    -> new SimpleStringProperty(
             "Rs." + c.getValue().getNetAmount().toPlainString()));
         itemsTable.setItems(items);
@@ -569,8 +650,15 @@ public class PurchaseController {
                 bonusQtyField.setText(it.getBonusQuantity() != null ? it.getBonusQuantity().stripTrailingZeros().toPlainString() : "0");
                 discountField.setText(it.getDiscountPercent() != null && it.getDiscountPercent().signum() > 0
                         ? it.getDiscountPercent().stripTrailingZeros().toPlainString() : "");
+                // each tax back as it was typed: by amount when the bill's amount was kept, else by %
+                taxField.clear(); taxAmtField.clear(); furtherTaxField.clear(); furtherTaxAmtField.clear();
+                salesTaxByAmount = false; furtherTaxByAmount = false;
                 taxField.setText(it.getTaxPercent() != null && it.getTaxPercent().signum() > 0
                         ? it.getTaxPercent().stripTrailingZeros().toPlainString() : "");
+                if (it.getSalesTaxAmount() != null) taxAmtField.setText(text(it.getSalesTaxAmount()));
+                furtherTaxField.setText(it.getFurtherTaxPercent() != null && it.getFurtherTaxPercent().signum() > 0
+                        ? text(it.getFurtherTaxPercent()) : "");
+                if (it.getFurtherTaxAmount() != null) furtherTaxAmtField.setText(text(it.getFurtherTaxAmount()));
                 batchField.setText(it.getBatchNumber() != null ? it.getBatchNumber() : "");
                 expiryField.setText(it.getExpiryDate() != null ? it.getExpiryDate().format(DateTimeFormatter.ofPattern("MM/yy")) : "");
                 mfgDateField.setText(it.getMfgDate() != null ? it.getMfgDate() : "");
@@ -605,13 +693,20 @@ public class PurchaseController {
                 AlertUtil.warn("Price", "Purchase price must be > 0"); return;
             }
             BigDecimal disc = parseDec(discountField.getText());
-            BigDecimal tax  = parseDec(taxField.getText());
             BigDecimal hundred = BigDecimal.valueOf(100);
             if (disc.signum() < 0 || disc.compareTo(hundred) > 0) {
                 AlertUtil.warn("Disc %", "Discount must be between 0 and 100 %."); discountField.requestFocus(); return;
             }
-            if (tax.signum() < 0 || tax.compareTo(hundred) > 0) {
-                AlertUtil.warn("Tax %", "Tax must be between 0 and 100 %."); taxField.requestFocus(); return;
+            PurchaseItem taxes = entryLine();
+            BigDecimal tax = taxes.getTaxPercent() != null ? taxes.getTaxPercent() : BigDecimal.ZERO;
+            BigDecimal furtherTax = taxes.getFurtherTaxPercent() != null ? taxes.getFurtherTaxPercent() : BigDecimal.ZERO;
+            if (taxes.getSalesTax().signum() < 0 || tax.signum() < 0 || tax.compareTo(hundred) > 0) {
+                AlertUtil.warn("Sales Tax", "Sales Tax must be between 0 and 100 % of the amount.");
+                (salesTaxByAmount ? taxAmtField : taxField).requestFocus(); return;
+            }
+            if (taxes.getFurtherTax().signum() < 0 || furtherTax.signum() < 0 || furtherTax.compareTo(hundred) > 0) {
+                AlertUtil.warn("Further Tax", "Further Tax must be between 0 and 100 % of the amount.");
+                (furtherTaxByAmount ? furtherTaxAmtField : furtherTaxField).requestFocus(); return;
             }
 
             // MRP = TP / 0.85 (auto if blank)
@@ -679,6 +774,10 @@ public class PurchaseController {
             item.setBonusQuantity(bonus);
             item.setDiscountPercent(disc);
             item.setTaxPercent(tax);
+            item.setFurtherTaxPercent(furtherTax.signum() == 0 ? null : furtherTax);
+            // a tax typed as an amount is kept to the paisa; one typed as % is worked out from it
+            item.setSalesTaxAmount(taxes.getSalesTaxAmount());
+            item.setFurtherTaxAmount(taxes.getFurtherTaxAmount());
             item.setBatchNumber(batchNo);
             item.setMfgDate(mfgDateField.getText().trim());
             item.setExpiryDate(expiry);
@@ -709,34 +808,76 @@ public class PurchaseController {
     // ── Totals ─────────────────────────────────────────────────────────────────
 
     /** Invoice totals: line discounts and taxes, then Bill Tax % on the lines' net. */
-    record Totals(BigDecimal subtotal, BigDecimal discount, BigDecimal tax, BigDecimal total) {}
+    record Totals(BigDecimal subtotal, BigDecimal discount, BigDecimal salesTax, BigDecimal furtherTax,
+                  BigDecimal advanceTax, BigDecimal total) {
+        /** Every tax on the invoice: Sales Tax + Further Tax of the lines, and the Advance Tax on the bill. */
+        BigDecimal tax() { return salesTax.add(furtherTax).add(advanceTax); }
+    }
 
     static Totals totals(List<PurchaseItem> lines, BigDecimal billTaxPct) {
+        return totals(lines, billTaxPct, null);
+    }
+
+    /** Advance Tax: {@code billTaxAmt} when typed in rupees, else {@code billTaxPct} % of the lines' net. */
+    static Totals totals(List<PurchaseItem> lines, BigDecimal billTaxPct, BigDecimal billTaxAmt) {
         BigDecimal sub = BigDecimal.ZERO, disc = BigDecimal.ZERO, linesNet = BigDecimal.ZERO;
+        BigDecimal sales = BigDecimal.ZERO, further = BigDecimal.ZERO;
         for (PurchaseItem i : lines) {
             BigDecimal tp = i.getTpAmount();
             BigDecimal d = i.getDiscountPercent() == null ? BigDecimal.ZERO
                     : tp.multiply(i.getDiscountPercent()).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
             sub = sub.add(tp);
             disc = disc.add(d);
+            sales = sales.add(i.getSalesTax());
+            further = further.add(i.getFurtherTax());
             linesNet = linesNet.add(i.getNetAmount());
         }
-        BigDecimal billTax = linesNet.multiply(billTaxPct == null ? BigDecimal.ZERO : billTaxPct)
-                .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
-        BigDecimal lineTax = linesNet.subtract(sub.subtract(disc));
+        BigDecimal billTax = billTaxAmt != null ? billTaxAmt.setScale(2, RoundingMode.HALF_UP)
+                : linesNet.multiply(billTaxPct == null ? BigDecimal.ZERO : billTaxPct)
+                    .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
         BigDecimal total = linesNet.add(billTax).setScale(2, RoundingMode.HALF_UP);
         return new Totals(sub.setScale(2, RoundingMode.HALF_UP), disc.setScale(2, RoundingMode.HALF_UP),
-                lineTax.add(billTax).setScale(2, RoundingMode.HALF_UP), total);
+                sales.setScale(2, RoundingMode.HALF_UP), further.setScale(2, RoundingMode.HALF_UP), billTax, total);
+    }
+
+    /** Advance Tax as typed: the rupees when the Rs box was typed last, else null (then the % counts). */
+    private BigDecimal advanceTaxAmount() {
+        return advanceTaxByAmount ? blankOrDec(billTaxAmtField.getText()) : null;
+    }
+
+    private Totals currentTotals() {
+        return totals(items, parseDec(billTaxRateField.getText()), advanceTaxAmount());
     }
 
     private void recalcTotals() {
-        Totals t = totals(items, parseDec(billTaxRateField.getText()));
+        Totals t = currentTotals();
         subtotalLabel.setText(String.format("Rs. %.2f", t.subtotal()));
         discountAmtLabel.setText(String.format("Rs. %.2f", t.discount()));
+        salesTaxTotalLabel.setText(String.format("Rs. %.2f", t.salesTax()));
+        furtherTaxTotalLabel.setText(String.format("Rs. %.2f", t.furtherTax()));
+        // Advance Tax: fill the box that was not typed (the Rs from the %, or the % from the Rs)
+        syncingTax = true;
+        try {
+            if (advanceTaxByAmount) {
+                BigDecimal base = t.total().subtract(t.advanceTax());
+                billTaxRateField.setText(text(percentOf(t.advanceTax(), base)));
+            } else {
+                billTaxAmtField.setText(t.advanceTax().signum() == 0 ? "" : text(t.advanceTax()));
+            }
+        } finally {
+            syncingTax = false;
+        }
         taxAmtLabel.setText(String.format("Rs. %.2f", t.tax()));
         totalLabel.setText(String.format("Rs. %.2f", t.total()));
         itemsTable.refresh();
         recalcBalance();
+    }
+
+    /** "17% · Rs 45.90", or "—" when the line has none of this tax. */
+    private static String taxCell(BigDecimal pct, BigDecimal amount) {
+        if (amount == null || amount.signum() == 0) return "—";
+        return (pct != null && pct.signum() > 0 ? pct.stripTrailingZeros().toPlainString() + "% · " : "")
+                + "Rs " + amount.setScale(2, RoundingMode.HALF_UP).toPlainString();
     }
 
     private static String pct(BigDecimal p) {
@@ -760,7 +901,7 @@ public class PurchaseController {
     private void handleSavePurchase() {
         if (items.isEmpty()) { AlertUtil.warn("Empty", "Add at least one item."); return; }
         try {
-            Totals t = totals(items, parseDec(billTaxRateField.getText()));
+            Totals t = currentTotals();
             BigDecimal net     = t.total();
             BigDecimal paid   = amountPaidField.getText().isBlank() ? BigDecimal.ZERO
                                : new BigDecimal(amountPaidField.getText().trim());
@@ -820,6 +961,11 @@ public class PurchaseController {
         packSizeField.setText("1");
         discountField.clear();
         taxField.clear();
+        taxAmtField.clear();
+        furtherTaxField.clear();
+        furtherTaxAmtField.clear();
+        salesTaxByAmount = false;
+        furtherTaxByAmount = false;
         qtyField.clear();
         bonusQtyField.setText("0");
         purchasePriceField.clear();
@@ -890,8 +1036,8 @@ public class PurchaseController {
         BigDecimal net = lines.total();
         BigDecimal billTax = (p.getTaxAmount() != null ? p.getTaxAmount() : BigDecimal.ZERO).subtract(lines.tax());
         if (net.signum() > 0 && billTax.compareTo(new BigDecimal("0.01")) > 0) {
-            billTaxRateField.setText(billTax.multiply(BigDecimal.valueOf(100)).divide(net, 2, RoundingMode.HALF_UP)
-                    .stripTrailingZeros().toPlainString());
+            // back in rupees, to the paisa as saved; the % is worked out from it
+            billTaxAmtField.setText(text(billTax));
         }
         amountPaidField.setText(p.getAmountPaid() != null ? p.getAmountPaid().stripTrailingZeros().toPlainString() : "0");
         recalcTotals();
@@ -914,9 +1060,15 @@ public class PurchaseController {
         paymentCombo.setValue("CREDIT");
         amountPaidField.clear();
         notesField.clear();
+        syncingTax = true;
         billTaxRateField.clear();
+        billTaxAmtField.clear();
+        syncingTax = false;
+        advanceTaxByAmount = false;
         subtotalLabel.setText("Rs. 0.00");
         discountAmtLabel.setText("Rs. 0.00");
+        salesTaxTotalLabel.setText("Rs. 0.00");
+        furtherTaxTotalLabel.setText("Rs. 0.00");
         taxAmtLabel.setText("Rs. 0.00");
         totalLabel.setText("Rs. 0.00");
         balanceLabel.setText("Rs. 0.00");

@@ -1,0 +1,29 @@
+#supplier HR PHARMA
+#fields name|pack|tp|generic|mrp|form
+@APTCURE
+Moxapt 400mg Tab|5's|559|Moxifloxacin 400 mg|658|TAB
+Apticip Tab 250mg|10's|198|Ciprofloxacin 250mg|233|TAB
+Apticip Tab 500mg|10's|327|Ciprofloxacin 250mg|385|TAB
+Trebac Tabl 250mg|10's|298|Levofloxacin 250mg|350|TAB
+Trebac Tab 500mg|10's|468|Levofloxacin 500mg|550|TAB
+Diosim SR Tablets|30's|383|Diclofenic Sodium.100mg|450|TAB
+Aptsyn 0.4 mg Cap|10's|468|Tamsulosin HCI . 0.4 mg|550|TAB
+Aptsartan M 80/5mg|14's|295|(Valsartan.80mg) + (Amlodipine 5 mg)|347|TAB
+Nexapt Caps: 20mg|14's|250|Esomeprazole 20mg|294|CAPS
+Nexapt Caps 40mg|14's|381|Esomeprazole EC Pellets.40mg|448|CAPS
+Nexapt Inf 40mg|Vial|544|Esomeprazole as Sodium 40mg|640|INF.S
+Lap - Z Caps 30mg|30's|842|Dexlansoprazole 30mg|990|CAPS
+Lap - Z Caps 60mg|30's|1403|Dexlansoprazole 60mg|1650|CAPS
+Zolapt Caps 20mg|14's|219|Omeprazole EC Pellets20mg|258|CAPS
+Zolapt Caps 40mg|14's|383|Omeprazole as sodium 40mg|450|CAPS
+Aptisant Tab 50mg|10's|298|Itopride HCL 50mg|350|TAB
+Telekast Tab10mg|14's|417|Montelukast10mg|490|TAB
+Zenok Caps 150mg|1's|196|Fluconazole 150mg|230|TAB
+Ferpol Tablets|30's|468|I P S 100mg+Folic Acid0.35mg|550|TAB
+Nytom Tab 40mg|20's|340|Famotidine 40mg|400|TAB
+Oxidex Tab 20mg|20's|340|Piroxicam-BCD 20mg|400|TAB
+Diosim Tab 50mg|30's|255|Diclofenic Sodium.50mg|300|TAB
+Aptsartan-M 160/10mg|14's|417|(Valsartan .160mg) + (Amlodipine.10mg)|490|TAB
+@ENGLISH
+E-Z 40mg Cap|14's|398|Esomeprazole|468|CAPS
+E-Z 40 Inf.|1 Vail|437|Esomeprazole|514|INF.S

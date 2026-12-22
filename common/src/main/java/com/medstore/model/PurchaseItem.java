@@ -110,17 +110,48 @@ public class PurchaseItem {
         return q.multiply(p).setScale(2, RoundingMode.HALF_UP);
     }
 
-    /** TP Amount − Discount Amount + Tax Amount */
-    public BigDecimal getNetAmount() {
+    /** Qty × TP less Disc %: the value both taxes are worked out on. */
+    public BigDecimal getTaxableAmount() {
         BigDecimal tp   = getTpAmount();
         BigDecimal disc = discountPercent != null
             ? tp.multiply(discountPercent).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP)
             : BigDecimal.ZERO;
-        BigDecimal tax  = taxPercent != null
-            ? tp.subtract(disc).multiply(taxPercent).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP)
-            : BigDecimal.ZERO;
-        return tp.subtract(disc).add(tax).setScale(2, RoundingMode.HALF_UP);
+        return tp.subtract(disc);
     }
+
+    /** Sales Tax in rupees: the amount typed on the bill, or Sales Tax % of the taxable value. */
+    public BigDecimal getSalesTax() {
+        return taxAmount(salesTaxAmount, taxPercent);
+    }
+
+    /** Further Tax in rupees: the amount typed on the bill, or Further Tax % of the taxable value. */
+    public BigDecimal getFurtherTax() {
+        return taxAmount(furtherTaxAmount, furtherTaxPercent);
+    }
+
+    private BigDecimal taxAmount(BigDecimal amount, BigDecimal pct) {
+        if (amount != null) return amount.setScale(2, RoundingMode.HALF_UP);
+        return pct != null
+            ? getTaxableAmount().multiply(pct).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP)
+            : BigDecimal.ZERO;
+    }
+
+    /** TP Amount − Discount Amount + Sales Tax + Further Tax */
+    public BigDecimal getNetAmount() {
+        return getTaxableAmount().add(getSalesTax()).add(getFurtherTax()).setScale(2, RoundingMode.HALF_UP);
+    }
+
+    /** Further Tax % on this line (Sales Tax % is taxPercent). */
+    private BigDecimal furtherTaxPercent;
+    /** Sales Tax / Further Tax in rupees as on the bill; null = worked out from the %. */
+    private BigDecimal salesTaxAmount;
+    private BigDecimal furtherTaxAmount;
+    public BigDecimal getFurtherTaxPercent()            { return furtherTaxPercent; }
+    public void setFurtherTaxPercent(BigDecimal v)      { this.furtherTaxPercent = v; }
+    public BigDecimal getSalesTaxAmount()               { return salesTaxAmount; }
+    public void setSalesTaxAmount(BigDecimal v)         { this.salesTaxAmount = v; }
+    public BigDecimal getFurtherTaxAmount()             { return furtherTaxAmount; }
+    public void setFurtherTaxAmount(BigDecimal v)       { this.furtherTaxAmount = v; }
 
     /** The user confirmed: same batch number already on the shelf with another expiry is the same batch, correct its expiry. */
     private boolean correctExpiry;

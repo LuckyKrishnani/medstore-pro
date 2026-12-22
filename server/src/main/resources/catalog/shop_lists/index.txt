@@ -1,0 +1,41 @@
+# Order lists from our distributors, registered in every branch's Inventory.
+# One line per file: <batch> <file>. Each batch is added once per branch;
+# to add a new PDF, put its list in a new folder and add its lines under a NEW batch name.
+# File format: '#supplier NAME' sets the distributor, '@COMPANY' sets the company ('@' alone = none),
+# item lines are 'name|pack|tp' (or 'name|pack|tp|generic|mrp|form' after '#fields ...').
+shop_2026_12 2026-12/welcome.txt
+shop_2026_12 2026-12/big-01.txt
+shop_2026_12 2026-12/big-02.txt
+shop_2026_12 2026-12/big-03.txt
+shop_2026_12 2026-12/big-04.txt
+shop_2026_12 2026-12/big-05.txt
+shop_2026_12 2026-12/big-06.txt
+shop_2026_12 2026-12/big-07.txt
+shop_2026_12 2026-12/big-08.txt
+shop_2026_12 2026-12/big-09.txt
+shop_2026_12 2026-12/big-10.txt
+shop_2026_12 2026-12/big-11.txt
+shop_2026_12 2026-12/big-12.txt
+shop_2026_12 2026-12/big-13.txt
+shop_2026_12 2026-12/big-14.txt
+shop_2026_12 2026-12/big-15.txt
+shop_2026_12 2026-12/big-16.txt
+shop_2026_12 2026-12/big-17.txt
+shop_2026_12 2026-12/big-18.txt
+shop_2026_12 2026-12/big-19.txt
+shop_2026_12 2026-12/big-20.txt
+shop_2026_12 2026-12/big-21.txt
+shop_2026_12 2026-12/big-24.txt
+shop_2026_12 2026-12/big-25.txt
+shop_2026_12 2026-12/big-26.txt
+shop_2026_12 2026-12/big-27.txt
+shop_2026_12 2026-12/cam-1.txt
+shop_2026_12 2026-12/cam-2.txt
+shop_2026_12 2026-12/cam-3.txt
+shop_2026_12 2026-12/cam-4.txt
+shop_2026_12 2026-12/cam-5.txt
+shop_2026_12 2026-12/cam-6.txt
+shop_2026_12 2026-12/cam-7.txt
+shop_2026_12 2026-12/sami.txt
+shop_2026_12 2026-12/shah.txt
+muller_2026_12 2026-12-muller/muller.txt

@@ -79,7 +79,7 @@
                     </VBox>
                 </HBox>
 
-                <!-- Entry row: Pak Size | Batch | MFG DATE | Expiry | Qty | Bonus | Rate(TP) | Disc % | Tax % | MRP(auto) | Add -->
+                <!-- Entry row: Pak Size | Batch | MFG DATE | Expiry | Qty | Bonus | Rate(TP) | Disc % | Sales Tax % Rs | Further Tax % Rs | MRP(auto) | Add -->
                 <HBox spacing="5" alignment="BOTTOM_LEFT">
                     <VBox spacing="2">
                         <Label text="Pak Size" styleClass="form-label"/>
@@ -114,9 +114,20 @@
                         <Label text="Disc %" styleClass="form-label"/>
                         <TextField fx:id="discountField" promptText="0" prefWidth="56" styleClass="input-field"/>
                     </VBox>
+                    <!-- Sales Tax and Further Tax: type the % or the amount, the other one is worked out -->
                     <VBox spacing="2">
-                        <Label text="Tax %" styleClass="form-label"/>
-                        <TextField fx:id="taxField" promptText="0" prefWidth="56" styleClass="input-field"/>
+                        <Label text="Sales Tax  % | Rs" styleClass="form-label"/>
+                        <HBox spacing="2">
+                            <TextField fx:id="taxField" promptText="\%" prefWidth="48" styleClass="input-field"/>
+                            <TextField fx:id="taxAmtField" promptText="Rs" prefWidth="66" styleClass="input-field"/>
+                        </HBox>
+                    </VBox>
+                    <VBox spacing="2">
+                        <Label text="Further Tax  % | Rs" styleClass="form-label"/>
+                        <HBox spacing="2">
+                            <TextField fx:id="furtherTaxField" promptText="\%" prefWidth="48" styleClass="input-field"/>
+                            <TextField fx:id="furtherTaxAmtField" promptText="Rs" prefWidth="66" styleClass="input-field"/>
+                        </HBox>
                     </VBox>
                     <VBox spacing="2">
                         <Label text="MRP (auto)" styleClass="form-label"/>
@@ -153,7 +164,8 @@
                         <TableColumn fx:id="iColTotalQty"  text="Total QTY"   prefWidth="66"/>
                         <TableColumn fx:id="iColRate"      text="Rate (TP)"   prefWidth="70"/>
                         <TableColumn fx:id="iColDisc"      text="Disc %"      prefWidth="54"/>
-                        <TableColumn fx:id="iColTax"       text="Tax %"       prefWidth="50"/>
+                        <TableColumn fx:id="iColTax"       text="Sales Tax"   prefWidth="84"/>
+                        <TableColumn fx:id="iColFurtherTax" text="Further Tax" prefWidth="84"/>
                         <TableColumn fx:id="iColAmount"    text="Amount"      prefWidth="84"/>
                     </columns>
                     <placeholder>
@@ -179,14 +191,29 @@
                         <Label styleClass="bold, text-md, text-danger" fx:id="discountAmtLabel" text="Rs. 0.00"/>
                     </VBox>
                     <Separator orientation="VERTICAL"/>
-                    <VBox spacing="1">
-                        <Label styleClass="text-sm, text-muted" text="Bill Tax %"/>
-                        <TextField fx:id="billTaxRateField" promptText="0.00" prefWidth="70"
-                                   styleClass="input-field, pad-4-8-4-8"/>
+                    <VBox spacing="1" HBox.hgrow="ALWAYS">
+                        <Label styleClass="text-sm, text-muted" text="Sales Tax"/>
+                        <Label styleClass="bold, text-md" fx:id="salesTaxTotalLabel" text="Rs. 0.00"/>
                     </VBox>
                     <Separator orientation="VERTICAL"/>
                     <VBox spacing="1" HBox.hgrow="ALWAYS">
-                        <Label styleClass="text-sm, text-muted" text="Tax Amount"/>
+                        <Label styleClass="text-sm, text-muted" text="Further Tax"/>
+                        <Label styleClass="bold, text-md" fx:id="furtherTaxTotalLabel" text="Rs. 0.00"/>
+                    </VBox>
+                    <Separator orientation="VERTICAL"/>
+                    <!-- Advance Tax on the whole bill: type the % or the Rs, the other one is worked out -->
+                    <VBox spacing="1">
+                        <Label styleClass="text-sm, text-muted" text="Advance Tax  % | Rs"/>
+                        <HBox spacing="2">
+                            <TextField fx:id="billTaxRateField" promptText="\%" prefWidth="52"
+                                       styleClass="input-field, pad-4-8-4-8"/>
+                            <TextField fx:id="billTaxAmtField" promptText="Rs" prefWidth="72"
+                                       styleClass="input-field, pad-4-8-4-8"/>
+                        </HBox>
+                    </VBox>
+                    <Separator orientation="VERTICAL"/>
+                    <VBox spacing="1" HBox.hgrow="ALWAYS">
+                        <Label styleClass="text-sm, text-muted" text="Total Tax"/>
                         <Label styleClass="bold, text-md" fx:id="taxAmtLabel" text="Rs. 0.00"/>
                     </VBox>
                     <Separator orientation="VERTICAL"/>

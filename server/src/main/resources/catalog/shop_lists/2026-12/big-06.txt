@@ -1,0 +1,141 @@
+#supplier SERENE PHARMA
+@KAIZEN PHARMACEUTICALS (PVT) LTD
+Muflex Caps. 375mg.|3x10|
+Muflex Syp. 100mg./5ml.|120ml.|
+Muflex Syp. 250mg/5ml.|120ml|
+Muflex Syp. 500mg./5ml.|120ml.|
+Muflex Syp. 750mg/5ml.|120ml|
+Muflex Pro Syp.|120ml|
+Ossvit-d Susp.|60ml|
+Ossvit-d Tabs|30s|
+Profylline 400mg Tabs.|20s|
+Profylline Syp 100mg/5ml|60ml|
+Profylline Syp 120ml|120ml|
+Pulmiterol Oral Solution 5mg/5ml.|60ml|
+Pulmiterol Tab. 10mg.|30s|
+Unisetron Syrup|50ml|
+Unisetron Syrup 25 Ml|25ml|
+Welcet Tab. 5mg.|3x10|
+Welcet Syp. 2.5mg./5ml.|60ml|
+Welcet Syrup 120ml.|120ml|
+Betadex Tab.|20 S|
+Unizinc 20mg Syrup|60ml|
+Acidex Susp 120ml|120ml|
+Proact 25mcg Syrup|120ml|
+Proact Tab 50mcg|20s|
+Protuss 30mg/5ml Syrup|120ml|
+Servaz Syp. 200mg./5ml.|15ml.|
+Servaz Tab. 250mg.|6s|
+Servaz Tab. 500mg.|6s|
+Torfen Ds 200mg/5ml Suspension|90ml.|
+Torfen Ds Suspension|120ml|
+Torfen Suspension 100mg/5ml|120ml|
+Cipotent 250mg/5ml Dry Susp.|30g|
+Cipotent Tab. 250mg|10s|
+Cipotent 125mg/5ml Dry Susp.|60ml|
+Myalis 20mg Tablet|2 X 10|
+Myalis Oral Solution 20mg 2.5mg/ml|60ml|
+Rupalar 10mg Tablet|10s|
+Rupalar Oral Solution 1mg/ml|60ml|
+Tussolyse 120ml Oral Suspension|120ml|
+Benzyclor Mouth Wash|250 Ml|
+Kendrex|12s|
+Lomox Tabs 8mg|10s|
+Prosalz Tooth Paste 75g|75g|
+Revomel Gel 40gm|40 Gms.|
+Tinibact Tab|10s|
+Dolotec Tabs. 550mg.|20s|
+Tomil (0.25%) Mouth Wash|250 Ml|
+Hyalin Gel 0.2% (30gm)|30 Gm|
+Berelax Tab. 50gm|2 X 10|
+Etoricox 60mg|1 X 10|
+Etoricox 90mg|1 X 10|
+Etoricox 120mg|1 X 7|
+Produlox 30mg Cap|2 X 7|
+Produlox 60mg Cap|2 X 7|
+Invital-d Inj.|1x5|
+Berelax 100mg Tablet|2 X 10|
+Revogab Cr 82.5mg Tablet|1x10s|
+Revogab Cr 330mg Tablet|1x10s|
+Revogab Cr 165mg|1x10s|
+Gabool 10mg Tablet|10s|
+Gabool 2.5mg Tablet|10s|
+Cifediol 0.266mg Softgel Capsule|5s|
+Revograf 500mg Tablet|50's|
+Unijak er 15mg|10's|
+Tofacit 5mg Tab|1x10's|
+Unigraf Capsule 0.5mg|30's|
+Unigraf Capsule 1mg|30's|
+Unigraf Capsule 5mg|10's|
+Revosirox 125mg Tablet|28s|
+Revosirox 250mg Tab.|28s|
+Revosirox 500mg Tablet|28s|
+Cinipride Syp. 1mg./5ml.|60ml.|
+Cinipride Tab. 1mg.|3x10s|
+Unisetron 8mg Tab|1 X 10s|
+Vonocab 10mg Tabs.|2x7s|
+Vonocab Tablet 20mg Tablet|2x10s|
+Prucalax 1mg Tablet|1x10s|
+Prucalax 2mg Tablet T/p|1x10s|
+Orifax 550mg Tablet|1x10s|
+Revoreba 100mg Tablet|2x10s|
+Racevon 10mg Sachet|10s|
+Racevon 175mg Tablet|10s|
+Racevon 30mg Sachet|10s|
+Racevon 4mg/ml Oral Suspension|50ml|
+Cipotent 500mg Tablet|10s|
+Evortiox 10mg|2 X 10|
+Evortiox 20mg|2 X 10|
+Luraseren 40mg|2x10s|
+Luraseren 80mg|2 X 10s|
+Actapix 2.5mg|3x10|
+Actapix 5mg|3x10|
+Ivable Tabs 5mg.|2x7|
+Ivable Tabs 7.5mg|2 X 7|
+Dynalol 10mg Tablet|3x10|
+Myazil 20mg Tablet|3x10|
+Dynalol 5mg Tablet T/p|3x10|
+Dynalol 2.5mg Tablet T/p|3x10|
+Dronedon 400mg Tablet|1x10|
+Myazil 40mg Tablet|2x 10|
+Myazil 20mg/2.5mg Tablet|2x10|
+Myazil 20mg/5mg Tablet|2x10|
+Actorgan 180mg Tablet T/p|2 X 10|
+Actorgan 360mg Tablet|2 x 10|
+Kaylith 10meq Er Tablet|3 X 10|
+Silodact 8mg|1 X 10|
+Vesiwel 5mg Tablet T/p|2 X 10|
+Vesiwel 10mg Tablet|2 X 10|
+Citacol Gel|30g|
+Citacol Mw 250 Ml|250ml|
+Impact Mouthwash 200ml.|200ml.|
+Impact Tooth Paste 75g|75g|
+Mylinco Caps. 500mg.|12s|
+Orahex Gel|40gm|
+Orahex Mouthwash|200ml|
+Orahex Tooth Paste|75mg|
+Revomel Plus Gel 40gm.|40gm.|
+Servaz Caps. 250mg.|10s|
+Tomil Tabs. 100mg.|30s|
+Velflex 50mg. Tab.|20s|
+Velflex 75mg. Tab.|20s|
+Velflex 100mg. Tab.|20s|
+Dolotec Cr 750mg Tab|10s|
+Dynagest 10mg Tablet|20s|
+Elagolixin 150mg Tablet|10s|
+Elagolixin 200mg Tablet|10s|
+Sertavag 500mg Vaginal Tablet|1's|
+Sertavag Vaginal Cream 2% (40g)|40gm.|
+Misogyn 200mcg Vaginal Tablet|10s|
+Cabardin 0.5mg Tablet|10s|
+Bacloflex 10mg Tablet|30s|
+Bacloflex 5mg/5ml Oral Solution|120ml|
+Caripro 1.5mg Capsule|10s|
+Caripro 3mg Capsule|10s|
+Caripro 4.5mg Capsule|10s|
+Caripro 6mg Capsule|10s|
+Dexbupro 45mg/105mg Tablet|20s|
+Evospiron 10mg Tablet|20s|
+Evospiron 20mg Tablet|20s|
+Gabaqol 15mg Tablet|10s|
+Gabaqol 5mg Tablet|10s|

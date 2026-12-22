@@ -1,0 +1,417 @@
+#supplier TRADELINK & CO.
+@WILSON PHARMA
+Calcee 1000 Orange|10's|200.00
+@PACIFIC PHARMA
+Pacific Pain Relief Rub|32's|238.00
+Crafilm Syp|120ml|367.00
+Levopraid 50mg Tab|20's|725.00
+Pacific J&J (C.F) Syp|120ml|150.00
+Crafilm Chewable Tab|50gm|276.00
+Pacific Dm Cough Syp|120ml|161.00
+Pacific Mixture Syp|120ml|152.00
+Pacific Jack & Jill Rub|50gm|125.00
+Xiben Syp|90ml|80.00
+Colenticon Gel Susp|60ml|281.00
+Levopraid 25mg Tab|10's|408.00
+Novahist 120mg Tab|10's|225.00
+Plasenzym Tab|30's|454.00
+Plasil With Enzymes|30's|454.00
+Clomid Tab|10's|535.00
+Cystalgon Tab|30's|902.00
+Femidol Plus Tab|100's|809.00
+Genurin Fort Tab|30's|1026.00
+Lomexin 10mg Cream|10gm|179.00
+Lomexin Vaginal Cream|40gm|639.00
+Phlogenzym Tab||1233.00
+Wobenzym-N Tab||1173.00
+Exituss Syp||253.00
+Novahist 60mg Tab|10's|135.00
+Paific DM Deconges Tant|120ml|164.00
+Valrozid-5 Tab|10's|150.00
+Zanipiril 10/10mg|10's|192.00
+Pacidiclo Inj:|5's|138.00
+Lortem Tab|20's|128.00
+Alprazolam 0.5mg|30's|239.00
+Pacipar Inf:|100ml|159.00
+Femizole 2.5mg Tab:|30's|1700.00
+Paciondan Inj:|1Vail|150.0
+Levoprid 25mg Inj:|2ml|207.00
+Esram 10mg Tab:|14's|234.00
+Dericin 15mg Tab:|30's|1599.15
+Zanrel 10 Tab:|10's|422.00
+Soleil-D Inj:|1's|166.00
+Irbrosynce 4ml|10's|455.46
+Rifadin Susp:|60ml|92.00
+Duffert 10mg Tab|20's|850.00
+Pacihale 0.25 Nebulizer 2ml Amp|10's|486.58
+Ximthro 250mg Tab|6's|177.00
+Ximthro 500mg Tab:|6's|324.00
+Meitro Iv Infusion|100ml|139.40
+Dericin 15mg Tab:|10's|484.00
+Pacipar Syp:|60ml|51.00
+Pacipar Drop|30ml|50.90
+Pacipar Syp:|120ml|104.81
+Lumexin-T Ovules|2's|1828.00
+Xurin-IC Tab:|30's|255.00
+Xyvor PR 30mg|20's|510.00
+@HUDSON PHARMA
+Beeko 0.8mg|5s|385.06
+Beeko Plus 0.8mg 5s 2ml|2ml|1200.03
+Budeson 1mg/2ml|5s|448.35
+Combihale Respules|10amp|1542.04
+Easehale 2ml Respules|10amp|1076.85
+Levhale Respule 5s|5s|750.02
+Monson Sachets|14s|322.68
+Monson Tablet|14s|420.01
+Raspy 18mcg Rotacaps|30s|811.13
+Robust h03 Inhaler Device|1s|364.72
+Symbivent 100mcg Capsule|30s|337.17
+Symbivent 200mcg Tablet|30s|472.39
+Symbivent 400mcg Tablet|30s|792.31
+Torason 30mg Injection|5s|641.46
+Vydee Ampule|1 vail|183.45
+Torason 10mg Injection|5s|280.01
+Besi Drops 0.6% 1|10ml|675.02
+Brimson Eye Drops|5ml|799.02
+Brimson Plus Eye Drops|5ml|889.02
+Cobrinza Drops|5ml|1150.03
+Cobrinza 0.5%|5ml|310.01
+Nepopt Od Eye Drop|10ml|600.02
+Nepopt Eye Drops|5ml|540.01
+Optidine 0.1% Eye Drops|5ml|331.82
+Optidine 0.2% Eye Drops|5ml|527.01
+Optidine H 0.7% Eye Drop|1s|630.02
+Optipro Tablets|30s|1355.96
+Recura Eye Drops|15ml|549.1
+Recuro Pf Eye Drop 4ml|30s|1500.04
+Teardrop-ud Eye Drops|30s|1400.04
+Teardrop 3% Eye Drops|5ml|490.01
+Tobcoid Eye Drops|5ml|265.01
+Travson Eye Drops|2.5ml|920.02
+Brightening Cream|30gm|1653.04
+Clinoin Gel|20gm|359.15
+Dapsone Gel:|20gm|1325.03
+Discoloration Defense Serum|30ml|2415.06
+Facial Salicylic Cleanser Acid|100ml|1242.43
+Flutiderm Cream|10gm|155.74
+Flutiderm Ointment|10gm|155.26
+Hair Growth Shampoo|150ml|1864.46
+Hudson Cleanser|150ml|1250.03
+Hudson Moisturizer|100ml|1067.83
+Hudson Scar Gel|20gm|1864.45
+Hudson Serum B5|30ml|2110.22
+Hudson Serum C15|30ml|2754.3
+Sertazol Cream|10gm|417.18
+Sertazol Cream|20gm|2458.06
+Silymarin C15 Serum|30ml|730.27
+Zolacort Cream|20gm|248.01
+Optipro Syrup|120ml|
+Itramixole 100mg Cap:|4's|840.00
+@AMSONS PHARMA
+Aripime Inj 500mg|1 Vail|374
+Amvax B Inj 1.0 Ml|1s|438.6
+Airflo 10mg Tab:|14s|306
+Airflo 5mg Tab:|5mg|191.25
+Amsolide 100mg Tab:|30s|217.34
+Amsowell 500mcg Tab:|20s|157.25
+Arrepcin 250mg Tab:|10s|163.93
+Arrepcin 500mg Tab:|10s|271.11
+Arrimax-Beta 20mg Tab:|20s|187
+Arrser 25 Tab:|10s|107.52
+Arrser 50mg Tab:|20s|241.91
+Afexdine 120mg Tab:|10s|118.32
+Amsol 500mg Tab:|200s|582.81
+Amsotose 50mg/5ml Susp|5ml|71.40
+Amsozine 10mg Tab:|10s|51
+Aretpride 50mg Tab:|10s|241.92
+Afexdine 180 Mg Tab:|10s|127.50
+Amsofen 50mg Tab:|20s|85
+Arestalo 10mg Tab:|14s|376.34
+Awzi Caps:|6s|221
+Acetofeine 65mg Tab:|100s|362.34
+Alreta 0.5mcg Tab:|20s|255
+Amsotose 100mg Tab:|10s|85
+Amsozine Syp:|60ml|55.25
+Aretabal 500mcg Tab:|20s|154.36
+Azereta 250mg Cap:|6s|192.93
+Amson Paradox Omega M 1000 Mg Cap:|30s|3114.15
+Amsons Paradox Omega M 1000 Mg Cap:|30s|2802.74
+Axal 0.25 Mg Tab:|30s|144.50
+Axal 0.5 Mg Tab:|30s|202.30
+Axal 1mg Tab:|30s|401.20
+Bylium Susp:|60ml|62.05
+Bylium 5mg/5ml Susp:|120ml|114.75
+Bylium 10mg Tab:|50s|243.10
+Choligink Syp:|120ml|250.94
+Cefrre 1g Iv Inj:|1vail|370.30
+Cefrre 250mg Im Inj:|1vail|127.36
+Cefrre 2g Iv Inj:|1 Vail|530.33
+Cefrre 500mg Iv Inj:|1vail|214.37
+Clareta 250mg Tab:|10s|302.64
+Clareta 500mg Tab:|10s|504.41
+Cloneepam 0.5 Mg Tab:|30s|204
+Cloneepam 2mg Tab:|30s|224.11
+Cesod 250mg Iv Inj:|1vail|120.42
+Ciprox 500mg Tab:|10s|352.75
+Cesod 250 Mg Im Inj:|1vail|120.42
+Cesod 500mg In Inj:|1vail|202.68
+Ciprox 250mg Tab:|10s|246.50
+Cefzed 1g Inj:|1vail|306
+Carionject 500mg Inj:|1vail|3400
+Disloret 5mg Tab:|10s|114.42
+Derbina 125mg Tab:|10s|336.55
+Derbina 250mg Tab:|10s|826.92
+Eco Vier Cap:|30s|391
+Ecocid Susp 120ml|120ml|126.16
+Etorox 60mg Tab:|30s|387.08
+Eyzo 40mg Cap:|14s|306.04
+Ecolic Colic Drop|20ml|89.99
+Eyzo 20mg Cap:|14s|133.83
+Eco Vier Cap:|30s|260.67
+Ecolic Colic Syp:|120ml|123.80
+Fefan DS Tab:|10's|800
+Fefan Tab:|30s|51.45
+Foro B12 Syp:|120ml|510
+Foro B12 Syp:|60ml|263.50
+Famotid 20 Mg Tab:|10s|127.50
+Fanim-5 Tab:|100s|87.45
+Famotid 40mg Tab:|10s|127.50
+Heri Gel 25g|25gm|125.47
+Hericran Sachet|10s|367.76
+Hericran Sachets|10s|310.25
+Heritol Sachets|10s|310.25
+Herigink Plus Cap:|30s|688.50
+Hyzonate 100mg Inj:|1s|111.29
+Hyzonate 250mg Inj:|1s|197.69
+Hyzonate 500mg Inj:|1s|445.18
+Imatet Inj:|10 Vail|653.77
+Inventive Syp:|120ml|591.60
+Inventive Syp:|60ml|310.25
+Inventive 10mg Tab:|20s|355.50
+Inventive Drops Junior|20ml|289
+Loramine 10mg Tab:|10s|97.75
+Lampral 30mg Cap:|14s|341.70
+Loramine 5mg/5ml Syp:|60ml|76.50
+Levocet 5mg Tab:|10s|75.65
+M-Butamol 4mg Tab:|120s|187
+M-Silreta 50/1000 Mg Tab:|14s|606.90
+Montreta 10mg Tab:|14s|297.50
+M Silreta 50/500 Mg Tab:|14s|425
+Maxreta 15mg Tab:|10s|89.76
+Myflox 400mg Tab:|5s|688.63
+Neo-Cotecxin 20/120 Tab:|28s|328.85
+Newmac 250mg Tab:|10s|318.75
+Nside 100mg Tab:|20s|139.11
+Neo-Cotecxin 40/240mg Tab|12s|276.25
+Neo-Cotecxin 80/480 Tab:|6s|348.50
+Newmac 500mg Tab:|10s|501.50
+Osso-D Tab:|30s|318.75
+Orazinic Syp:|60ml|99.45
+Ovicef 1gm Im / Iv Inj:|1s|184.45
+Ovicef 500mg Im/ Iv Inj|1s|123.25
+Omepral 20mg Cap:|14s|85
+Oxiflox 400mg Tab:|5s|446.25
+Ozymap 20mg Cap:|14s|208.32
+Ozymap 40mg Cap:|14s|289
+Osso-d Susp|120ml|467.50
+Paradox J Omega|30s|3114.22
+Picam 20mg Cap:|10s|109.74
+Paradox Omega (369)|30s|2719.25
+Paradox Omega 369|30s|3114.15
+Premadol Tab:|10s|123.25
+Panpral 40mg Tab:|14s|261.80
+Pyricam 20mg Cap:|10s|76.05
+Retafim 100mg/5ml Oral Susp:|30ml|226.98
+Retafim 200mg/5ml Oral Susp:|30ml|242.11
+Retafim 400mg Cap:|5s|409.83
+Regapen 75mg Cap:|14s|346.22
+Ryospan Plus 80mg Tab:|20s|127.50
+Regapen 100mg Cap:|14s|302.14
+Ryospan 40 Mg Tab:|20s|61.82
+Regapen 50mg Cap:|14s|312.22
+Silmarin 200mg Tab:|20s|208.25
+Silmarin Susp:|60ml|102
+Ticclo Sr 100mg Tab:|30s|193.54
+Tizreta 4mg Tab:|10s|142.80
+Timol 500mg Tab:|200s|544
+Traxovit Syp:|120ml|237.86
+Tygesic 450/35mg Tab:|100s|297.03
+Tbram 3mg Tab:|30s|229.50
+Tdpam 5mg Tab:|30s|51
+Tyzo 0.5 Mg Tab:|30s|202.30
+Typbar Inj 0.5 Ml|1s|10075.1
+Vespin 5mg Tab:|20s|108.25
+Zvox 400mg Tab:|12s|680
+Zvox 600mg Tab:|12s|1020
+Cefree 500mg IM Inj|1s|214.37
+Fefen DS Tab:|30s|219.06
+@GENETIC PHARMA
+Aceford Tablets|10s|88.56
+Attentra 10mg Tablets|10s|564.28
+Attentra 25mg Tablets|10s|904.40
+Attentra 4mg / Ml Syrup|100s|1062.50
+Breazy Drops|20ml|255.51
+Braxis Sachet|10s|1001.62
+Butrin 75mg Tablets|20s|317.90
+Butrin Xl 150mg Tablets|30s|479
+Butrin Xl 300mg Tablets|30s|765
+Clipsel 100mg Tablets|14s|595
+Clipsel 50mg Tablets|14s|418.50
+Cavid Suspension|120ml|603
+Cetralex 100mg Tablets|20s|1105
+Cetralex 50mg Tablets|30s|1152.60
+Calosis-d Tablets|20s|306.62
+Celeron 100mg Capsule|20s|1430.86
+Celeron 50mg Chew|20s|919.84
+Celeron Susp|120ml|1020
+Codopa 25mg/250mg Tablet|100s|275.40
+Codopa 25mg/100mg Tablet|30s|275.40
+Celeron Sr 120mg Capsule|20s|1020
+Dobalta 20mg Tablets|14s|380.80
+Dobalta 30mg Tablets|14s|773.50
+Dobalta 60mg Tablets|14s|785.40
+Devenda 250mg Tablets|30s|1147.50
+Devenda 500mg Tablets|30s|1734
+Diblay 10mg Tablet|10s|251.80
+Diblay 25mg Tablet|10s|392.70
+Epsent 25mg/ml Amp Inj|5s|135.10
+Emhart 10/160mg Tablets|14s|499.80
+Emhart 5/160mg Tablets|14s|476.50
+Emhart 5/80mg Tablets|14s|312.80
+Ezegut Drop|5ml|1103.80
+Emaxlon 1.5mg Capsules|60s|4516.05
+Emaxlon 3mg Capsules|60s|5373.50
+Epsent 10mg Inj 1x5s||203.61
+Ezegut Capsule|10s|1124.24
+Ezegut Extra Cap|20s|1106
+Genopra Dr 20mg Tabs|14s|159.80
+Genopra Dr 40mg Tabs|14s|416.50
+Glycon-M 50/1000mg Tablet|14s|380.80
+Glycon-M 50/500mg Tablets|14s|445.15
+Glycon 100mg Tablets|14s|501.50
+Glycon 50mg Tablets|14s|272
+Genflor Sachets|10s|654.11
+Gengin Syrup 120 Ml|120ml|684.77
+Gencelox 100mg Capsule|20s|255
+Gencelox 200mg Capsule|10s|187
+Gendol Inj|25s|246.30
+Hepatec Sachets|10s|740.38
+Hepatec Syp|120ml|480.58
+Intelgesic 8mg Tablets|10s|224.14
+Jenecol Gripe Water|120ml|148.75
+Keplin 15mg Tablet|30s|1533.06
+Keplin 7.5mg Tablets|20s|1533.06
+Lamitor 100mg Tablets|30s|739.50
+Lamitor 200mg Tablets|30s|595
+Lamitor 25mg Tablets|30s|453.54
+Lamitor 50mg Tablets|30s|599.25
+Lepsi 100mg/ Oral Solution|120ml|612
+Lepsi 250mg Tablets|30s|918
+Lepsi 500mg Tablets|30s|1479
+Lepsi 750mg Tablets|30s|1872.55
+Lactecz Tablets|10s|314.5
+Limigzol 2.5mg Tablets|10s|850
+Ledutal 40mg Tablets|14s|595
+Ledutal 80mg Tablets|14s|1190
+Lingab 100mg Tablet|20s|683
+Lingab 150mg Tablet|20s|544
+Lingab 25mg Tablet|14s|374.85
+Lingab 300mg Tablet|14s|595
+Lingab 50mg Tablet|20s|571.20
+Lingab 75mg Tablet|20s|648
+Lingab Oral Solution 20mg|120ml|760.75
+Lacteeze Drops|20ml|613.22
+Mecogen Sl 500 Mcg|30s|674.55
+Mecogen Sl 2mg Tablets|30s|1175.35
+Myolax 4mg Tablets|20s|646
+Myolax Injections|5s|510
+Mecogen 1000mcg Tablet|30s|878.95
+Metaner Tablet|30s|950.50
+Migley 20mg Tablet|6s|637.50
+Migley 40mg Tablet|2s|255
+Miger Capsules|20s|505.75
+Mebecol SR 200mg Cap:|30s|1020
+Neolepra-F 12mg/25mg Tab:|30s|816
+Neolepra F 3mg/25mg Tab:|30s|382.50
+Neolepra F 6mg/25mg Tab:|30s|765
+Norogen Tab:|20s|1058.89
+Nassa 15mg Tablets|20s|578
+Nassa 30mg Tablets|20s|1105
+Nesogen 20mg Tablets|14s|255
+Nesogen 40mg Tablets|14s|284.41
+Napsum 85mg/500mg Tablet|6s|887
+Olepra 10mg Tablets|10s|248.97
+Olepra 5mg Tablets|10s|141.02
+Omni Mvtm Tablets|20s|552.50
+Omni Tablet 10s|10s|664.33
+Omni Forte Mvtm Tablets|20s|735.87
+Omni Drop|20ml|500.80
+Omni Kid Syrup|120ml|332.15
+Orsiflor-z Sachet|10s|735.87
+Paromax 20mg Tablets|10s|459
+Paromax Cr 12.5mg Tablets|30s|943.50
+Paromax Cr 25mg Tablets|30s|1377
+Paromax Cr 37.5mg Tablets|30s|697.05
+Pequit 100mg Tablets|30s|1147.50
+Pequit 25mg Tablets|30s|497.25
+Pequit Xr 150mg Tablets|30s|1412.70
+Pequit Xr 200mg Tablets|30s|1530
+Pequit Xr 300mg Tablets|30s|1785
+Pridegex 50mg Tablet|10s|232.25
+Pridogen 25mg Tablets|10s|153
+Pridogen 50mg Tablets|20s|425
+Prolexa 10mg Tablets|30s|357
+Prolexa 5mg Tablets|14s|306
+Raolta Er 500mg Tablets|14s|474.58
+Romega-s 550mg Capsule|20s|822.84
+Rabixin 20mg Capsule|20s|578
+Regen Capsule|20s|765
+Romega Capsule|10s|2275.41
+Rosugen 10mg Tablets|10s|280.50
+Rosugen 20mg Tablets|10s|420.75
+Rosugen 5mg Tablets|10s|153
+Progermila Oral|20s|2344
+Romega Gummies Tablet|72s|1238
+Romega Syp|120ml|1379
+Paroxogen 20mg Tablet|10s|340
+Paroxogen Cr 12.5mg Tablet|20s|688.50
+Paroxogen Cr 25mg Tablet|20s|969
+Prequel 100mg Tablet|10s|365.50
+Prequel 25mg Tablet|30s|535.50
+Prequel Xr 150mg Tablet|10s|382.50
+Prequel Xr 300mg Tablet|10s|552.50
+Profy 10mg Tablets|20s|266.29
+Profy 15mg Tablets|20s|331.82
+Repreve 1mg Tablet|10s|306
+Sengo Syrup|120ml|588.58
+Sengo Tablet|30s|518.84
+Sterol-D Syrup|120ml|182.60
+Sterol D Drop|20ml|562.12
+Sterol-D Softgel (10000 Iu)|30s|709.95
+Sterol-D Softgels|20s|241
+Sterol-D Stat Softgels|1s|347.49
+Saverol 100mg (retail)|50s|2669.75
+Stomdex 30mg Tablets|30s|678.20
+Stomdex 60mg Tablets|30s|591.60
+Trampol Tablets|10s|153.25
+Topagen 25mg Tablets|60s|1519.95
+Topagen 50mg Tablets|60s|2448
+Vepridon Oral Syrup|60ml|680
+Vepridone 3mg Tablet|20s|861.29
+Vepridone 1mg Tablets|20s|353.60
+Vepridone 2mg Tablets|20s|518.33
+Vepridone 4 Mg Tablet|20s|1039.21
+Vepridone Oral Solution|60ml|612
+Vegadon Sr 3mg Tablets|28s|1118.50
+Vegadon Sr 6mg Tablets|28s|1688
+Vendep 37.5mg Tablets|20s|561
+Vendep 50mg Tablets|20s|391.55
+Vendep Xr 75mg Tablets|14s|595
+Vinher 10mg Tablet|14s|380.80
+Vinher 20mg Tablet|14s|583.10
+Xepex 20mg Capsules|20s|351.50
+Xepex 40mg Capsules|14s|430.10
+Xepex 60mg Capsules|20s|1530
+Zoniper 1gm Injection|1 vail|212.50
+Zoniper 2gm Injection|1 vail|460.50
+Braxis Cap:|20's|1732.27

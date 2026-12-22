@@ -24,11 +24,29 @@ public class HospitalPrintService {
     /** Item table columns and their widths (relative; printed as % so the filler lines match). */
     private static final String[] COLS = {"S.NO", "DESCRIPTION", "PAK SIZE", "MFG COMP", "BATCH NO", "MFG DATE", "EXP DATE", "QTY", "RATE", "AMOUNT"};
     private static final int[] COL_PX = {43, 230, 64, 94, 88, 70, 70, 52, 70, 102};
+    /** The invoice's optional column (HospitalInvoice.PAK_SIZE …) behind each of COLS; null = always printed. */
+    private static final String[] COL_KEY = {null, null, HospitalInvoice.PAK_SIZE, HospitalInvoice.MFG_COMP,
+            HospitalInvoice.BATCH_NO, HospitalInvoice.MFG_DATE, HospitalInvoice.EXP_DATE, null, null, null};
+    private static final int DESC = 1;
 
-    private static double pct(int px) {
-        int sum = 0;
-        for (int w : COL_PX) sum += w;
-        return Math.round(px * 10000.0 / sum) / 100.0;
+    /** Indexes into COLS of the columns this invoice prints. */
+    static int[] printedColumns(HospitalInvoice inv) {
+        return java.util.stream.IntStream.range(0, COLS.length)
+                .filter(c -> COL_KEY[c] == null || inv.shows(COL_KEY[c])).toArray();
+    }
+
+    /** Width of each printed column in %; the description also takes the width of the columns left off. */
+    static double[] widths(int[] printed) {
+        int total = 0;
+        for (int w : COL_PX) total += w;
+        int hidden = total;
+        for (int c : printed) hidden -= COL_PX[c];
+        double[] out = new double[printed.length];
+        for (int i = 0; i < printed.length; i++) {
+            int px = COL_PX[printed[i]] + (printed[i] == DESC ? hidden : 0);
+            out[i] = Math.round(px * 10000.0 / total) / 100.0;
+        }
+        return out;
     }
 
     public void printInvoice(HospitalInvoice inv) {
@@ -187,35 +205,39 @@ public class HospitalPrintService {
         sb.append("</div>");
 
         // TABLE
+        int[] printed = printedColumns(inv);
+        double[] widths = widths(printed);
         sb.append("<table class='items'>");
         sb.append("<thead><tr>");
-        for (int c = 0; c < COLS.length; c++) {
-            sb.append("<th style='width:").append(pct(COL_PX[c])).append("%;'>").append(COLS[c]).append("</th>");
+        for (int i = 0; i < printed.length; i++) {
+            sb.append("<th style='width:").append(widths[i]).append("%;'>").append(COLS[printed[i]]).append("</th>");
         }
         sb.append("</tr></thead><tbody>");
 
         int i = 1;
         for (HospitalInvoiceItem item : items) {
+            String[] cell = {
+                "<td class='center'>" + (i++) + "</td>",
+                "<td class='desc'>" + esc(item.getDescription()) + "</td>",
+                "<td class='center'>" + esc(nvl(item.getPakSize())) + "</td>",
+                "<td class='center'>" + esc(nvl(item.getMfgComp())) + "</td>",
+                "<td class='center'>" + esc(nvl(item.getBatchNo())) + "</td>",
+                "<td class='center'>" + esc(nvl(item.getMfgDate())) + "</td>",
+                "<td class='center'>" + esc(nvl(item.getExpDate())) + "</td>",
+                "<td class='center'>" + fmtQty(item.getQty()) + "</td>",
+                "<td class='right'>" + fmtMoney(item.getRate()) + "</td>",
+                "<td class='right'>" + fmtMoney(item.calcAmount()) + "</td>"};
             sb.append("<tr>");
-            sb.append("<td class='center'>").append(i++).append("</td>");
-            sb.append("<td class='desc'>").append(esc(item.getDescription())).append("</td>");
-            sb.append("<td class='center'>").append(esc(nvl(item.getPakSize()))).append("</td>");
-            sb.append("<td class='center'>").append(esc(nvl(item.getMfgComp()))).append("</td>");
-            sb.append("<td class='center'>").append(esc(nvl(item.getBatchNo()))).append("</td>");
-            sb.append("<td class='center'>").append(esc(nvl(item.getMfgDate()))).append("</td>");
-            sb.append("<td class='center'>").append(esc(nvl(item.getExpDate()))).append("</td>");
-            sb.append("<td class='center'>").append(fmtQty(item.getQty())).append("</td>");
-            sb.append("<td class='right'>").append(fmtMoney(item.getRate())).append("</td>");
-            sb.append("<td class='right'>").append(fmtMoney(item.calcAmount())).append("</td>");
+            for (int c : printed) sb.append(cell[c]);
             sb.append("</tr>");
         }
         for (int filler = items.size(); !bottom && filler < MIN_ITEM_ROWS; filler++) {
             sb.append("<tr>");
-            sb.append("<td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td>");
+            sb.append("<td>&nbsp;</td>").append("<td></td>".repeat(printed.length - 1));
             sb.append("</tr>");
         }
 
-        if (bottom) sb.append("<tr class='fill'>").append("<td></td>".repeat(COLS.length)).append("</tr>");
+        if (bottom) sb.append("<tr class='fill'>").append("<td></td>".repeat(printed.length)).append("</tr>");
         sb.append("</tbody></table>");
 
         String totalsTable = "<table class='totals'>"

@@ -180,4 +180,30 @@ class PurchaseItemTest {
         item.setTaxPercent(new BigDecimal(tax));
         assertEquals(new BigDecimal(expected), item.getNetAmount());
     }
+
+    // ── Sales Tax + Further Tax ───────────────────────────────────────────────
+
+    @Test @DisplayName("netAmount — Sales Tax % and Further Tax % both on the value after discount")
+    void netAmount_salesAndFurtherTaxPercent() {
+        item.setQuantity(BigDecimal.ONE);
+        item.setPurchasePrice(new BigDecimal("200.00"));
+        item.setDiscountPercent(new BigDecimal("10"));        // 180
+        item.setTaxPercent(new BigDecimal("18"));             // 32.40
+        item.setFurtherTaxPercent(new BigDecimal("4"));       // 7.20
+        assertEquals(new BigDecimal("32.40"), item.getSalesTax());
+        assertEquals(new BigDecimal("7.20"), item.getFurtherTax());
+        assertEquals(new BigDecimal("219.60"), item.getNetAmount());
+    }
+
+    @Test @DisplayName("netAmount — a tax typed as an amount is used as it is, not the rounded %")
+    void netAmount_taxAmountsWin() {
+        item.setQuantity(new BigDecimal("3"));
+        item.setPurchasePrice(new BigDecimal("100.00"));      // 300
+        item.setTaxPercent(new BigDecimal("16.67"));          // shown %, from 50.00 typed
+        item.setSalesTaxAmount(new BigDecimal("50.00"));
+        item.setFurtherTaxAmount(new BigDecimal("9.99"));
+        assertEquals(new BigDecimal("50.00"), item.getSalesTax());
+        assertEquals(new BigDecimal("9.99"), item.getFurtherTax());
+        assertEquals(new BigDecimal("359.99"), item.getNetAmount());
+    }
 }
