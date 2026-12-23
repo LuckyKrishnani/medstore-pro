@@ -80,7 +80,7 @@
 
     <!-- ══ Right drawer: details, batches, add / edit form ══ -->
     <right>
-        <VBox fx:id="drawer" styleClass="drawer" prefWidth="470" minWidth="470" maxWidth="470"
+        <VBox fx:id="drawer" styleClass="drawer" prefWidth="640" minWidth="640" maxWidth="640"
               visible="false" managed="false">
             <HBox styleClass="drawer-head" alignment="CENTER_LEFT" spacing="8">
                 <VBox spacing="2" HBox.hgrow="ALWAYS" minWidth="0">
@@ -124,88 +124,92 @@
                         </TableView>
                     </VBox>
 
+                    <!-- Four fields to a row so the whole form fits without scrolling -->
                     <Label text="DETAILS" styleClass="drawer-section"/>
-                    <GridPane hgap="12" vgap="4">
+                    <GridPane hgap="10" vgap="4">
                         <columnConstraints>
-                            <ColumnConstraints percentWidth="50"/>
-                            <ColumnConstraints percentWidth="50"/>
+                            <ColumnConstraints percentWidth="25"/>
+                            <ColumnConstraints percentWidth="25"/>
+                            <ColumnConstraints percentWidth="25"/>
+                            <ColumnConstraints percentWidth="25"/>
                         </columnConstraints>
-                        <Label text="Name *" styleClass="field-label" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
-                        <Label text="Company *" styleClass="field-label" GridPane.rowIndex="0" GridPane.columnIndex="1"/>
-                        <TextField fx:id="nameField" styleClass="input-field" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
-                        <ComboBox fx:id="manufacturerCombo" editable="true" maxWidth="Infinity" promptText="Select or type…"
-                                  GridPane.rowIndex="1" GridPane.columnIndex="1"/>
+                        <Label text="Name *" styleClass="field-label" GridPane.rowIndex="0" GridPane.columnIndex="0" GridPane.columnSpan="2"/>
+                        <Label text="Company * (type to search)" styleClass="field-label" GridPane.rowIndex="0" GridPane.columnIndex="2" GridPane.columnSpan="2"/>
+                        <TextField fx:id="nameField" styleClass="input-field" GridPane.rowIndex="1" GridPane.columnIndex="0" GridPane.columnSpan="2"/>
+                        <ComboBox fx:id="manufacturerCombo" editable="true" maxWidth="Infinity" promptText="Type e.g. getz…"
+                                  GridPane.rowIndex="1" GridPane.columnIndex="2" GridPane.columnSpan="2"/>
                         <Label fx:id="nameError" styleClass="error-label" text="Enter the medicine name." visible="false" managed="false"
-                               GridPane.rowIndex="2" GridPane.columnIndex="0"/>
+                               GridPane.rowIndex="2" GridPane.columnIndex="0" GridPane.columnSpan="2"/>
                         <Label fx:id="companyError" styleClass="error-label" text="Choose or type the company." visible="false" managed="false"
-                               GridPane.rowIndex="2" GridPane.columnIndex="1"/>
+                               GridPane.rowIndex="2" GridPane.columnIndex="2" GridPane.columnSpan="2"/>
 
-                        <Label text="Generic" styleClass="field-label" GridPane.rowIndex="3" GridPane.columnIndex="0"/>
-                        <Label text="Category" styleClass="field-label" GridPane.rowIndex="3" GridPane.columnIndex="1"/>
-                        <TextField fx:id="genericField" styleClass="input-field" GridPane.rowIndex="4" GridPane.columnIndex="0"/>
-                        <ComboBox fx:id="categoryCombo" maxWidth="Infinity" GridPane.rowIndex="4" GridPane.columnIndex="1"/>
+                        <Label text="Generic" styleClass="field-label" GridPane.rowIndex="3" GridPane.columnIndex="0" GridPane.columnSpan="2"/>
+                        <Label text="Category" styleClass="field-label" GridPane.rowIndex="3" GridPane.columnIndex="2"/>
+                        <Label text="Unit" styleClass="field-label" GridPane.rowIndex="3" GridPane.columnIndex="3"/>
+                        <TextField fx:id="genericField" styleClass="input-field" GridPane.rowIndex="4" GridPane.columnIndex="0" GridPane.columnSpan="2"/>
+                        <ComboBox fx:id="categoryCombo" maxWidth="Infinity" GridPane.rowIndex="4" GridPane.columnIndex="2"/>
+                        <TextField fx:id="unitField" styleClass="input-field" text="PCS" GridPane.rowIndex="4" GridPane.columnIndex="3"/>
 
-                        <Label text="Barcode" styleClass="field-label" GridPane.rowIndex="5" GridPane.columnIndex="0"/>
-                        <Label text="Unit" styleClass="field-label" GridPane.rowIndex="5" GridPane.columnIndex="1"/>
-                        <TextField fx:id="barcodeField" styleClass="input-field" GridPane.rowIndex="6" GridPane.columnIndex="0"/>
-                        <TextField fx:id="unitField" styleClass="input-field" text="PCS" GridPane.rowIndex="6" GridPane.columnIndex="1"/>
-
-                        <Label text="Distributor (default supplier)" styleClass="field-label" GridPane.rowIndex="7" GridPane.columnIndex="0" GridPane.columnSpan="2"/>
+                        <Label text="Distributor (default supplier)" styleClass="field-label" GridPane.rowIndex="5" GridPane.columnIndex="0" GridPane.columnSpan="3"/>
+                        <Label text="Barcode" styleClass="field-label" GridPane.rowIndex="5" GridPane.columnIndex="3"/>
                         <ComboBox fx:id="distributorCombo" maxWidth="Infinity" promptText="Select distributor (optional)…"
-                                  GridPane.rowIndex="8" GridPane.columnIndex="0" GridPane.columnSpan="2"/>
+                                  GridPane.rowIndex="6" GridPane.columnIndex="0" GridPane.columnSpan="3"/>
+                        <TextField fx:id="barcodeField" styleClass="input-field" GridPane.rowIndex="6" GridPane.columnIndex="3"/>
                     </GridPane>
 
-                    <Label text="PRICING" styleClass="drawer-section"/>
-                    <GridPane hgap="12" vgap="4">
+                    <Label text="PRICING &amp; PACK" styleClass="drawer-section"/>
+                    <GridPane hgap="10" vgap="4">
                         <columnConstraints>
-                            <ColumnConstraints percentWidth="33.3"/>
-                            <ColumnConstraints percentWidth="33.3"/>
-                            <ColumnConstraints percentWidth="33.4"/>
+                            <ColumnConstraints percentWidth="25"/>
+                            <ColumnConstraints percentWidth="25"/>
+                            <ColumnConstraints percentWidth="25"/>
+                            <ColumnConstraints percentWidth="25"/>
                         </columnConstraints>
                         <Label text="Purchase (Rs.)" styleClass="field-label" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
                         <Label text="Sale price (Rs.)" styleClass="field-label" GridPane.rowIndex="0" GridPane.columnIndex="1"/>
                         <Label text="MRP (Rs.)" styleClass="field-label" GridPane.rowIndex="0" GridPane.columnIndex="2"/>
+                        <Label text="Tax %" styleClass="field-label" GridPane.rowIndex="0" GridPane.columnIndex="3"/>
                         <TextField fx:id="purchasePriceField" styleClass="input-field" text="0" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
                         <TextField fx:id="salePriceField" styleClass="input-field" text="0" GridPane.rowIndex="1" GridPane.columnIndex="1"/>
                         <TextField fx:id="mrpField" styleClass="input-field" GridPane.rowIndex="1" GridPane.columnIndex="2"/>
+                        <TextField fx:id="taxField" styleClass="input-field" text="0" GridPane.rowIndex="1" GridPane.columnIndex="3"/>
 
-                        <Label text="Tax %" styleClass="field-label" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
-                        <Label text="Purchase disc. %" styleClass="field-label" GridPane.rowIndex="2" GridPane.columnIndex="1"/>
-                        <Label text="Strips per pack" styleClass="field-label" GridPane.rowIndex="2" GridPane.columnIndex="2"/>
-                        <TextField fx:id="taxField" styleClass="input-field" text="0" GridPane.rowIndex="3" GridPane.columnIndex="0"/>
-                        <TextField fx:id="purchaseDiscountField" styleClass="input-field" text="0" GridPane.rowIndex="3" GridPane.columnIndex="1"/>
-                        <TextField fx:id="stripsPerPackField" styleClass="input-field" text="1" promptText="e.g. 10" GridPane.rowIndex="3" GridPane.columnIndex="2"/>
+                        <Label text="Purchase disc. %" styleClass="field-label" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
+                        <Label text="Strips per pack" styleClass="field-label" GridPane.rowIndex="2" GridPane.columnIndex="1"/>
+                        <Label text="Tablets per pack" styleClass="field-label" GridPane.rowIndex="2" GridPane.columnIndex="2"/>
+                        <Label text="Carton size" styleClass="field-label" GridPane.rowIndex="2" GridPane.columnIndex="3"/>
+                        <TextField fx:id="purchaseDiscountField" styleClass="input-field" text="0" GridPane.rowIndex="3" GridPane.columnIndex="0"/>
+                        <TextField fx:id="stripsPerPackField" styleClass="input-field" text="1" promptText="e.g. 10" GridPane.rowIndex="3" GridPane.columnIndex="1"/>
+                        <TextField fx:id="packSizeField" styleClass="input-field" text="1" GridPane.rowIndex="3" GridPane.columnIndex="2"/>
+                        <TextField fx:id="cartonSizeField" styleClass="input-field" text="0" GridPane.rowIndex="3" GridPane.columnIndex="3"/>
                     </GridPane>
                     <CheckBox fx:id="sellByStripCheck" wrapText="true" text="Sell by strip (tablets / capsules). Leave off for syrups, injections, creams, inhalers: sold by pack only."/>
 
                     <Label text="STOCK" styleClass="drawer-section"/>
-                    <GridPane hgap="12" vgap="4">
+                    <GridPane hgap="10" vgap="4">
                         <columnConstraints>
-                            <ColumnConstraints percentWidth="33.3"/>
-                            <ColumnConstraints percentWidth="33.3"/>
-                            <ColumnConstraints percentWidth="33.4"/>
+                            <ColumnConstraints percentWidth="25"/>
+                            <ColumnConstraints percentWidth="25"/>
+                            <ColumnConstraints percentWidth="25"/>
+                            <ColumnConstraints percentWidth="25"/>
                         </columnConstraints>
                         <Label fx:id="stockLabel" text="Stock (packs)" styleClass="field-label" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
                         <Label text="Minimum stock" styleClass="field-label" GridPane.rowIndex="0" GridPane.columnIndex="1"/>
                         <Label text="Rack" styleClass="field-label" GridPane.rowIndex="0" GridPane.columnIndex="2"/>
+                        <Label text="Bonus: buy / free" styleClass="field-label" GridPane.rowIndex="0" GridPane.columnIndex="3"/>
                         <TextField fx:id="stockField" styleClass="input-field" text="0" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
                         <TextField fx:id="minStockField" styleClass="input-field" text="10" GridPane.rowIndex="1" GridPane.columnIndex="1"/>
                         <TextField fx:id="rackField" styleClass="input-field" GridPane.rowIndex="1" GridPane.columnIndex="2"/>
+                        <HBox spacing="4" GridPane.rowIndex="1" GridPane.columnIndex="3">
+                            <TextField fx:id="bonusThresholdField" styleClass="input-field" text="0" HBox.hgrow="ALWAYS"/>
+                            <TextField fx:id="bonusQtyField" styleClass="input-field" text="0" HBox.hgrow="ALWAYS"/>
+                        </HBox>
 
                         <!-- Opening batch: only when adding a medicine with opening stock. Existing batches are edited in the batch list. -->
-                        <Label fx:id="expiryLabel" text="Opening expiry" styleClass="field-label" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
-                        <Label fx:id="batchLabel" text="Opening batch no." styleClass="field-label" GridPane.rowIndex="2" GridPane.columnIndex="1"/>
-                        <Label text="Tablets per pack" styleClass="field-label" GridPane.rowIndex="2" GridPane.columnIndex="2"/>
-                        <DatePicker fx:id="expiryPicker" maxWidth="Infinity" GridPane.rowIndex="3" GridPane.columnIndex="0"/>
-                        <TextField fx:id="batchField" styleClass="input-field" GridPane.rowIndex="3" GridPane.columnIndex="1"/>
-                        <TextField fx:id="packSizeField" styleClass="input-field" text="1" GridPane.rowIndex="3" GridPane.columnIndex="2"/>
-
-                        <Label text="Carton size" styleClass="field-label" GridPane.rowIndex="4" GridPane.columnIndex="0"/>
-                        <Label text="Bonus: buy" styleClass="field-label" GridPane.rowIndex="4" GridPane.columnIndex="1"/>
-                        <Label text="Bonus: free qty" styleClass="field-label" GridPane.rowIndex="4" GridPane.columnIndex="2"/>
-                        <TextField fx:id="cartonSizeField" styleClass="input-field" text="0" GridPane.rowIndex="5" GridPane.columnIndex="0"/>
-                        <TextField fx:id="bonusThresholdField" styleClass="input-field" text="0" GridPane.rowIndex="5" GridPane.columnIndex="1"/>
-                        <TextField fx:id="bonusQtyField" styleClass="input-field" text="0" GridPane.rowIndex="5" GridPane.columnIndex="2"/>
+                        <Label fx:id="expiryLabel" text="Opening expiry" styleClass="field-label" GridPane.rowIndex="2" GridPane.columnIndex="0" GridPane.columnSpan="2"/>
+                        <Label fx:id="batchLabel" text="Opening batch no." styleClass="field-label" GridPane.rowIndex="2" GridPane.columnIndex="2" GridPane.columnSpan="2"/>
+                        <DatePicker fx:id="expiryPicker" maxWidth="Infinity" GridPane.rowIndex="3" GridPane.columnIndex="0" GridPane.columnSpan="2"/>
+                        <TextField fx:id="batchField" styleClass="input-field" GridPane.rowIndex="3" GridPane.columnIndex="2" GridPane.columnSpan="2"/>
                     </GridPane>
                     <HBox spacing="16">
                         <CheckBox fx:id="isFridgeCheck" text="Fridge (insulin, vaccines)"/>

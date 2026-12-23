@@ -8,7 +8,7 @@
     <parent>
         <groupId>com.medstore</groupId>
         <artifactId>medstore-parent</artifactId>
-        <version>2.3.2</version>
+        <version>2.3.3</version>
     </parent>
 
     <artifactId>medstore-desktop</artifactId>
@@ -72,6 +72,12 @@
             <groupId>net.sourceforge.tess4j</groupId>
             <artifactId>tess4j</artifactId>
             <version>5.11.0</version>
+        </dependency>
+        <!-- Runs the bill text-reading models (PaddleOCR) on this PC, offline -->
+        <dependency>
+            <groupId>com.microsoft.onnxruntime</groupId>
+            <artifactId>onnxruntime</artifactId>
+            <version>1.20.0</version>
         </dependency>
 
         <!-- Logging -->
@@ -168,6 +174,15 @@
                                 <transformer implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>
                             </transformers>
                             <filters>
+                                <!-- Windows PCs only: without the other systems' libraries and the debug files (300 MB) -->
+                                <filter>
+                                    <artifact>com.microsoft.onnxruntime:onnxruntime</artifact>
+                                    <excludes>
+                                        <exclude>ai/onnxruntime/native/linux*/**</exclude>
+                                        <exclude>ai/onnxruntime/native/osx*/**</exclude>
+                                        <exclude>**/*.pdb</exclude>
+                                    </excludes>
+                                </filter>
                                 <filter>
                                     <artifact>*:*</artifact>
                                     <excludes>

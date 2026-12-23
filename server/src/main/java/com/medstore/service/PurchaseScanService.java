@@ -3,6 +3,7 @@ package com.medstore.service;
 import com.google.gson.Gson;
 import com.medstore.config.DatabaseConfig;
 import com.medstore.dao.AuditDAO;
+import com.medstore.dao.SettingsDAO;
 import com.medstore.dao.BranchFilter;
 import com.medstore.dao.PurchaseDAO;
 import com.medstore.model.BatchRules;
@@ -18,6 +19,8 @@ import com.medstore.model.UserRole;
 import com.medstore.rpc.Json;
 import com.medstore.scan.BillMatcher;
 import com.medstore.scan.BillReader;
+import com.medstore.scan.FallbackReader;
+import com.medstore.scan.OcrBillReader;
 import com.medstore.scan.BillReading;
 import com.medstore.scan.PageImages;
 import com.medstore.util.Approvals;
@@ -42,7 +45,9 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
@@ -124,6 +129,87 @@ public class PurchaseScanService {
             }
         }
         return reader;
+    }
+
+    /**
+     * How bills are read, for Settings → Bill scan: source = "server" (key in the server's environment, set by
+     * head office), "settings" (saved in Settings) or "off"; provider, model and baseUrl as saved. Never the key.
+     */
+    public Map<String, String> readerStatus() {
+        Map<String, String> s = new LinkedHashMap<>();
+        s.put("source", BillReader.keySource());
+        s.put("provider", BillReader.provider());
+        String model = SettingsDAO.storedBillScan(SettingsDAO.BILL_SCAN_MODEL);
+        String base = SettingsDAO.storedBillScan(SettingsDAO.BILL_SCAN_BASE_URL);
+        s.put("model", model == null ? "" : model);
+        s.put("baseUrl", base == null ? "" : base);
+        return s;
+    }
+
+    /**
+     * Chooses the service that reads bills (Settings → Bill scan): claude, gemini or openai (any OpenAI-compatible
+     * service at baseUrl). A blank key keeps the key saved before. The key stays on the server.
+     */
+    public Map<String, String> saveReader(String provider, String key, String model, String baseUrl) throws SQLException {
+        String p = provider == null ? "" : provider.trim().toLowerCase(java.util.Locale.ROOT);
+        if (!List.of(BillReader.CLAUDE, BillReader.GEMINI, BillReader.OPENAI).contains(p)) {
+            throw new IllegalArgumentException("Choose Claude, Gemini or an OpenAI-compatible service.");
+        }
+        String k = key == null ? "" : key.trim();
+        if (k.isEmpty()) k = SettingsDAO.storedBillScan(SettingsDAO.BILL_SCAN_KEY);
+        if (k == null || k.isEmpty()) throw new IllegalArgumentException("Paste the API key of the service.");
+        checkKey(p, k);
+        String m = model == null ? "" : model.trim();
+        String b = baseUrl == null ? "" : baseUrl.trim();
+        if (BillReader.OPENAI.equals(p)) {
+            if (!b.isEmpty() && !b.matches("(?i)https?://\\S+")) throw new IllegalArgumentException("The service address must start with https://");
+            if (m.isEmpty()) throw new IllegalArgumentException("Choose the model (press Fetch models).");
+        } else b = "";
+        Map<String, String> v = new LinkedHashMap<>();
+        v.put(SettingsDAO.BILL_SCAN_PROVIDER, p);
+        v.put(SettingsDAO.BILL_SCAN_KEY, k);
+        v.put(SettingsDAO.BILL_SCAN_MODEL, m);
+        v.put(SettingsDAO.BILL_SCAN_BASE_URL, b);
+        SettingsDAO.storeBillScan(v);
+        resetReader();
+        AuditDAO.log("BILL_SCAN_KEY", "SETTINGS", "bill_scan", null, null,
+                "Bill reading set to " + p + (m.isEmpty() ? "" : " / " + m) + " (key …" + k.substring(Math.max(0, k.length() - 4)) + ")");
+        return readerStatus();
+    }
+
+    /** Switches automatic reading off: the saved service and key are removed. */
+    public Map<String, String> switchReaderOff() throws SQLException {
+        Map<String, String> v = new LinkedHashMap<>();
+        for (String k : List.of(SettingsDAO.BILL_SCAN_PROVIDER, SettingsDAO.BILL_SCAN_KEY, SettingsDAO.BILL_SCAN_MODEL,
+                SettingsDAO.BILL_SCAN_BASE_URL)) v.put(k, null);
+        SettingsDAO.storeBillScan(v);
+        resetReader();
+        AuditDAO.log("BILL_SCAN_KEY", "SETTINGS", "bill_scan", null, null, "Online bill reading removed (offline reader in use)");
+        return readerStatus();
+    }
+
+    /** The models the key can use with the service (a blank key: the one saved). Also checks that the key works. */
+    public List<String> readerModels(String provider, String key, String baseUrl) {
+        String k = key == null || key.isBlank() ? SettingsDAO.storedBillScan(SettingsDAO.BILL_SCAN_KEY) : key.trim();
+        if (k == null) throw new IllegalArgumentException("Paste the API key first.");
+        try {
+            return BillReader.models(provider == null ? BillReader.CLAUDE : provider, k, baseUrl);
+        } catch (BillReader.BillReadException e) {
+            throw new IllegalArgumentException(e.getMessage());
+        }
+    }
+
+    private static void checkKey(String provider, String k) {
+        if (k.length() < 20 || k.chars().anyMatch(Character::isWhitespace)) {
+            throw new IllegalArgumentException("That does not look like an API key (copy the whole key, without spaces).");
+        }
+        if (BillReader.CLAUDE.equals(provider) && !k.startsWith("sk-ant-")) {
+            throw new IllegalArgumentException("A Claude API key starts with sk-ant-. For a Gemini key (AIza…) choose Gemini.");
+        }
+    }
+
+    private static void resetReader() {
+        synchronized (PurchaseScanService.class) { reader = null; readerLoaded = false; }
     }
 
     /** Where bill pages are kept (BILL_SCANS_DIR, default ./bill-scans). */
@@ -235,13 +321,15 @@ public class PurchaseScanService {
             ps.executeUpdate();
         }
 
-        if (r == null) {
-            // no reading service on this server: the bill is still kept with its photo and typed in beside it
-            manual(d, "Automatic reading is switched off on this server (head office can switch it on). "
-                    + "Enter the lines by hand from the photo.");
+        // the words the PC's own text reader found (free, offline): used alone, or when the online reader fails
+        BillReader use = FallbackReader.of(r, OcrBillReader.of(files));
+        if (use == null) {
+            // nothing can read it: the bill is still kept with its photo and typed in beside it
+            manual(d, "This PC could not read the bill's text (Windows 10/11 with an English text-recognition language is "
+                    + "needed) and no online reader is set in Settings → Bill scan. Enter the lines by hand from the photo.");
             return d;
         }
-        submitRead(r, d, pages);
+        submitRead(use, d, pages);
         return d;
     }
 
@@ -374,7 +462,7 @@ public class PurchaseScanService {
                 d.status = STATUS_READING;
                 BillReader r = reader();
                 if (r == null) {
-                    manual(d, "Automatic reading is switched off on this server. Enter the lines by hand from the photo.");
+                    manual(d, "Automatic reading is switched off (Settings → Bill scan). Enter the lines by hand from the photo.");
                     continue;
                 }
                 List<BillReader.Page> pages;
@@ -476,6 +564,11 @@ public class PurchaseScanService {
             l.mrp = money(x.mrp());
             l.discountPct = number(x.discountPct());
             l.taxPct = number(x.taxPct());
+            l.printedGross = money(x.grossAmount());
+            l.discountAmt = money(x.discountAmount());
+            l.salesTaxAmt = money(x.salesTax());
+            l.furtherTaxAmt = money(x.furtherTax());
+            l.advanceTaxAmt = money(x.advanceTax());
             l.printedNet = money(x.netAmount());
             l.confidence = x.confidence() == null ? "medium" : x.confidence().toLowerCase(Locale.ROOT);
             if (x.unclearFields() != null) {
@@ -736,7 +829,7 @@ public class PurchaseScanService {
         List<PurchaseItem> items = new ArrayList<>();
         for (Line l : d.lines) {
             BigDecimal g = l.gross();
-            BigDecimal dAmt = g.multiply(z(l.discountPct)).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+            BigDecimal dAmt = l.discount();
             gross = gross.add(g);
             disc = disc.add(dAmt);
             net = net.add(l.net());
@@ -748,11 +841,20 @@ public class PurchaseScanService {
             it.setPackSize(l.packSize > 0 ? l.packSize : Math.max(1, l.newPackSize));
             it.setBatchNumber(BatchRules.normaliseBatchNo(l.batch));
             it.setExpiryDate(l.expiry);
+            it.setMfgDate(l.mfgDate);
             it.setQuantity(z(l.qty));
             it.setBonusQuantity(z(l.bonus));
             it.setPurchasePrice(z(l.tradePrice));
-            it.setDiscountPercent(z(l.discountPct));
-            it.setTaxPercent(z(l.taxPct));
+            // each by the amount on the bill where it prints one (the % is worked out), else by the %
+            BigDecimal value = g.subtract(dAmt), taxed = value.add(l.salesTax()).add(z(l.furtherTaxAmt));
+            it.setDiscountAmount(l.discountAmt);
+            it.setDiscountPercent(l.discountAmt != null ? percent(l.discountAmt, g) : z(l.discountPct));
+            it.setSalesTaxAmount(l.salesTaxAmt);
+            it.setTaxPercent(l.salesTaxAmt != null ? percent(l.salesTaxAmt, value) : z(l.taxPct));
+            it.setFurtherTaxAmount(l.furtherTaxAmt);
+            it.setFurtherTaxPercent(l.furtherTaxAmt != null ? percent(l.furtherTaxAmt, value) : null);
+            it.setAdvanceTaxAmount(l.advanceTaxAmt);
+            it.setAdvanceTaxPercent(l.advanceTaxAmt != null ? percent(l.advanceTaxAmt, taxed) : null);
             it.setSalePrice(l.salePrice != null && l.salePrice.signum() > 0 ? l.salePrice : l.mrp);
             it.setMrp(l.mrp);
             it.setCorrectExpiry(l.correctExpiry);
@@ -772,7 +874,7 @@ public class PurchaseScanService {
         if (paid.compareTo(total) > 0) throw new IllegalArgumentException("Amount paid is more than the bill total.");
 
         Purchase p = new Purchase();
-        p.setPurchaseDate(LocalDateTime.now());
+        p.setPurchaseDate(d.purchaseDate != null ? d.purchaseDate.atTime(java.time.LocalTime.now()) : LocalDateTime.now());
         p.setSupplierId(d.supplierId);
         p.setSupplierName(d.supplierName);
         p.setInvoiceRef(d.invoiceNo.trim());
@@ -793,6 +895,10 @@ public class PurchaseScanService {
         p.setNotes(notes.toString());
         p.setItems(items);
         return p;
+    }
+
+    private static BigDecimal percent(BigDecimal amount, BigDecimal of) {
+        return of.signum() <= 0 ? BigDecimal.ZERO : amount.multiply(BigDecimal.valueOf(100)).divide(of, 2, RoundingMode.HALF_UP);
     }
 
     /** A distributor the person chose to create (never created without that choice). */
@@ -826,7 +932,40 @@ public class PurchaseScanService {
         AuditDAO.log(c, "SUPPLIER_ADD", "SUPPLIER", code, null, d.supplierName, "Added from scanned bill #" + d.scanId);
     }
 
-    /** A new medicine from the review screen's form, created only now that the purchase is saved. */
+    /**
+     * Adds a new medicine to the inventory straight from the review screen, before the purchase is saved
+     * (no stock yet: that comes with the purchase). The name printed on the bill is remembered for it, so
+     * the next bill with that name finds it by itself.
+     */
+    public Line addMedicine(long scanId, long supplierId, Line line) throws SQLException {
+        if (line == null || line.newName == null || line.newName.isBlank()) throw new IllegalArgumentException("Enter the medicine's name.");
+        String branch = BranchFilter.writeBranch();
+        try (Connection c = DatabaseConfig.getConnection()) {
+            c.setAutoCommit(false);
+            try {
+                load(c, scanId, true);          // a bill of this branch still waiting for review
+                BillDraft d = new BillDraft();
+                d.scanId = scanId;
+                d.supplierId = Math.max(0, supplierId);
+                line.medicineId = 0;
+                createMedicine(c, d, line, branch);
+                new BillMatcher(c, branch).rememberName(d.supplierId, line);
+                c.commit();
+            } catch (SQLException | RuntimeException e) {
+                c.rollback();
+                throw e;
+            } finally {
+                c.setAutoCommit(true);
+            }
+        }
+        line.match = BillDraft.MATCHED;
+        line.matchedBy = "MANUAL";
+        line.confirm(Field.MEDICINE);
+        line.confirmed.remove(Field.NEW_MEDICINE);
+        return line;
+    }
+
+    /** A new medicine from the review screen's form: when the purchase is saved, or at once (addMedicine). */
     private void createMedicine(Connection c, BillDraft d, Line l, String branch) throws SQLException {
         if (!BillDraft.NEW.equals(l.match) || !l.isConfirmed(Field.NEW_MEDICINE)) {
             throw new IllegalStateException("Line " + l.no + ": pick the medicine.");

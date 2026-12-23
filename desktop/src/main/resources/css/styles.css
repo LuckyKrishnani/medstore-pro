@@ -2100,3 +2100,89 @@
     -fx-padding: 10;
     -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.30), 18, 0, 0, 4);
 }
+
+/* ── Scan bill review (bill_review.fxml), sized for 1366×768 ── */
+.scan-screen { -fx-background-color: -ms-bg; }
+.scan-head { -fx-padding: 10 14 10 14; -fx-background-color: -ms-surface; -fx-border-color: -ms-border; -fx-border-width: 0 0 1 0; }
+.scan-head-icon { -fx-icon-color: -ms-primary; }
+.scan-title { -fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: -ms-text; }
+.scan-subtitle { -fx-font-size: 12px; -fx-text-fill: -ms-text-muted; }
+.scan-keys { -fx-font-size: 11px; -fx-text-fill: -ms-text-muted; -fx-padding: 3 8 3 8; -fx-background-color: -ms-surface-alt;
+             -fx-background-radius: 6; }
+.pill-icon-danger { -fx-icon-color: -ms-danger; }
+.pill-icon-warn   { -fx-icon-color: -ms-warning-hover; }
+.pill-icon-ok     { -fx-icon-color: -ms-success; }
+.pill.pill-zero   { -fx-opacity: 0.45; }
+.scan-fields { -fx-padding: 6 10 6 10; -fx-background-color: -ms-surface-alt; -fx-background-radius: 8; }
+.scan-field-label { -fx-font-size: 10.5px; -fx-font-weight: bold; -fx-text-fill: -ms-text-muted; }
+.scan-money { -fx-alignment: CENTER_RIGHT; }
+.scan-onbill { -fx-font-size: 11.5px; -fx-text-fill: -ms-text-muted; -fx-padding: 0 0 0 2; }
+.scan-totals { -fx-font-size: 12.5px; -fx-font-weight: bold; -fx-padding: 4 10 4 10; -fx-background-radius: 6; }
+.scan-totals.scan-totals-ok  { -fx-text-fill: -ms-success; -fx-background-color: -ms-success-soft; }
+.scan-totals.scan-totals-bad { -fx-text-fill: -ms-danger;  -fx-background-color: -ms-danger-soft; }
+.scan-split { -fx-background-color: transparent; -fx-padding: 8; -fx-box-border: transparent; }
+.scan-split > .split-pane-divider { -fx-background-color: transparent; -fx-padding: 0 3 0 3; }
+.scan-panel { -fx-background-color: -ms-surface; -fx-border-color: -ms-border; -fx-border-radius: 8; -fx-background-radius: 8; }
+.scan-panel-bar { -fx-padding: 6 8 6 10; -fx-border-color: -ms-border; -fx-border-width: 0 0 1 0; -fx-min-height: 40; }
+.scan-panel-bar > .ikonli-font-icon { -fx-icon-color: -ms-text-muted; -fx-icon-size: 16; }
+.scan-panel-title { -fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: -ms-text; }
+.scan-page-label, .scan-zoom-label { -fx-font-size: 12px; -fx-text-fill: -ms-text-muted; -fx-min-width: 40; -fx-alignment: CENTER; }
+.scan-icon-btn { -fx-padding: 4 7 4 7; -fx-min-width: 30; }
+.scan-legend Label { -fx-font-size: 11.5px; -fx-font-weight: bold; }
+.scan-legend-ok   { -fx-text-fill: -ms-success; }
+.scan-legend-warn { -fx-text-fill: -ms-warning-hover; }
+.scan-legend-red  { -fx-text-fill: -ms-danger; }
+.scan-lines { -fx-border-width: 0; -fx-background-insets: 0; }
+.scan-lines .table-row-cell { -fx-cell-size: 30px; }
+.scan-pdf-box { -fx-padding: 20; }
+.scan-pdf-icon { -fx-icon-color: -ms-danger; }
+.scan-detail-scroll { -fx-border-color: -ms-border; -fx-border-width: 1 0 0 0; }
+.scan-detail { -fx-padding: 8 12 8 12; -fx-background-color: -ms-surface; -fx-border-width: 0; }
+.scan-detail-title { -fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: -ms-text; }
+.scan-new-medicine { -fx-padding: 8; -fx-background-color: -ms-surface-alt; -fx-background-radius: 6; }
+.scan-summary { -fx-font-size: 13px; -fx-font-weight: bold; }
+.scan-save-btn { -fx-font-size: 13.5px; -fx-padding: 7 18 7 18; -fx-font-weight: bold; }
+.scan-screen .button { -fx-padding: 5 10 5 10; -fx-font-size: 12.5px; }
+.scan-screen .button.scan-icon-btn { -fx-padding: 4 7 4 7; }
+.scan-screen .button.scan-save-btn { -fx-font-size: 13.5px; -fx-padding: 7 18 7 18; }
+.scan-screen .text-field, .scan-screen .combo-box, .scan-screen .date-picker { -fx-font-size: 12.5px; }
+.scan-lines .column-header .label { -fx-font-size: 11.5px; }
+.scan-page-tabs { -fx-padding: 5 8 5 8; -fx-background-color: -ms-surface-alt; -fx-border-color: -ms-border; -fx-border-width: 0 0 1 0; }
+.scan-page-tab { -fx-background-color: -ms-surface; -fx-border-color: -ms-border; -fx-border-radius: 6; -fx-background-radius: 6;
+                 -fx-padding: 3 10 3 10; -fx-font-size: 12px; -fx-cursor: hand; -fx-text-fill: -ms-text; }
+.scan-page-tab:selected { -fx-background-color: -ms-primary; -fx-border-color: -ms-primary; -fx-text-fill: white; -fx-font-weight: bold; }
+.scan-page-tab.scan-page-tab-red { -fx-border-color: -ms-danger; -fx-border-width: 1 1 3 1; }
+.scan-page-tab.scan-page-tab-warn { -fx-border-color: -ms-warning; -fx-border-width: 1 1 3 1; }
+.scan-detail { -fx-padding: 8 10 8 10; -fx-border-color: -ms-border; -fx-border-width: 1 0 0 0; -fx-background-color: -ms-surface; }
+.scan-thumb { -fx-background-color: -ms-surface-alt; -fx-background-radius: 6; -fx-border-color: -ms-border; -fx-border-radius: 6; }
+.scan-arrange-row-first { -fx-padding: 6 8 6 8; -fx-background-color: -ms-primary-soft; -fx-background-radius: 8; }
+.scan-arrange-row { -fx-padding: 4 8 4 40; }
+.scan-arrange-first { -fx-font-weight: bold; -fx-text-fill: -ms-primary; -fx-font-size: 13px; }
+.scan-arrange-next { -fx-text-fill: -ms-text; -fx-font-size: 12.5px; }
+/* one-line header, the rest of the height is for the lines */
+.scan-head { -fx-padding: 6 12 6 12; -fx-spacing: 5; }
+.scan-title { -fx-font-size: 15px; }
+.scan-fields { -fx-padding: 5 10 6 10; }
+.scan-totals { -fx-padding: 5 10 5 10; }
+.scan-reader-notes, .scan-header-issues { -fx-font-size: 12px; -fx-padding: 3 8 3 8; }
+.scan-split { -fx-padding: 6 8 6 8; }
+.scan-panel-bar { -fx-min-height: 36; -fx-padding: 4 8 4 10; }
+.scan-save-bar { -fx-padding: 7 14 7 14; }
+.scan-page-tab { -fx-padding: 3 9 3 9; -fx-min-width: 28; }
+.scan-lines .table-cell { -fx-padding: 2 5 2 5; -fx-alignment: CENTER_LEFT; -fx-font-size: 12.5px; }
+.scan-lines .table-cell.col-amount { -fx-alignment: CENTER_RIGHT; }
+.scan-lines .table-row-cell { -fx-cell-size: 27px; }
+.scan-detail { -fx-padding: 6 10 7 10; }
+.scan-arrange .scroll-pane, .scan-arrange .scroll-pane > .viewport { -fx-background-color: -ms-surface; }
+.scan-arrange .header-panel .label { -fx-font-size: 13px; }
+
+/* Purchase screen with a scanned bill open: room for its 10 to 45 lines */
+.scan-compact .table-row-cell { -fx-cell-size: 29px; }
+.scan-compact .table-row-cell > .table-cell { -fx-padding: 3 6 3 6; }
+.scan-compact .column-header, .scan-compact .column-header-background { -fx-pref-height: 28px; }
+.scan-compact-header { -fx-padding: 4 14 4 14; }
+.data-table .table-row-cell.scan-row-red    { -fx-background-color: -ms-danger-soft; }
+.data-table .table-row-cell.scan-row-yellow { -fx-background-color: -ms-warning-soft; }
+.data-table .table-row-cell.scan-row-red:selected, .data-table .table-row-cell.scan-row-yellow:selected { -fx-background-color: -ms-primary-soft; }
+.data-table .table-cell.scan-cell-red { -fx-text-fill: -ms-danger; }
+.scan-compact-header { -fx-min-height: 40px; }

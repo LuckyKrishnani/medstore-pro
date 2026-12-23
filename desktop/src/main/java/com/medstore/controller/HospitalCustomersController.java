@@ -43,7 +43,16 @@ public class HospitalCustomersController {
     public void initialize() {
         setupTable();
         table.setItems(data);
+        showStoreNtn();
+        com.medstore.util.ScreenRefresh.whenShownAgain(table, this::showStoreNtn);
         loadAsync();
+    }
+
+    @FXML private Label storeNtnLabel;
+
+    private void showStoreNtn() {
+        String ntn = com.medstore.config.AppConfig.get("store_ntn", "").trim();
+        storeNtnLabel.setText(ntn.isEmpty() ? "Our NTN: not set (Settings)" : "Our NTN: " + ntn);
     }
 
     @FXML
@@ -166,7 +175,7 @@ public class HospitalCustomersController {
         addRow(g, 3, "City",           cityF);
         addRow(g, 4, "Phone",          phoneF);
         addRow(g, 5, "Email",          emailF);
-        addRow(g, 6, "NTN #",          ntnF);
+        addRow(g, 6, "Customer NTN #", ntnF);
         addRow(g, 7, "Credit Days",    creditF);
         addRow(g, 8, "Credit Limit",   limitF);
         addRow(g, 9, "Hospital Type",  typeC);

@@ -26,6 +26,10 @@ public record BillReading(
         @JsonProperty("notes") @JsonPropertyDescription("Anything unreadable or unusual, in a few short sentences; empty if nothing")
         String notes) {
 
+    public BillReading withNotes(String newNotes) {
+        return new BillReading(distributor, invoiceNo, invoiceDate, lines, totals, pageTurns, newNotes);
+    }
+
     public record PageTurn(
             @JsonProperty("page") @JsonPropertyDescription("1-based page number") int page,
             @JsonProperty("turn_clockwise") @JsonPropertyDescription("90, 180 or 270") int turnClockwise) {}
@@ -52,7 +56,12 @@ public record BillReading(
             @JsonProperty("mrp") @JsonPropertyDescription("Retail price / MRP per pack, 0 if not printed") double mrp,
             @JsonProperty("discount_pct") @JsonPropertyDescription("Line discount in percent, 0 if none") double discountPct,
             @JsonProperty("tax_pct") @JsonPropertyDescription("Line sales tax in percent, 0 if none") double taxPct,
-            @JsonProperty("net_amount") @JsonPropertyDescription("Line amount as printed, 0 if not printed") double netAmount,
+            @JsonProperty("gross_amount") @JsonPropertyDescription("Quantity x price as printed (gross / amount before discount), 0 if not printed") double grossAmount,
+            @JsonProperty("discount_amount") @JsonPropertyDescription("Line discount in rupees when the bill prints the amount, 0 if none or only a percent is printed") double discountAmount,
+            @JsonProperty("sales_tax") @JsonPropertyDescription("Sales tax / GST in rupees when the bill prints the amount and it is part of the line's net, else 0") double salesTax,
+            @JsonProperty("further_tax") @JsonPropertyDescription("Further / additional tax in rupees that is part of the line's net, else 0") double furtherTax,
+            @JsonProperty("advance_tax") @JsonPropertyDescription("Advance / withholding income tax in rupees that is part of the line's net, else 0") double advanceTax,
+            @JsonProperty("net_amount") @JsonPropertyDescription("Line net amount as printed (after discount and the taxes above), 0 if not printed") double netAmount,
             @JsonProperty("confidence") @JsonPropertyDescription("high, medium or low: how sure you are of this whole line")
             String confidence,
             @JsonProperty("unclear_fields") @JsonPropertyDescription(

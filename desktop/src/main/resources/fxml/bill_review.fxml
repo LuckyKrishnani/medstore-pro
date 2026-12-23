@@ -5,85 +5,127 @@
 <?import javafx.scene.shape.Rectangle?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
-<!-- Review screen for a scanned distributor bill: photo on the left, draft lines on the right,
-     a fixed Save bar at the bottom. Nothing reaches stock until Save purchase. -->
+<!-- Review screen for a scanned distributor bill, laid out for a 1366×768 laptop inside the app shell:
+     a compact bill card on top, the photo on the left, the lines and "what to do" on the right,
+     and a fixed Save bar. Nothing reaches stock until Save purchase. -->
 <BorderPane xmlns:fx="http://javafx.com/fxml"
             fx:controller="com.medstore.controller.BillReviewController"
-            fx:id="root" prefWidth="1280" prefHeight="760" styleClass="root-pane">
+            fx:id="root" prefWidth="1280" prefHeight="700" styleClass="root-pane, scan-screen">
 
     <top>
-        <VBox styleClass="page-header" spacing="8">
-            <HBox alignment="CENTER_LEFT" spacing="10">
-                <Label styleClass="page-title" text="Check scanned bill">
-                    <graphic><FontIcon iconLiteral="mdi2f-file-document-outline"/></graphic>
-                </Label>
-                <Label fx:id="subtitleLabel" styleClass="fs-13, fg-text-muted"/>
+        <VBox spacing="5" styleClass="scan-head">
+            <!-- one line: what this is, how far along, keys -->
+            <HBox alignment="CENTER_LEFT" spacing="8">
+                <FontIcon iconLiteral="mdi2f-file-check-outline" iconSize="18" styleClass="scan-head-icon"/>
+                <Label styleClass="scan-title" text="Check scanned bill" minWidth="-Infinity"/>
+                <Label fx:id="subtitleLabel" styleClass="scan-subtitle"/>
                 <Region HBox.hgrow="ALWAYS"/>
-                <Label styleClass="shortcut-hint" text="Enter: next cell to check · Ctrl+S: save"/>
+                <Label fx:id="redPill" styleClass="pill, pill-danger" text="0 to fix" minWidth="-Infinity">
+                    <graphic><FontIcon iconLiteral="mdi2a-alert-circle-outline" styleClass="pill-icon-danger"/></graphic>
+                    <tooltip><Tooltip text="Red: must be fixed before the bill can be saved"/></tooltip>
+                </Label>
+                <Label fx:id="yellowPill" styleClass="pill, pill-warn" text="0 to look at" minWidth="-Infinity">
+                    <graphic><FontIcon iconLiteral="mdi2e-eye-outline" styleClass="pill-icon-warn"/></graphic>
+                    <tooltip><Tooltip text="Yellow: please compare with the photo"/></tooltip>
+                </Label>
+                <Label fx:id="okPill" styleClass="pill, pill-ok" text="0 sure" minWidth="-Infinity">
+                    <graphic><FontIcon iconLiteral="mdi2c-check-circle-outline" styleClass="pill-icon-ok"/></graphic>
+                    <tooltip><Tooltip text="Lines whose numbers add up"/></tooltip>
+                </Label>
+                <Label styleClass="scan-keys" text="Enter: next to check · Ctrl+S: save" minWidth="-Infinity"/>
             </HBox>
 
-            <FlowPane hgap="10" vgap="6" alignment="CENTER_LEFT">
+            <!-- the bill's own details, one row -->
+            <HBox spacing="10" alignment="BOTTOM_LEFT" styleClass="scan-fields">
                 <VBox spacing="2">
-                    <Label styleClass="field-label" text="Distributor"/>
-                    <HBox spacing="6" alignment="CENTER_LEFT">
-                        <ComboBox fx:id="supplierBox" prefWidth="260" promptText="Pick the distributor"/>
-                        <Button fx:id="createSupplierBtn" text="Create new" onAction="#handleCreateSupplier"
-                                styleClass="btn-secondary"/>
+                    <Label styleClass="scan-field-label" text="DISTRIBUTOR"/>
+                    <HBox spacing="4" alignment="CENTER_LEFT">
+                        <ComboBox fx:id="supplierBox" prefWidth="210" minWidth="150" promptText="Pick the distributor"/>
+                        <Button fx:id="createSupplierBtn" onAction="#handleCreateSupplier" styleClass="btn-secondary, scan-icon-btn" minWidth="-Infinity">
+                            <graphic><FontIcon iconLiteral="mdi2a-account-plus-outline"/></graphic>
+                            <tooltip><Tooltip text="Create a new distributor from the bill"/></tooltip>
+                        </Button>
                     </HBox>
-                    <Label fx:id="distributorOnBill" styleClass="fs-12, fg-text-muted"/>
                 </VBox>
                 <VBox spacing="2">
-                    <Label styleClass="field-label" text="Invoice no."/>
-                    <TextField fx:id="invoiceField" prefWidth="150"/>
+                    <Label styleClass="scan-field-label" text="INVOICE NO."/>
+                    <TextField fx:id="invoiceField" prefWidth="100" minWidth="80"/>
                 </VBox>
                 <VBox spacing="2">
-                    <Label styleClass="field-label" text="Bill date"/>
-                    <DatePicker fx:id="invoiceDatePicker" prefWidth="140"/>
+                    <Label styleClass="scan-field-label" text="BILL DATE"/>
+                    <DatePicker fx:id="invoiceDatePicker" prefWidth="126" minWidth="118"/>
                 </VBox>
                 <VBox spacing="2">
-                    <Label styleClass="field-label" text="Bill net total (Rs)"/>
-                    <TextField fx:id="billNetField" prefWidth="130"/>
+                    <Label styleClass="scan-field-label" text="BILL NET (RS)" minWidth="-Infinity"/>
+                    <TextField fx:id="billNetField" prefWidth="95" minWidth="80" styleClass="scan-money"/>
                 </VBox>
                 <VBox spacing="2">
-                    <Label styleClass="field-label" text="Invoice tax / charges (Rs)"/>
-                    <TextField fx:id="extraChargesField" prefWidth="120"
-                               promptText="e.g. advance tax 236H"/>
+                    <Label styleClass="scan-field-label" text="TAX / CHARGES" minWidth="-Infinity"/>
+                    <TextField fx:id="extraChargesField" prefWidth="90" minWidth="75" styleClass="scan-money" promptText="236H">
+                        <tooltip><Tooltip text="Tax or charges on the whole invoice (Rs), e.g. advance tax 236H"/></tooltip>
+                    </TextField>
                 </VBox>
-                <VBox spacing="2">
-                    <Label styleClass="field-label" text="Totals check"/>
-                    <Label fx:id="totalsLabel" styleClass="scan-totals"/>
+                <VBox spacing="2" HBox.hgrow="ALWAYS">
+                    <Label styleClass="scan-field-label" text="TOTALS CHECK"/>
+                    <Label fx:id="totalsLabel" styleClass="scan-totals" minWidth="120"/>
                 </VBox>
                 <VBox fx:id="totalsNoteBox" spacing="2" managed="false" visible="false">
-                    <Label styleClass="field-label" text="Accept the difference (Branch Head PIN)"/>
-                    <TextField fx:id="totalsNoteField" prefWidth="260" promptText="Reason, e.g. freight charged on bill"/>
+                    <Label styleClass="scan-field-label" text="ACCEPT DIFFERENCE" minWidth="-Infinity"/>
+                    <TextField fx:id="totalsNoteField" prefWidth="170" minWidth="120" promptText="Reason (needs PIN)">
+                        <tooltip><Tooltip text="Why the totals differ, e.g. freight charged on the bill. The Branch Head's PIN is asked when saving."/></tooltip>
+                    </TextField>
                 </VBox>
-            </FlowPane>
-            <Label fx:id="readerNotesLabel" styleClass="scan-reader-notes" wrapText="true" managed="false" visible="false"/>
-            <Label fx:id="headerIssuesLabel" styleClass="scan-header-issues" wrapText="true" managed="false" visible="false"/>
+            </HBox>
+
+            <!-- what the bill says, what is wrong, the reader's note: one line -->
+            <HBox spacing="8" alignment="CENTER_LEFT">
+                <Label fx:id="distributorOnBill" styleClass="scan-onbill" minWidth="120"/>
+                <Label fx:id="headerIssuesLabel" styleClass="scan-header-issues" minWidth="160" managed="false" visible="false"/>
+                <Label fx:id="readerNotesLabel" styleClass="scan-reader-notes" minWidth="60" managed="false" visible="false">
+                    <graphic><FontIcon iconLiteral="mdi2i-information-outline"/></graphic>
+                </Label>
+            </HBox>
         </VBox>
     </top>
 
     <center>
-        <SplitPane fx:id="split" dividerPositions="0.38">
+        <SplitPane fx:id="split" dividerPositions="0.33" styleClass="scan-split">
             <!-- ── the bill photo ── -->
-            <VBox spacing="6" styleClass="pad-10" minWidth="260">
-                <HBox spacing="6" alignment="CENTER_LEFT">
-                    <Button fx:id="prevPageBtn" onAction="#handlePrevPage" styleClass="btn-secondary">
+            <VBox spacing="0" minWidth="260" styleClass="scan-panel">
+                <HBox spacing="3" alignment="CENTER_LEFT" styleClass="scan-panel-bar">
+                    <FontIcon iconLiteral="mdi2i-image-outline"/>
+                    <Label fx:id="photoTitle" text="Photo" styleClass="scan-panel-title" minWidth="-Infinity"/>
+                    <HBox fx:id="pageTabs" spacing="3" alignment="CENTER_LEFT" managed="false" visible="false"/>
+                    <Region HBox.hgrow="ALWAYS"/>
+                    <Button fx:id="prevPageBtn" onAction="#handlePrevPage" styleClass="btn-secondary, scan-icon-btn">
                         <graphic><FontIcon iconLiteral="mdi2c-chevron-left"/></graphic>
                         <tooltip><Tooltip text="Previous page"/></tooltip>
                     </Button>
-                    <Label fx:id="pageLabel" text="Page 1 of 1"/>
-                    <Button fx:id="nextPageBtn" onAction="#handleNextPage" styleClass="btn-secondary">
+                    <Label fx:id="pageLabel" text="Page 1 of 1" styleClass="scan-page-label" minWidth="-Infinity"/>
+                    <Button fx:id="nextPageBtn" onAction="#handleNextPage" styleClass="btn-secondary, scan-icon-btn">
                         <graphic><FontIcon iconLiteral="mdi2c-chevron-right"/></graphic>
                         <tooltip><Tooltip text="Next page"/></tooltip>
                     </Button>
-                    <Region HBox.hgrow="ALWAYS"/>
-                    <FontIcon iconLiteral="mdi2m-magnify-minus-outline"/>
-                    <Slider fx:id="zoomSlider" min="0.2" max="2.5" value="0.5" prefWidth="120"/>
-                    <FontIcon iconLiteral="mdi2m-magnify-plus-outline"/>
-                    <Button text="Fit" onAction="#handleFit" styleClass="btn-secondary"/>
-                    <Button text="Rotate ⟳" onAction="#handleRotate" styleClass="btn-secondary"/>
+                    <Separator orientation="VERTICAL"/>
+                    <Button onAction="#handleZoomOut" styleClass="btn-secondary, scan-icon-btn">
+                        <graphic><FontIcon iconLiteral="mdi2m-magnify-minus-outline"/></graphic>
+                        <tooltip><Tooltip text="Smaller (Ctrl + mouse wheel)"/></tooltip>
+                    </Button>
+                    <Label fx:id="zoomLabel" text="50%" styleClass="scan-zoom-label" minWidth="-Infinity"/>
+                    <Button onAction="#handleZoomIn" styleClass="btn-secondary, scan-icon-btn">
+                        <graphic><FontIcon iconLiteral="mdi2m-magnify-plus-outline"/></graphic>
+                        <tooltip><Tooltip text="Bigger (Ctrl + mouse wheel)"/></tooltip>
+                    </Button>
+                    <Button onAction="#handleFit" styleClass="btn-secondary, scan-icon-btn">
+                        <graphic><FontIcon iconLiteral="mdi2f-fit-to-page-outline"/></graphic>
+                        <tooltip><Tooltip text="Fit the page width"/></tooltip>
+                    </Button>
+                    <Button onAction="#handleRotate" styleClass="btn-secondary, scan-icon-btn">
+                        <graphic><FontIcon iconLiteral="mdi2r-rotate-right"/></graphic>
+                        <tooltip><Tooltip text="Turn the photo"/></tooltip>
+                    </Button>
                 </HBox>
+                <Slider fx:id="zoomSlider" min="0.2" max="2.5" value="0.5" managed="false" visible="false"/>
                 <ScrollPane fx:id="photoScroll" VBox.vgrow="ALWAYS" pannable="true" styleClass="scan-photo-scroll">
                     <StackPane fx:id="photoStack" alignment="TOP_LEFT">
                         <ImageView fx:id="photoView" preserveRatio="true" smooth="true"/>
@@ -92,85 +134,118 @@
                         </Pane>
                     </StackPane>
                 </ScrollPane>
-                <VBox fx:id="pdfBox" spacing="8" alignment="CENTER" managed="false" visible="false" VBox.vgrow="ALWAYS">
-                    <FontIcon iconLiteral="mdi2f-file-pdf-box" iconSize="64"/>
-                    <Label text="This bill is a PDF." styleClass="text-lg"/>
-                    <Button text="Open the PDF" onAction="#handleOpenPdf" styleClass="btn-primary"/>
+                <VBox fx:id="pdfBox" spacing="10" alignment="CENTER" managed="false" visible="false" VBox.vgrow="ALWAYS"
+                      styleClass="scan-pdf-box">
+                    <FontIcon iconLiteral="mdi2f-file-pdf-box" iconSize="64" styleClass="scan-pdf-icon"/>
+                    <Label text="This bill is a PDF" styleClass="scan-panel-title"/>
+                    <Label text="Open it beside this screen to compare the lines." styleClass="scan-subtitle"/>
+                    <Button text="Open the PDF" onAction="#handleOpenPdf" styleClass="btn-primary">
+                        <graphic><FontIcon iconLiteral="mdi2o-open-in-new"/></graphic>
+                    </Button>
                 </VBox>
             </VBox>
 
             <!-- ── the draft lines ── -->
-            <VBox spacing="6" styleClass="pad-10">
-                <HBox spacing="8" alignment="CENTER_LEFT">
-                    <Label fx:id="linesLabel" styleClass="bold" text="Lines"/>
-                    <Label fx:id="legendLabel" styleClass="fs-12, fg-text-muted"
-                           text="Green = sure · Yellow = please look · Red = must be fixed before saving"/>
+            <VBox spacing="0" styleClass="scan-panel">
+                <HBox spacing="6" alignment="CENTER_LEFT" styleClass="scan-panel-bar">
+                    <FontIcon iconLiteral="mdi2f-format-list-bulleted"/>
+                    <Label fx:id="linesLabel" styleClass="scan-panel-title" text="Lines"/>
+                    <HBox spacing="8" alignment="CENTER_LEFT" styleClass="scan-legend">
+                        <Label text="● sure" styleClass="scan-legend-ok"/>
+                        <Label text="● look" styleClass="scan-legend-warn"/>
+                        <Label text="● fix" styleClass="scan-legend-red"/>
+                    </HBox>
                     <Region HBox.hgrow="ALWAYS"/>
-                    <Button text="Add line" onAction="#handleAddLine" styleClass="btn-secondary">
+                    <Button text="Next to check" onAction="#handleNextToCheck" styleClass="btn-secondary" minWidth="-Infinity">
+                        <graphic><FontIcon iconLiteral="mdi2s-skip-next-outline"/></graphic>
+                        <tooltip><Tooltip text="Go to the next yellow or red line (Enter)"/></tooltip>
+                    </Button>
+                    <Button text="Add line" onAction="#handleAddLine" styleClass="btn-secondary" minWidth="-Infinity">
                         <graphic><FontIcon iconLiteral="mdi2p-plus"/></graphic>
                     </Button>
-                    <Button fx:id="removeLineBtn" text="Remove line" onAction="#handleRemoveLine" styleClass="btn-danger-sm">
+                    <Button fx:id="removeLineBtn" onAction="#handleRemoveLine" styleClass="btn-danger-sm, scan-icon-btn">
                         <graphic><FontIcon iconLiteral="mdi2d-delete-outline"/></graphic>
+                        <tooltip><Tooltip text="Remove the selected line"/></tooltip>
                     </Button>
                 </HBox>
-                <TableView fx:id="linesTable" VBox.vgrow="ALWAYS" editable="true" minHeight="200"/>
+                <TableView fx:id="linesTable" VBox.vgrow="ALWAYS" editable="true" minHeight="160" styleClass="scan-lines"/>
 
-                <!-- what to do about the selected line -->
-                <ScrollPane fitToWidth="true" minHeight="120" prefHeight="190" styleClass="scroll-clear">
-                    <VBox fx:id="detailBox" spacing="6" styleClass="scan-detail">
-                        <Label fx:id="detailTitle" styleClass="bold" wrapText="true"/>
-                        <VBox fx:id="issuesBox" spacing="3"/>
+                <!-- what to do about the selected line: always fully in view, never scrolled away -->
+                <VBox fx:id="detailBox" spacing="6" styleClass="scan-detail" minHeight="-Infinity">
+                    <HBox spacing="10" alignment="TOP_LEFT">
+                        <Label fx:id="detailTitle" styleClass="scan-detail-title" wrapText="true" minWidth="160" maxWidth="300"/>
+                        <VBox fx:id="issuesBox" spacing="2" HBox.hgrow="ALWAYS"/>
+                    </HBox>
+                    <FlowPane hgap="8" vgap="6" alignment="CENTER_LEFT">
                         <HBox fx:id="pickBox" spacing="6" alignment="CENTER_LEFT">
-                            <Label text="Medicine:"/>
-                            <ComboBox fx:id="candidateBox" prefWidth="330" promptText="Close matches"/>
-                            <Button text="Search…" onAction="#handleSearchMedicine" styleClass="btn-secondary">
-                                <graphic><FontIcon iconLiteral="mdi2m-magnify"/></graphic>
+                            <Label text="MEDICINE" styleClass="scan-field-label" minWidth="-Infinity"/>
+                            <ComboBox fx:id="candidateBox" prefWidth="220" promptText="Close matches"/>
+                            <TextField fx:id="medicineSearchField" prefWidth="230" promptText="Search all medicines…">
+                                <tooltip><Tooltip text="Type a name, company or barcode: every medicine in the inventory is searched. ↓ ↑ Enter"/></tooltip>
+                            </TextField>
+                            <Button fx:id="newMedicineBtn" text="New" onAction="#handleNewMedicine" styleClass="btn-secondary" minWidth="-Infinity">
+                                <graphic><FontIcon iconLiteral="mdi2p-pill"/></graphic>
+                                <tooltip><Tooltip text="Add it as a new medicine"/></tooltip>
                             </Button>
-                            <Button fx:id="newMedicineBtn" text="New medicine…" onAction="#handleNewMedicine" styleClass="btn-secondary"/>
-                        </HBox>
-                        <GridPane fx:id="newMedicineForm" hgap="8" vgap="4" managed="false" visible="false">
-                            <Label text="Name" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
-                            <TextField fx:id="newNameField" prefWidth="260" GridPane.rowIndex="0" GridPane.columnIndex="1"/>
-                            <Label text="Company" GridPane.rowIndex="0" GridPane.columnIndex="2"/>
-                            <TextField fx:id="newCompanyField" prefWidth="180" GridPane.rowIndex="0" GridPane.columnIndex="3"/>
-                            <Label text="Units per pack" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
-                            <TextField fx:id="newPackField" prefWidth="80" GridPane.rowIndex="1" GridPane.columnIndex="1"/>
-                            <Label text="Strips per pack" GridPane.rowIndex="1" GridPane.columnIndex="2"/>
-                            <TextField fx:id="newStripsField" prefWidth="80" GridPane.rowIndex="1" GridPane.columnIndex="3"/>
-                            <Button text="Use as new medicine" onAction="#handleConfirmNewMedicine" styleClass="btn-primary"
-                                    GridPane.rowIndex="1" GridPane.columnIndex="4"/>
-                        </GridPane>
-                        <HBox fx:id="batchBox" spacing="6" alignment="CENTER_LEFT" managed="false" visible="false">
-                            <Button text="Same batch: correct its expiry" onAction="#handleCorrectExpiry" styleClass="btn-secondary"/>
-                            <Button text="Keep as a separate batch" onAction="#handleSeparateBatch" styleClass="btn-secondary"/>
                         </HBox>
                         <HBox spacing="6" alignment="CENTER_LEFT">
-                            <Label text="Selling price (Rs):"/>
-                            <TextField fx:id="salePriceField" prefWidth="100"/>
-                            <Region HBox.hgrow="ALWAYS"/>
-                            <Button fx:id="looksRightBtn" text="Checked: looks right" onAction="#handleLooksRight" styleClass="btn-success">
+                            <Label text="SALE PRICE" styleClass="scan-field-label" minWidth="-Infinity"/>
+                            <TextField fx:id="salePriceField" prefWidth="80" styleClass="scan-money"/>
+                            <Button fx:id="looksRightBtn" text="Looks right" onAction="#handleLooksRight" styleClass="btn-success" minWidth="-Infinity">
                                 <graphic><FontIcon iconLiteral="mdi2c-check"/></graphic>
+                                <tooltip><Tooltip text="Checked against the photo: accept every yellow point of this line"/></tooltip>
                             </Button>
                         </HBox>
-                    </VBox>
-                </ScrollPane>
+                    </FlowPane>
+                    <GridPane fx:id="newMedicineForm" hgap="8" vgap="4" managed="false" visible="false" styleClass="scan-new-medicine">
+                        <Label text="Name" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
+                        <TextField fx:id="newNameField" prefWidth="220" GridPane.rowIndex="0" GridPane.columnIndex="1"/>
+                        <Label text="Company" GridPane.rowIndex="0" GridPane.columnIndex="2"/>
+                        <TextField fx:id="newCompanyField" prefWidth="160" GridPane.rowIndex="0" GridPane.columnIndex="3"/>
+                        <Label text="Units / pack" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
+                        <TextField fx:id="newPackField" prefWidth="70" GridPane.rowIndex="1" GridPane.columnIndex="1"/>
+                        <Label text="Strips / pack" GridPane.rowIndex="1" GridPane.columnIndex="2"/>
+                        <TextField fx:id="newStripsField" prefWidth="70" GridPane.rowIndex="1" GridPane.columnIndex="3"/>
+                        <HBox spacing="6" GridPane.rowIndex="2" GridPane.columnIndex="1" GridPane.columnSpan="3">
+                            <Button fx:id="addToInventoryBtn" text="Add to Inventory" onAction="#handleAddToInventory" styleClass="btn-primary" minWidth="-Infinity">
+                                <graphic><FontIcon iconLiteral="mdi2p-plus"/></graphic>
+                                <tooltip><Tooltip text="Adds it to the inventory now and remembers this name for the next bills"/></tooltip>
+                            </Button>
+                            <Button text="Use as new medicine" onAction="#handleConfirmNewMedicine" styleClass="btn-secondary" minWidth="-Infinity">
+                                <tooltip><Tooltip text="Adds it to the inventory only when this bill is saved"/></tooltip>
+                            </Button>
+                        </HBox>
+                    </GridPane>
+                    <HBox fx:id="batchBox" spacing="6" alignment="CENTER_LEFT" managed="false" visible="false">
+                        <Button text="Same batch: correct its expiry" onAction="#handleCorrectExpiry" styleClass="btn-secondary"/>
+                        <Button text="Keep as a separate batch" onAction="#handleSeparateBatch" styleClass="btn-secondary"/>
+                    </HBox>
+                </VBox>
             </VBox>
         </SplitPane>
     </center>
 
     <bottom>
         <HBox styleClass="scan-save-bar" spacing="10" alignment="CENTER_LEFT">
-            <Label fx:id="summaryLabel" styleClass="bold"/>
+            <Label fx:id="summaryLabel" styleClass="scan-summary"/>
+            <Label fx:id="sumsLabel" styleClass="scan-field-label" minWidth="0">
+                <tooltip><Tooltip text="All lines together: compare each figure with the totals printed on the bill"/></tooltip>
+            </Label>
             <Region HBox.hgrow="ALWAYS"/>
-            <Label text="Payment"/>
-            <ComboBox fx:id="paymentBox" prefWidth="110"/>
-            <Label text="Paid now (Rs)"/>
-            <TextField fx:id="paidField" prefWidth="100" promptText="0"/>
-            <Button text="Delete draft" onAction="#handleDelete" styleClass="btn-danger-sm">
+            <Label text="Payment" styleClass="scan-field-label"/>
+            <ComboBox fx:id="paymentBox" prefWidth="105"/>
+            <Label text="Paid now (Rs)" styleClass="scan-field-label"/>
+            <TextField fx:id="paidField" prefWidth="95" promptText="0" styleClass="scan-money"/>
+            <Separator orientation="VERTICAL"/>
+            <Button onAction="#handleDelete" styleClass="btn-danger-sm, scan-icon-btn">
                 <graphic><FontIcon iconLiteral="mdi2d-delete-outline"/></graphic>
+                <tooltip><Tooltip text="Delete this scanned bill (nothing is saved)"/></tooltip>
+            </Button>
+            <Button text="Edit on Purchase screen" onAction="#handleEditOnPurchase" styleClass="btn-primary">
+                <graphic><FontIcon iconLiteral="mdi2p-pencil-outline"/></graphic>
             </Button>
             <Button text="Close (keep draft)" onAction="#handleClose" styleClass="btn-secondary"/>
-            <Button fx:id="saveBtn" text="Save purchase" onAction="#handleSave" styleClass="btn-success" defaultButton="false">
+            <Button fx:id="saveBtn" text="Save purchase" onAction="#handleSave" styleClass="btn-success, scan-save-btn" defaultButton="false">
                 <graphic><FontIcon iconLiteral="mdi2c-content-save-outline"/></graphic>
             </Button>
         </HBox>

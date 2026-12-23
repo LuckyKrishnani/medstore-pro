@@ -110,13 +110,30 @@ public class PurchaseItem {
         return q.multiply(p).setScale(2, RoundingMode.HALF_UP);
     }
 
-    /** Qty × TP less Disc %: the value both taxes are worked out on. */
-    public BigDecimal getTaxableAmount() {
-        BigDecimal tp   = getTpAmount();
-        BigDecimal disc = discountPercent != null
-            ? tp.multiply(discountPercent).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP)
+    /** Discount in rupees: the amount typed on the bill, or Disc % of Qty × TP. */
+    public BigDecimal getDiscount() {
+        if (discountAmount != null) return discountAmount.setScale(2, RoundingMode.HALF_UP);
+        return discountPercent != null
+            ? getTpAmount().multiply(discountPercent).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP)
             : BigDecimal.ZERO;
-        return tp.subtract(disc);
+    }
+
+    /** Qty × TP less the discount: the value Sales Tax and Further Tax are worked out on. */
+    public BigDecimal getTaxableAmount() {
+        return getTpAmount().subtract(getDiscount());
+    }
+
+    /** Advance Tax in rupees: the amount typed on the bill, or Advance Tax % of the value with Sales and Further Tax. */
+    public BigDecimal getAdvanceTax() {
+        if (advanceTaxAmount != null) return advanceTaxAmount.setScale(2, RoundingMode.HALF_UP);
+        return advanceTaxPercent != null
+            ? getAdvanceTaxBase().multiply(advanceTaxPercent).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP)
+            : BigDecimal.ZERO;
+    }
+
+    /** What Advance Tax is worked out on: the line after discount, with Sales Tax and Further Tax. */
+    public BigDecimal getAdvanceTaxBase() {
+        return getTaxableAmount().add(getSalesTax()).add(getFurtherTax());
     }
 
     /** Sales Tax in rupees: the amount typed on the bill, or Sales Tax % of the taxable value. */
@@ -136,10 +153,22 @@ public class PurchaseItem {
             : BigDecimal.ZERO;
     }
 
-    /** TP Amount − Discount Amount + Sales Tax + Further Tax */
+    /** TP Amount − Discount + Sales Tax + Further Tax + Advance Tax */
     public BigDecimal getNetAmount() {
-        return getTaxableAmount().add(getSalesTax()).add(getFurtherTax()).setScale(2, RoundingMode.HALF_UP);
+        return getAdvanceTaxBase().add(getAdvanceTax()).setScale(2, RoundingMode.HALF_UP);
     }
+
+    /** Discount in rupees as on the bill; null = worked out from Disc %. */
+    private BigDecimal discountAmount;
+    /** Advance Tax on this line, as % or in rupees as on the bill (amount null = worked out from the %). */
+    private BigDecimal advanceTaxPercent;
+    private BigDecimal advanceTaxAmount;
+    public BigDecimal getDiscountAmount()               { return discountAmount; }
+    public void setDiscountAmount(BigDecimal v)         { this.discountAmount = v; }
+    public BigDecimal getAdvanceTaxPercent()            { return advanceTaxPercent; }
+    public void setAdvanceTaxPercent(BigDecimal v)      { this.advanceTaxPercent = v; }
+    public BigDecimal getAdvanceTaxAmount()             { return advanceTaxAmount; }
+    public void setAdvanceTaxAmount(BigDecimal v)       { this.advanceTaxAmount = v; }
 
     /** Further Tax % on this line (Sales Tax % is taxPercent). */
     private BigDecimal furtherTaxPercent;

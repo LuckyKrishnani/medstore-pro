@@ -122,7 +122,7 @@ public final class BillNames {
     public static Parsed parse(String name) {
         String[] rest = {""};
         int contained = containedUnits(name == null ? "" : name.toUpperCase(Locale.ROOT), rest);
-        String n = normalise(rest[0]);
+        String n = unglue(normalise(rest[0]));
         int pack = contained;
         boolean liquid = Pattern.compile("\\d(ML|L)\\b").matcher(n).find();
         Matcher mx = PACK_X.matcher(n);
@@ -188,15 +188,60 @@ public final class BillNames {
         if (solid(record) && bill.liquid && bill.form == null) return 0;
         if (bill.words.isEmpty() || record.words.isEmpty()) return 0;
 
-        double s = 0.55 * dice(bill.key, record.key) + 0.45 * wordOverlap(bill.words, record.words);
+        boolean[] guessed = {false};
+        double s = 0.55 * alike(bill.key, record.key) + 0.45 * wordOverlap(bill.words, record.words, guessed);
         // a different pack (a box of 10 strips vs one strip) is often the same medicine sold another way:
         // keep it as a candidate for a person to pick, never an automatic match
         if (bp > 0 && rp > 0 && bp != rp) s *= 0.7;
         // the first word is usually the brand: it must be close
-        if (dice(bill.words.get(0), record.words.get(0)) < 0.5) s *= 0.6;
+        if (alike(bill.words.get(0), record.words.get(0)) < 0.5) s *= 0.6;
         // one side shows a strength the other does not: likely but not sure
         if (bill.strengths.isEmpty() != record.strengths.isEmpty()) s *= 0.9;
-        return Math.min(1.0, s);
+        // a letter had to be guessed (PANADQL, PANADOL): offered to a person, never an automatic match
+        return Math.min(guessed[0] ? 0.85 : 1.0, s);
+    }
+
+    /** "NEXUM40MG" is NEXUM 40MG and "5OOMG" is 500MG: spaces lost and noughts read as the letter O. */
+    static String unglue(String n) {
+        Matcher m = NOUGHTS.matcher(n);
+        StringBuilder sb = new StringBuilder();
+        while (m.find()) m.appendReplacement(sb, m.group(1).replace('O', '0') + m.group(2));
+        m.appendTail(sb);
+        return GLUED.matcher(sb).replaceAll("$1 $2");
+    }
+
+    private static final Pattern NOUGHTS = Pattern.compile("\\b(\\d[\\dO]*O[\\dO]*)(MG|MCG|ML|G|IU)\\b");
+    private static final Pattern GLUED = Pattern.compile("\\b([A-Z]{3,})(\\d+(?:\\.\\d+)?(?:MG|MCG|ML|G|IU|%))(?![A-Z0-9])");
+
+    /** Letters and digits a camera confuses, written one way: CIPE5TA and CIPESTA, C1PRO and CIPRO. */
+    private static String shape(String s) {
+        return s.replace('0', 'O').replace('5', 'S').replace('8', 'B').replace('1', 'I').replace('L', 'I');
+    }
+
+    /** Letter pairs in common, or the share of letters that are right when only a few were misread. */
+    private static double alike(String a, String b) {
+        double d = dice(a, b);
+        if (d == 1) return 1;
+        String x = shape(a.replace(" ", "")), y = shape(b.replace(" ", ""));
+        int longer = Math.max(x.length(), y.length());
+        if (longer < 5 || Math.abs(x.length() - y.length()) > 2) return d;
+        if (x.equals(y)) return Math.max(d, 0.97);
+        return Math.max(d, 0.92 * (1 - (double) letterChanges(x, y) / longer));
+    }
+
+    /** Letters to change, add or drop to make one word the other. */
+    static int letterChanges(String a, String b) {
+        int[] prev = new int[b.length() + 1];
+        for (int j = 0; j <= b.length(); j++) prev[j] = j;
+        for (int i = 1; i <= a.length(); i++) {
+            int[] cur = new int[b.length() + 1];
+            cur[0] = i;
+            for (int j = 1; j <= b.length(); j++) {
+                cur[j] = Math.min(Math.min(cur[j - 1], prev[j]) + 1, prev[j - 1] + (a.charAt(i - 1) == b.charAt(j - 1) ? 0 : 1));
+            }
+            prev = cur;
+        }
+        return prev[b.length()];
     }
 
     private static boolean solid(Parsed p) {
@@ -265,14 +310,25 @@ public final class BillNames {
         return out;
     }
 
-    private static double wordOverlap(List<String> a, List<String> b) {
+    private static double wordOverlap(List<String> a, List<String> b, boolean[] guessed) {
         Set<String> sa = new HashSet<>(a), sb = new HashSet<>(b);
-        int same = 0;
+        double same = 0;
         for (String w : sa) {
             if (sb.contains(w)) { same++; continue; }
-            for (String v : sb) if (w.length() >= 4 && v.length() >= 4 && dice(w, v) >= 0.8) { same++; break; }
+            double best = 0;
+            for (String v : sb) {
+                if (w.length() < 4 || v.length() < 4) continue;
+                if (dice(w, v) >= 0.8) { best = 1; break; }
+                String x = shape(w), y = shape(v);
+                if (x.equals(y)) best = Math.max(best, 0.95);
+                else if (Math.min(x.length(), y.length()) >= 5 && letterChanges(x, y) <= (Math.min(x.length(), y.length()) >= 8 ? 2 : 1)) {
+                    best = Math.max(best, 0.8);
+                }
+            }
+            if (best == 0.8) guessed[0] = true;
+            same += best;
         }
-        return (double) same / Math.max(sa.size(), sb.size());
+        return same / Math.max(sa.size(), sb.size());
     }
 
     private static String stripZeros(String n) {

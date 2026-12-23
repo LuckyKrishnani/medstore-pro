@@ -1,0 +1,10 @@
+Bill text reader
+
+det.onnx, rec.onnx  Text detection and recognition models of PaddleOCR (PP-OCRv5 mobile detection,
+                    PP-OCRv5 English mobile recognition), converted to ONNX.
+                    Copyright (c) PaddlePaddle Authors. Licensed under the Apache License, Version 2.0.
+                    https://github.com/PaddlePaddle/PaddleOCR
+                    https://www.apache.org/licenses/LICENSE-2.0
+
+ONNX Runtime        Copyright (c) Microsoft Corporation. MIT License.
+                    https://github.com/microsoft/onnxruntime

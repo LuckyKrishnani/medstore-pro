@@ -69,6 +69,10 @@ final class ClaudeBillReader implements BillReader {
             - tax_pct is only a tax that is included in the line's printed amount. A per-line tax column that is \
             not added into the line amount (e.g. "WHT: 5.88" while Net equals Gross), and prices headed \
             "Price/GST" that already include tax, give tax_pct 0.
+            - When discount or a tax is printed per line in rupees, give the amount in discount_amount, sales_tax, \
+            further_tax or advance_tax, but only when it is really part of the line's net: quantity x price = \
+            gross_amount, and gross_amount - discount + taxes = net_amount must hold. Column headings may be \
+            shifted against the values under them: trust this arithmetic, not the heading.
             - Advance or withholding income tax charged on the invoice total (e.g. "u/s 236H @ 0.5%"), freight \
             and other charges added after the lines go in totals.extra_charges; a discount on the whole \
             invoice goes in totals.invoice_discount.

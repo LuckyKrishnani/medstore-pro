@@ -27,4 +27,17 @@ class HospitalPrintColumnsTest {
         double[] all = HospitalPrintService.widths(HospitalPrintService.printedColumns(new HospitalInvoice()));
         assertTrue(w[1] > all[1], "the description gets wider");
     }
+
+    @Test void ntnNumbersAreOnTheBill() {
+        HospitalInvoice inv = new HospitalInvoice();
+        inv.setCustomerName("City Hospital");
+        inv.setStoreNtn("7654321-0");
+        inv.setCustomerNtn("1234567-8");
+        String html = new HospitalPrintService().buildHtml(inv);
+        assertTrue(html.contains(">7654321-0</span>"), "ours, with the invoice details");
+        assertTrue(html.contains("NTN: 1234567-8"), "the hospital's, under Bill To");
+        inv.setStoreNtn("");
+        inv.setCustomerNtn(null);
+        assertFalse(new HospitalPrintService().buildHtml(inv).contains("NTN"), "left off when empty");
+    }
 }

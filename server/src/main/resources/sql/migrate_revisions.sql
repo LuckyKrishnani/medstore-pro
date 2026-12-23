@@ -17,3 +17,8 @@ ALTER TABLE cash_flow MODIFY entry_type ENUM('SALE','PURCHASE','EXPENSE','REFUND
 -- off the printed bill (walk-in customers do not need them): the hidden ones, comma separated.
 -- NULL (every existing invoice) = all columns printed, as before.
 ALTER TABLE hospital_invoices ADD COLUMN hidden_columns VARCHAR(100) NULL;
+
+-- v2.3.3: the NTN numbers printed on a hospital invoice. NULL (every existing invoice) = the store's
+-- NTN from Settings and the hospital's from Hospital Customers; empty = left off this bill.
+ALTER TABLE hospital_invoices ADD COLUMN store_ntn VARCHAR(50) NULL;
+ALTER TABLE hospital_invoices ADD COLUMN customer_ntn VARCHAR(50) NULL;

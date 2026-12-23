@@ -95,6 +95,10 @@
                                   maxWidth="Infinity" onAction="#handleCustomerSelect"/>
                         <TextField styleClass="text-sm" fx:id="custAddressField" promptText="Address (auto-filled)"
                                   />
+                        <HBox spacing="6" alignment="CENTER_LEFT">
+                            <Label styleClass="text-sm" text="Customer NTN" minWidth="-Infinity"/>
+                            <TextField styleClass="text-sm" fx:id="custNtnField" promptText="From Hospital Customers" HBox.hgrow="ALWAYS"/>
+                        </HBox>
                     </VBox>
                     <VBox spacing="4" minWidth="200">
                         <Label styleClass="bold, text-sm" text="Invoice Details:"/>
@@ -106,6 +110,10 @@
                         <HBox spacing="6" alignment="CENTER_LEFT">
                             <Label styleClass="text-sm, minw-50" text="Date"/>
                             <DatePicker fx:id="invDatePicker" prefWidth="130"/>
+                            <Label styleClass="text-sm, bold" text="Our NTN" minWidth="-Infinity"/>
+                            <TextField fx:id="storeNtnField" promptText="Set it in Settings" prefWidth="150">
+                                <tooltip><Tooltip text="Filled from Settings → Store information, and printed on the bill"/></tooltip>
+                            </TextField>
                         </HBox>
                         <HBox spacing="6" alignment="CENTER_LEFT">
                             <Label styleClass="text-sm, minw-50" text="Ref #"/>

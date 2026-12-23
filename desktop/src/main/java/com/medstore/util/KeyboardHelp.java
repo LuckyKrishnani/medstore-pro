@@ -57,7 +57,8 @@ public final class KeyboardHelp {
             case "hospital_billing.fxml" -> groups.add(new Group("Hospital Invoice", new String[][]{
                     {"F10", "Save invoice"}, {"Esc", "Clear"}}));
             case "purchase.fxml" -> groups.add(new Group("Purchase", new String[][]{
-                    {"↓", "Search → results"}, {"Enter", "Pick medicine / next field"}}));
+                    {"F6", "Scan bill"}, {"↓", "Search → results"}, {"Enter", "Pick medicine / next field; on a line: edit it"},
+                    {"Esc", "Leave the line being changed as it was"}}));
             case "" -> groups.add(new Group("Dashboard", adminHome ? new String[][]{
                     {"F5", "Refresh"}, {"F6", "Cash Flow"}, {"F7", "Salesmen"}, {"F8", "Settings"}}
                 : new String[][]{{"F5", "Refresh"}}));

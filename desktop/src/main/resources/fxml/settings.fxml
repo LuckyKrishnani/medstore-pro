@@ -84,8 +84,8 @@
                             <Label text="Email"          GridPane.columnIndex="0" GridPane.rowIndex="3" styleClass="form-label"/>
                             <TextField fx:id="storeEmailField"      GridPane.columnIndex="1" GridPane.rowIndex="3" styleClass="input-field"/>
 
-                            <Label text="GSTIN"          GridPane.columnIndex="0" GridPane.rowIndex="4" styleClass="form-label"/>
-                            <TextField fx:id="gstinField"           GridPane.columnIndex="1" GridPane.rowIndex="4" styleClass="input-field"/>
+                            <Label text="NTN Number"          GridPane.columnIndex="0" GridPane.rowIndex="4" styleClass="form-label"/>
+                            <TextField fx:id="gstinField" promptText="Printed on hospital invoices and quotations"           GridPane.columnIndex="1" GridPane.rowIndex="4" styleClass="input-field"/>
 
                             <Label text="Currency Symbol" GridPane.columnIndex="0" GridPane.rowIndex="5" styleClass="form-label"/>
                             <TextField fx:id="currencyField"        GridPane.columnIndex="1" GridPane.rowIndex="5" styleClass="input-field"/>
@@ -297,6 +297,39 @@
                         </HBox>
                         <Label styleClass="text-sm, text-muted" wrapText="true"
                                text="Filled in on every new POS line. The cashier can still change it on a line (e.g. less on taxed items). Keep it at or below the max discount above, or every bill will need approval."/>
+                        <HBox spacing="12" alignment="CENTER_LEFT">
+                            <Label text="Default purchase Advance Tax (%)" styleClass="form-label" prefWidth="240"/>
+                            <TextField fx:id="advanceTaxField" styleClass="input-field" prefWidth="80" promptText="e.g. 0.5"/>
+                            <Button fx:id="saveAdvanceTaxBtn" text="Save" onAction="#handleSaveAdvanceTax"><graphic><FontIcon iconLiteral="mdi2c-content-save-outline"/></graphic></Button>
+                        </HBox>
+                        <Label styleClass="text-sm, text-muted" wrapText="true"
+                               text="Filled in as the Advance Tax on every new purchase line. It can still be changed on a line, in % or in Rs."/>
+                        <Separator/>
+                        <Label text="Bill scan — automatic reading (free offline reader built in; online service optional)" styleClass="form-label, fw-bold"/>
+                        <Label fx:id="billScanStatusLabel" styleClass="text-sm" wrapText="true" text="Checking…"/>
+                        <HBox spacing="12" alignment="CENTER_LEFT">
+                            <Label text="Reading service" styleClass="form-label" prefWidth="240"/>
+                            <ComboBox fx:id="billScanProviderBox" prefWidth="380"/>
+                        </HBox>
+                        <HBox spacing="12" alignment="CENTER_LEFT" fx:id="billScanBaseUrlRow">
+                            <Label text="Service address (base URL)" styleClass="form-label" prefWidth="240"/>
+                            <TextField fx:id="billScanBaseUrlField" styleClass="input-field" prefWidth="380" promptText="https://openrouter.ai/api/v1"/>
+                        </HBox>
+                        <HBox spacing="12" alignment="CENTER_LEFT">
+                            <Label text="API key" styleClass="form-label" prefWidth="240"/>
+                            <PasswordField fx:id="billScanKeyField" styleClass="input-field" prefWidth="380" promptText="paste the key (leave empty to keep the saved one)"/>
+                        </HBox>
+                        <HBox spacing="12" alignment="CENTER_LEFT">
+                            <Label text="Model" styleClass="form-label" prefWidth="240"/>
+                            <ComboBox fx:id="billScanModelBox" editable="true" prefWidth="380" promptText="default"/>
+                            <Button fx:id="fetchModelsBtn" text="Fetch models" onAction="#handleFetchModels" styleClass="btn-secondary"/>
+                        </HBox>
+                        <HBox spacing="12" alignment="CENTER_LEFT">
+                            <Label prefWidth="240"/>
+                            <Button fx:id="saveBillScanKeyBtn" text="Save" onAction="#handleSaveBillScanKey"><graphic><FontIcon iconLiteral="mdi2c-content-save-outline"/></graphic></Button>
+                            <Button fx:id="removeBillScanKeyBtn" text="Remove online service" onAction="#handleRemoveBillScanKey" styleClass="btn-secondary"/>
+                        </HBox>
+                        <Label fx:id="billScanHelpLabel" styleClass="text-sm, text-muted" wrapText="true"/>
                         <HBox spacing="12" alignment="CENTER_LEFT">
                             <Label text="Warn when selling a batch expiring within (days)" styleClass="form-label" prefWidth="240" wrapText="true"/>
                             <TextField fx:id="nearExpiryField" styleClass="input-field" prefWidth="80"/>

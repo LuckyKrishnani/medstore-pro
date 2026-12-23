@@ -17,6 +17,14 @@ import java.util.Map;
  */
 public class PurchaseScanService {
 
+    public com.medstore.model.BillDraft.Line addMedicine(long scanId, long supplierId, com.medstore.model.BillDraft.Line line) throws java.sql.SQLException {
+        try {
+            return Remote.<com.medstore.model.BillDraft.Line>call("PurchaseScanService", "addMedicine", new TypeToken<com.medstore.model.BillDraft.Line>(){}.getType(), scanId, supplierId, line);
+        } catch (RemoteError e) {
+            throw e.asSqlException();
+        }
+    }
+
     public com.medstore.model.BillDraft confirm(com.medstore.model.BillDraft d) throws java.sql.SQLException {
         try {
             return Remote.<com.medstore.model.BillDraft>call("PurchaseScanService", "confirm", new TypeToken<com.medstore.model.BillDraft>(){}.getType(), d);
@@ -65,6 +73,22 @@ public class PurchaseScanService {
         }
     }
 
+    public java.util.List<java.lang.String> readerModels(java.lang.String provider, java.lang.String key, java.lang.String baseUrl) {
+        try {
+            return Remote.<java.util.List<java.lang.String>>call("PurchaseScanService", "readerModels", new TypeToken<java.util.List<java.lang.String>>(){}.getType(), provider, key, baseUrl);
+        } catch (RemoteError e) {
+            throw e;
+        }
+    }
+
+    public java.util.Map<java.lang.String, java.lang.String> readerStatus() {
+        try {
+            return Remote.<java.util.Map<java.lang.String, java.lang.String>>call("PurchaseScanService", "readerStatus", new TypeToken<java.util.Map<java.lang.String, java.lang.String>>(){}.getType());
+        } catch (RemoteError e) {
+            throw e;
+        }
+    }
+
     public com.medstore.model.BillDraft refresh(com.medstore.model.BillDraft d) throws java.sql.SQLException {
         try {
             return Remote.<com.medstore.model.BillDraft>call("PurchaseScanService", "refresh", new TypeToken<com.medstore.model.BillDraft>(){}.getType(), d);
@@ -89,9 +113,25 @@ public class PurchaseScanService {
         }
     }
 
+    public java.util.Map<java.lang.String, java.lang.String> saveReader(java.lang.String provider, java.lang.String key, java.lang.String model, java.lang.String baseUrl) throws java.sql.SQLException {
+        try {
+            return Remote.<java.util.Map<java.lang.String, java.lang.String>>call("PurchaseScanService", "saveReader", new TypeToken<java.util.Map<java.lang.String, java.lang.String>>(){}.getType(), provider, key, model, baseUrl);
+        } catch (RemoteError e) {
+            throw e.asSqlException();
+        }
+    }
+
     public com.medstore.model.BillDraft scan(java.util.List<com.medstore.model.ScanUpload> files) throws java.sql.SQLException {
         try {
             return Remote.<com.medstore.model.BillDraft>call("PurchaseScanService", "scan", new TypeToken<com.medstore.model.BillDraft>(){}.getType(), files);
+        } catch (RemoteError e) {
+            throw e.asSqlException();
+        }
+    }
+
+    public java.util.Map<java.lang.String, java.lang.String> switchReaderOff() throws java.sql.SQLException {
+        try {
+            return Remote.<java.util.Map<java.lang.String, java.lang.String>>call("PurchaseScanService", "switchReaderOff", new TypeToken<java.util.Map<java.lang.String, java.lang.String>>(){}.getType());
         } catch (RemoteError e) {
             throw e.asSqlException();
         }

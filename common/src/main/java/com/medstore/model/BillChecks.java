@@ -146,6 +146,10 @@ public final class BillChecks {
                     + BatchRules.formatMonthYear(l.stockBatchExpiry) + ": correct the expiry?");
         }
 
+        if (l.printedGross != null && l.printedGross.signum() > 0
+                && l.gross().subtract(l.printedGross).abs().compareTo(TOLERANCE) > 0 && !l.isConfirmed(Field.QTY) && !l.isConfirmed(Field.TRADE_PRICE)) {
+            yellow(out, n, Field.GROSS, "Qty × price = Rs " + money(l.gross()) + ", the bill says gross Rs " + money(l.printedGross) + ".");
+        }
         if (l.printedNet != null && l.printedNet.signum() > 0
                 && l.net().subtract(l.printedNet).abs().compareTo(TOLERANCE) > 0 && !l.isConfirmed(Field.NET)) {
             yellow(out, n, Field.NET, "Qty × price − discount + tax = Rs " + money(l.net())

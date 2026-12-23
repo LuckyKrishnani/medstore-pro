@@ -13,6 +13,9 @@
             <Label styleClass="page-title" text="Hospital / Clinic Customers"
                   ><graphic><FontIcon iconLiteral="mdi2h-hospital-building"/></graphic></Label>
             <Region HBox.hgrow="ALWAYS"/>
+            <Label fx:id="storeNtnLabel" styleClass="text-sm, bold" minWidth="-Infinity">
+                <tooltip><Tooltip text="Your store's NTN, from Settings → Store information: printed on every hospital invoice"/></tooltip>
+            </Label>
             <TextField fx:id="searchField" promptText="Search name / city / phone…"
                        prefWidth="240" onKeyReleased="#handleSearch"/>
             <Button text="Add Customer" onAction="#handleAdd" styleClass="btn-primary"><graphic><FontIcon iconLiteral="mdi2p-plus"/></graphic></Button>
@@ -29,7 +32,7 @@
                     <TableColumn fx:id="colPhone"   text="Phone"             prefWidth="120"/>
                     <TableColumn styleClass="align-right" fx:id="colBalance" text="Balance (Rs.)"     prefWidth="260"/>
                     <TableColumn styleClass="align-center" fx:id="colCredit"  text="Credit Days"       prefWidth="90" />
-                    <TableColumn fx:id="colNtn"     text="NTN"               prefWidth="110"/>
+                    <TableColumn fx:id="colNtn"     text="Customer NTN"      prefWidth="110"/>
                     <TableColumn styleClass="align-center" fx:id="colActions" text="Actions"           prefWidth="130"/>
                 </columns>
                 <placeholder>

@@ -70,6 +70,18 @@ public class SettingsController {
     @FXML private TextField     maxDiscountField;
     @FXML private TextField     posDiscountField;
     @FXML private Button        savePosDiscountBtn;
+    @FXML private TextField     advanceTaxField;
+    @FXML private Button        saveAdvanceTaxBtn;
+    @FXML private Label         billScanStatusLabel;
+    @FXML private PasswordField billScanKeyField;
+    @FXML private ComboBox<String> billScanProviderBox;
+    @FXML private ComboBox<String> billScanModelBox;
+    @FXML private javafx.scene.layout.HBox billScanBaseUrlRow;
+    @FXML private TextField     billScanBaseUrlField;
+    @FXML private Button        fetchModelsBtn;
+    @FXML private Label         billScanHelpLabel;
+    @FXML private Button        saveBillScanKeyBtn;
+    @FXML private Button        removeBillScanKeyBtn;
     @FXML private TextField     nearExpiryField;
     @FXML private TextField     returnDaysField;
     @FXML private Button        saveNearExpiryBtn;
@@ -160,6 +172,7 @@ public class SettingsController {
                     if (s.get("receipt_footer") != null) receiptFooterArea.setText(s.get("receipt_footer"));
                     maxDiscountField.setText(s.getOrDefault("max_discount_percent", "10"));
                     posDiscountField.setText(s.getOrDefault("pos_default_discount", "0"));
+                    advanceTaxField.setText(s.getOrDefault("purchase_default_advance_tax", "0.5"));
                     nearExpiryField.setText(s.getOrDefault("near_expiry_days", "30"));
                     returnDaysField.setText(s.getOrDefault("return.days", "7"));
                     hospWhtField.setText(s.getOrDefault("hospital_wht_rate", "1"));
@@ -211,6 +224,7 @@ public class SettingsController {
 
         // Local cache (used by receipts when offline-printing headers)
         values.forEach(AppConfig::set);
+        AppConfig.set("store_ntn", gstinField.getText().trim());   // what the hospital invoice prints
         AppConfig.set("store_email", storeEmailField.getText().trim());
         AppConfig.set("archive.cold.path", coldArchivePathField.getText().trim());
 
@@ -237,6 +251,16 @@ public class SettingsController {
         saveDiscountBtn.setDisable(!headOffice);
         posDiscountField.setDisable(!headOffice);
         savePosDiscountBtn.setDisable(!headOffice);
+        advanceTaxField.setDisable(!headOffice);
+        saveAdvanceTaxBtn.setDisable(!headOffice);
+        billScanKeyField.setDisable(!headOffice);
+        billScanProviderBox.setDisable(!headOffice);
+        billScanModelBox.setDisable(!headOffice);
+        billScanBaseUrlField.setDisable(!headOffice);
+        fetchModelsBtn.setDisable(!headOffice);
+        saveBillScanKeyBtn.setDisable(!headOffice);
+        removeBillScanKeyBtn.setDisable(!headOffice);
+        loadBillScanStatus();
         nearExpiryField.setDisable(!headOffice);
         returnDaysField.setDisable(!headOffice);
         saveNearExpiryBtn.setDisable(!headOffice);
@@ -324,6 +348,202 @@ public class SettingsController {
                 Platform.runLater(() -> AlertUtil.error("Default discount", e.getMessage()));
             }
         }, "pos-discount-save").start();
+    }
+
+    @FXML
+    private void handleSaveAdvanceTax() {
+        String v = advanceTaxField.getText().trim();
+        if (v.isEmpty()) v = "0";
+        java.math.BigDecimal p;
+        try {
+            p = new java.math.BigDecimal(v);
+            if (p.signum() < 0 || p.compareTo(java.math.BigDecimal.valueOf(100)) > 0) throw new NumberFormatException();
+        } catch (NumberFormatException e) {
+            AlertUtil.warn("Advance Tax", "Enter a percentage from 0 to 100."); return;
+        }
+        String value = p.stripTrailingZeros().toPlainString();
+        new Thread(() -> {
+            try {
+                settingsDAO.putAll(Map.of("purchase_default_advance_tax", value));
+                Platform.runLater(() -> statusLabel.setText("Default purchase Advance Tax saved: " + value + "%"));
+            } catch (Exception e) {
+                Platform.runLater(() -> AlertUtil.error("Advance Tax", e.getMessage()));
+            }
+        }, "advance-tax-save").start();
+    }
+
+    // ── Bill scan (automatic reading) ──────────────────────────────────────────
+
+    /** Reading services: the value saved on the server, and what the list shows. */
+    private static final Map<String, String> BILL_SCAN_PROVIDERS = new LinkedHashMap<>();
+    static {
+        BILL_SCAN_PROVIDERS.put("gemini", "Google Gemini (free tier — key from aistudio.google.com)");
+        BILL_SCAN_PROVIDERS.put("openai", "OpenAI-compatible (OpenRouter, Groq, OpenAI, Ollama…)");
+        BILL_SCAN_PROVIDERS.put("claude", "Anthropic Claude (paid — key from console.anthropic.com)");
+    }
+    private boolean billScanUiReady;
+
+    private void setupBillScanUi() {
+        if (billScanUiReady) return;
+        billScanUiReady = true;
+        billScanProviderBox.setItems(FXCollections.observableArrayList(BILL_SCAN_PROVIDERS.values()));
+        billScanProviderBox.setValue(BILL_SCAN_PROVIDERS.get("gemini"));
+        billScanProviderBox.valueProperty().addListener((o, a, b) -> {
+            billScanModelBox.getItems().clear();
+            billScanModelBox.getEditor().clear();
+            billScanModelBox.setValue(null);
+            showBillScanProvider();
+        });
+        showBillScanProvider();
+    }
+
+    private String billScanProvider() {
+        for (Map.Entry<String, String> e : BILL_SCAN_PROVIDERS.entrySet()) {
+            if (e.getValue().equals(billScanProviderBox.getValue())) return e.getKey();
+        }
+        return "gemini";
+    }
+
+    /** Base URL only for OpenAI-compatible services; the help text says where the key comes from. */
+    private void showBillScanProvider() {
+        String p = billScanProvider();
+        boolean openai = "openai".equals(p);
+        billScanBaseUrlRow.setVisible(openai);
+        billScanBaseUrlRow.setManaged(openai);
+        billScanModelBox.setPromptText(switch (p) {
+            case "gemini" -> "default: gemini-flash-latest";
+            case "claude" -> "default: claude-opus-5-5";
+            default -> "press Fetch models, pick one that reads images";
+        });
+        billScanHelpLabel.setText(switch (p) {
+            case "gemini" -> "Get a free key: aistudio.google.com → Get API key → Create API key (a Google account, no card). "
+                    + "The free tier has a daily limit; if it runs out, the bills wait and are read again later. Photos and PDFs both work.";
+            case "openai" -> "Any service with the OpenAI chat API, e.g. OpenRouter (https://openrouter.ai/api/v1, has free models), "
+                    + "Groq (https://api.groq.com/openai/v1), OpenAI (https://api.openai.com/v1). The model must read images. "
+                    + "Photos only — send PDF bills as photos.";
+            default -> "Most accurate, charged per bill to the Anthropic account. Photos and PDFs both work.";
+        } + "  The key stays on the server and is never shown again. A person still checks every bill before it is saved.");
+    }
+
+    private void loadBillScanStatus() {
+        setupBillScanUi();
+        new Thread(() -> {
+            Map<String, String> s;
+            try { s = new com.medstore.service.PurchaseScanService().readerStatus(); }
+            catch (Exception e) { s = null; }
+            Map<String, String> status = s;
+            Platform.runLater(() -> showBillScanStatus(status, true));
+        }, "bill-scan-status").start();
+    }
+
+    private void showBillScanStatus(Map<String, String> status, boolean fillForm) {
+        String source = status == null ? null : status.get("source");
+        String provider = status == null ? "gemini" : status.getOrDefault("provider", "gemini");
+        String model = status == null ? "" : status.getOrDefault("model", "");
+        String name = BILL_SCAN_PROVIDERS.getOrDefault(provider, provider).replaceAll(" \\(.*", "");
+        String text;
+        String style;
+        if ("server".equals(source)) {
+            text = "ON — the server's own Claude key is used (set by head office on the server). Bills are read automatically.";
+            style = "fg-success";
+        } else if ("settings".equals(source)) {
+            text = "ON — bills are read automatically by " + name + (model.isBlank() ? "" : " (" + model + ")")
+                    + ". When it cannot be reached, the free offline reader of the PC is used instead.";
+            style = "fg-success";
+        } else if ("off".equals(source)) {
+            text = "ON (free, offline) — each PC reads the bills itself with the text reader built into Windows: no key, no internet, "
+                    + "nothing to pay. Clear printed bills read well; check pen marks and blurred photos. Optional: add an online service "
+                    + "below for handwriting and difficult photos (the free reader is still used whenever it fails).";
+            style = "fg-success";
+        } else {
+            text = "Could not check (no permission or server not reachable).";
+            style = "text-muted";
+        }
+        billScanStatusLabel.setText(text);
+        Styles.set(billScanStatusLabel, "text-sm", "fw-bold", style);
+        removeBillScanKeyBtn.setVisible("settings".equals(source));
+        removeBillScanKeyBtn.setManaged("settings".equals(source));
+        if (fillForm && "settings".equals(source)) {
+            billScanProviderBox.setValue(BILL_SCAN_PROVIDERS.get(provider));
+            billScanBaseUrlField.setText(status.getOrDefault("baseUrl", ""));
+            billScanModelBox.setValue(model.isBlank() ? null : model);
+        }
+    }
+
+    private String billScanModel() {
+        String m = billScanModelBox.getEditor().getText();
+        if (m == null || m.isBlank()) m = billScanModelBox.getValue();
+        return m == null ? "" : m.trim();
+    }
+
+    @FXML
+    private void handleFetchModels() {
+        String provider = billScanProvider();
+        String key = billScanKeyField.getText() == null ? "" : billScanKeyField.getText().trim();
+        String base = billScanBaseUrlField.getText();
+        fetchModelsBtn.setDisable(true);
+        statusLabel.setText("Fetching models…");
+        new Thread(() -> {
+            try {
+                List<String> models = new com.medstore.service.PurchaseScanService().readerModels(provider, key, base);
+                Platform.runLater(() -> {
+                    fetchModelsBtn.setDisable(false);
+                    String keep = billScanModel();
+                    billScanModelBox.setItems(FXCollections.observableArrayList(models));
+                    if (!keep.isEmpty()) billScanModelBox.setValue(keep);
+                    statusLabel.setText("The key works — " + models.size() + " models found. Pick one and press Save.");
+                    if (!models.isEmpty()) billScanModelBox.show();
+                });
+            } catch (Exception e) {
+                Platform.runLater(() -> {
+                    fetchModelsBtn.setDisable(false);
+                    statusLabel.setText("");
+                    AlertUtil.error("Fetch models", e.getMessage());
+                });
+            }
+        }, "bill-scan-models").start();
+    }
+
+    @FXML
+    private void handleSaveBillScanKey() {
+        String provider = billScanProvider();
+        String key = billScanKeyField.getText() == null ? "" : billScanKeyField.getText().trim();
+        String model = billScanModel();
+        String base = billScanBaseUrlField.getText();
+        saveBillScanKeyBtn.setDisable(true);
+        new Thread(() -> {
+            try {
+                Map<String, String> status = new com.medstore.service.PurchaseScanService().saveReader(provider, key, model, base);
+                Platform.runLater(() -> {
+                    billScanKeyField.clear();
+                    saveBillScanKeyBtn.setDisable(false);
+                    showBillScanStatus(status, false);
+                    statusLabel.setText("Bill reading saved — scanned bills will now be read automatically.");
+                });
+            } catch (Exception e) {
+                Platform.runLater(() -> {
+                    saveBillScanKeyBtn.setDisable(false);
+                    AlertUtil.error("Bill scan", e.getMessage());
+                });
+            }
+        }, "bill-scan-key-save").start();
+    }
+
+    @FXML
+    private void handleRemoveBillScanKey() {
+        if (!AlertUtil.confirm("Bill scan", "Stop using the online reading service and remove the saved key?\n\n"
+                + "Bills will then be read by each PC's own free offline reader.")) return;
+        new Thread(() -> {
+            try {
+                Map<String, String> status = new com.medstore.service.PurchaseScanService().switchReaderOff();
+                Platform.runLater(() -> {
+                    showBillScanStatus(status, false);
+                    statusLabel.setText("Online reading removed; bills are read by the free offline reader.");
+                });
+            } catch (Exception e) {
+                Platform.runLater(() -> AlertUtil.error("Bill scan", e.getMessage()));
+            }
+        }, "bill-scan-off").start();
     }
 
     @FXML

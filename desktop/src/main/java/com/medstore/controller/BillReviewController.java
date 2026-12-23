@@ -13,6 +13,7 @@ import com.medstore.model.BillDraft.Field;
 import com.medstore.model.BillDraft.Line;
 import com.medstore.model.Medicine;
 import com.medstore.model.Permission;
+import com.medstore.model.OcrPage;
 import com.medstore.model.ScanUpload;
 import com.medstore.model.Supplier;
 import com.medstore.rpc.Json;
@@ -22,6 +23,7 @@ import com.medstore.util.FxmlLoader;
 import com.medstore.util.SessionManager;
 import com.medstore.util.Styles;
 import com.medstore.util.Toast;
+import com.medstore.util.BillText;
 import javafx.animation.KeyFrame;
 import javafx.animation.PauseTransition;
 import javafx.animation.Timeline;
@@ -53,6 +55,7 @@ import org.slf4j.LoggerFactory;
 import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.nio.file.Files;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -92,6 +95,8 @@ public class BillReviewController {
     @FXML private Button prevPageBtn;
     @FXML private Button nextPageBtn;
     @FXML private Label pageLabel;
+    @FXML private HBox pageTabs;
+    @FXML private Label photoTitle;
     @FXML private Slider zoomSlider;
     @FXML private ScrollPane photoScroll;
     @FXML private StackPane photoStack;
@@ -109,6 +114,11 @@ public class BillReviewController {
     @FXML private ComboBox<Choice> candidateBox;
     @FXML private Button newMedicineBtn;
     @FXML private GridPane newMedicineForm;
+    @FXML private TextField medicineSearchField;
+    @FXML private Button addToInventoryBtn;
+    private com.medstore.util.MedicineSearchBox medicineSearch;
+    /** A medicine is being added to the inventory: the draft is not sent or saved meanwhile. */
+    private boolean adding;
     @FXML private TextField newNameField;
     @FXML private TextField newCompanyField;
     @FXML private TextField newPackField;
@@ -117,6 +127,11 @@ public class BillReviewController {
     @FXML private TextField salePriceField;
     @FXML private Button looksRightBtn;
     @FXML private Label summaryLabel;
+    @FXML private Label sumsLabel;
+    @FXML private Label redPill;
+    @FXML private Label yellowPill;
+    @FXML private Label okPill;
+    @FXML private Label zoomLabel;
     @FXML private ComboBox<String> paymentBox;
     @FXML private TextField paidField;
     @FXML private Button saveBtn;
@@ -128,6 +143,7 @@ public class BillReviewController {
     /** Photos chosen on this PC, by page number (shown while the server reads). */
     private final Map<Integer, File> localFiles = new HashMap<>();
     private int currentPage = 1;
+    private TableColumn<Line, String> discountCol, salesTaxCol, furtherTaxCol, advanceTaxCol;
     private boolean loading;
     private int editVersion;
     private int savedVersion;
@@ -145,35 +161,220 @@ public class BillReviewController {
 
     // ── opening ──────────────────────────────────────────────────────────────
 
-    /** Choose photos / a PDF of a bill, send them for reading, and open the review screen. */
+    /** At most this many pages in one bill, and this many bills sent in one go. */
+    static final int MAX_PAGES = 10, MAX_BILLS = 100;
+
+    /**
+     * Choose bill photos / PDFs, send them for reading and open the first on the review screen.
+     * One file is one bill. Several files: each PDF is its own bill; photos are asked about — the pages
+     * of one bill, or one bill each (a day's bills sent together, then checked one after another).
+     */
     public static void scanNew(Window owner, Runnable onSaved) {
         FileChooser fc = new FileChooser();
-        fc.setTitle("Choose the bill's photos (one per page) or its PDF");
+        fc.setTitle("Choose bill photos or PDFs (one bill, or many bills at once)");
         fc.getExtensionFilters().addAll(
                 new FileChooser.ExtensionFilter("Bill photos or PDF", "*.jpg", "*.jpeg", "*.png", "*.bmp", "*.tif", "*.tiff", "*.pdf"),
                 new FileChooser.ExtensionFilter("All files", "*.*"));
         List<File> files = fc.showOpenMultipleDialog(owner);
         if (files == null || files.isEmpty()) return;
-        if (files.size() > 10) { AlertUtil.warn("Too many pages", "At most 10 pages per bill."); return; }
         files = new ArrayList<>(files);
         files.sort(Comparator.comparing(File::getName, String.CASE_INSENSITIVE_ORDER));
-        long total = files.stream().mapToLong(File::length).sum();
-        if (total > 20L * 1024 * 1024) { AlertUtil.warn("Pages too large", "The pages are larger than 20 MB together. Use smaller photos."); return; }
 
-        List<File> chosen = files;
-        Node anchor = owner.getScene() != null ? owner.getScene().getRoot() : null;
-        if (anchor != null) Toast.info(anchor, "Sending " + chosen.size() + " page(s) to be read…");
-        Thread t = new Thread(() -> {
-            try {
-                List<ScanUpload> up = new ArrayList<>();
-                for (File f : chosen) up.add(new ScanUpload(f.getName(), Base64.getEncoder().encodeToString(Files.readAllBytes(f.toPath()))));
-                BillDraft d = new PurchaseScanService().scan(up);
-                Platform.runLater(() -> open(owner, d, chosen, onSaved));
-            } catch (Exception e) {
-                log.warn("Bill scan upload failed: {}", e.getMessage());
-                Platform.runLater(() -> AlertUtil.error("Bill not sent", message(e)
-                        + "\n\nYou can still enter this bill by hand on the Purchase screen."));
+        List<List<File>> bills = groupIntoBills(files, owner);
+        if (bills == null) return;
+        if (bills.size() > MAX_BILLS) { AlertUtil.warn("Too many bills", "Send at most " + MAX_BILLS + " bills at a time."); return; }
+        for (List<File> bill : bills) {
+            if (bill.size() > MAX_PAGES) { AlertUtil.warn("Too many pages", "At most " + MAX_PAGES + " pages per bill."); return; }
+            if (bill.stream().mapToLong(File::length).sum() > 20L * 1024 * 1024) {
+                AlertUtil.warn("Pages too large", bill.get(0).getName() + ": a bill's pages are larger than 20 MB together. Use smaller photos.");
+                return;
             }
+        }
+        send(owner, bills, onSaved);
+    }
+
+    /** Files → bills. Null when the person cancels the question. */
+    private static List<List<File>> groupIntoBills(List<File> files, Window owner) {
+        List<List<File>> bills = new ArrayList<>();
+        if (files.size() == 1) { bills.add(files); return bills; }
+        List<File> photos = new ArrayList<>();
+        for (File f : files) {
+            if (f.getName().toLowerCase(Locale.ROOT).endsWith(".pdf")) bills.add(List.of(f));
+            else photos.add(f);
+        }
+        if (photos.isEmpty()) return bills;
+        if (photos.size() == 1) { bills.add(photos); return bills; }
+        List<List<File>> arranged = arrangePhotos(photos, owner);
+        if (arranged == null) return null;
+        bills.addAll(arranged);
+        return bills;
+    }
+
+
+    /**
+     * Several photos: the person sees each one small and marks where a bill starts, so 1-page and
+     * 2–4-page bills can be sent together. The order can be fixed with the arrows. Null when cancelled.
+     */
+    private static List<List<File>> arrangePhotos(List<File> photos, Window owner) {
+        List<File> order = new ArrayList<>(photos);
+        Map<File, Boolean> starts = new HashMap<>();
+        for (File p : order) starts.put(p, true);
+
+        Dialog<ButtonType> dlg = new Dialog<>();
+        dlg.initOwner(owner);
+        dlg.setTitle("Arrange the bills");
+        dlg.getDialogPane().getStylesheets().add(BillReviewController.class.getResource("/css/styles.css").toExternalForm());
+        dlg.getDialogPane().getStyleClass().add("scan-arrange");
+        dlg.setHeaderText("A bill of 2, 3 or more pages: untick \"New bill\" on its 2nd, 3rd … photo.\n"
+                + "Point at a photo to see it large.");
+        ButtonType send = new ButtonType("Send", ButtonBar.ButtonData.OK_DONE);
+        dlg.getDialogPane().getButtonTypes().addAll(send, ButtonType.CANCEL);
+
+        VBox list = new VBox(4);
+        Label count = new Label();
+        count.getStyleClass().add("scan-summary");
+        Map<File, Image> thumbs = new HashMap<>();
+        Runnable[] redraw = new Runnable[1];
+        redraw[0] = () -> {
+            list.getChildren().clear();
+            int bill = 0, page = 0;
+            for (int i = 0; i < order.size(); i++) {
+                File f = order.get(i);
+                boolean first = i == 0 || starts.get(f);
+                if (first) { bill++; page = 1; } else page++;
+                int idx = i;
+                ImageView iv = new ImageView(thumbs.computeIfAbsent(f, x -> new Image(x.toURI().toString(), 72, 72, true, true, true)));
+                iv.setFitWidth(72);
+                iv.setFitHeight(72);
+                iv.setPreserveRatio(true);
+                StackPane thumb = new StackPane(iv);
+                thumb.setMinSize(76, 76);
+                thumb.getStyleClass().add("scan-thumb");
+                Tooltip large = new Tooltip();
+                large.setShowDelay(javafx.util.Duration.millis(250));
+                large.setShowDuration(javafx.util.Duration.seconds(30));
+                large.setOnShowing(e -> {
+                    if (large.getGraphic() == null) large.setGraphic(new ImageView(new Image(f.toURI().toString(), 520, 520, true, true, true)));
+                });
+                Tooltip.install(thumb, large);
+
+                Label where = new Label("Bill " + bill + " · page " + page);
+                where.getStyleClass().add(first ? "scan-arrange-first" : "scan-arrange-next");
+                Label name = new Label(f.getName());
+                name.getStyleClass().add("scan-subtitle");
+                VBox text = new VBox(2, where, name);
+                HBox.setHgrow(text, Priority.ALWAYS);
+
+                CheckBox nb = new CheckBox("New bill");
+                nb.setSelected(first);
+                nb.setDisable(i == 0);
+                nb.setOnAction(e -> { starts.put(f, nb.isSelected()); redraw[0].run(); });
+
+                Button up = new Button("↑");
+                up.setDisable(i == 0);
+                up.setOnAction(e -> { swapPhotos(order, starts, idx, idx - 1); redraw[0].run(); });
+                Button down = new Button("↓");
+                down.setDisable(i == order.size() - 1);
+                down.setOnAction(e -> { swapPhotos(order, starts, idx, idx + 1); redraw[0].run(); });
+                up.getStyleClass().addAll("btn-secondary", "scan-icon-btn");
+                down.getStyleClass().addAll("btn-secondary", "scan-icon-btn");
+                up.setTooltip(new Tooltip("Move up"));
+                down.setTooltip(new Tooltip("Move down"));
+
+                HBox row = new HBox(10, thumb, text, nb, up, down);
+                row.setAlignment(Pos.CENTER_LEFT);
+                row.getStyleClass().add(first ? "scan-arrange-row-first" : "scan-arrange-row");
+                list.getChildren().add(row);
+            }
+            count.setText("= " + bill + (bill == 1 ? " bill" : " bills") + " from " + order.size() + " photos");
+            Button ok = (Button) dlg.getDialogPane().lookupButton(send);
+            if (ok != null) ok.setText(bill == 1 ? "Send 1 bill" : "Send " + bill + " bills");
+        };
+
+        Button allSeparate = new Button("Each photo is a separate bill");
+        allSeparate.setOnAction(e -> { for (File p : order) starts.put(p, true); redraw[0].run(); });
+        Button allOne = new Button("All photos are one bill");
+        allOne.setOnAction(e -> { for (File p : order) starts.put(p, false); redraw[0].run(); });
+        allSeparate.getStyleClass().add("btn-secondary");
+        allOne.getStyleClass().add("btn-secondary");
+        Region gap = new Region();
+        HBox.setHgrow(gap, Priority.ALWAYS);
+        HBox quick = new HBox(8, allSeparate, allOne, gap, count);
+        quick.setAlignment(Pos.CENTER_LEFT);
+
+        ScrollPane sp = new ScrollPane(list);
+        sp.setFitToWidth(true);
+        sp.setPrefSize(640, 400);
+        VBox content = new VBox(10, quick, sp);
+        dlg.getDialogPane().setContent(content);
+        redraw[0].run();
+        dlg.getDialogPane().lookupButton(send).getStyleClass().add("btn-primary");
+        dlg.getDialogPane().lookupButton(ButtonType.CANCEL).getStyleClass().add("btn-secondary");
+
+        Optional<ButtonType> r = dlg.showAndWait();
+        if (r.isEmpty() || r.get() != send) return null;
+        return splitBills(order, starts);
+    }
+
+    /** Two photos change places; where a bill starts stays where it was in the list. */
+    static void swapPhotos(List<File> order, Map<File, Boolean> starts, int i, int j) {
+        File a = order.get(i), b = order.get(j);
+        boolean startsA = starts.get(a), startsB = starts.get(b);
+        Collections.swap(order, i, j);
+        starts.put(b, startsA);
+        starts.put(a, startsB);
+    }
+
+    /** Photos in order → bills: a photo marked as a start (and always the first) opens a new bill. */
+    static List<List<File>> splitBills(List<File> order, Map<File, Boolean> starts) {
+        List<List<File>> bills = new ArrayList<>();
+        for (File f : order) {
+            if (bills.isEmpty() || starts.get(f)) bills.add(new ArrayList<>());
+            bills.get(bills.size() - 1).add(f);
+        }
+        return bills;
+    }
+    /** Uploads the bills one after another; the first opens as soon as it is in, the rest wait in the list. */
+    private static void send(Window owner, List<List<File>> bills, Runnable onSaved) {
+        Node anchor = owner.getScene() != null ? owner.getScene().getRoot() : null;
+        if (anchor != null) Toast.info(anchor, bills.size() == 1 ? "Sending the bill to be read…"
+                : "Sending " + bills.size() + " bills to be read…");
+        Thread t = new Thread(() -> {
+            int sent = 0;
+            List<String> failed = new ArrayList<>();
+            for (List<File> bill : bills) {
+                try {
+                    List<ScanUpload> up = new ArrayList<>();
+                    for (File f : bill) {
+                        ScanUpload u = new ScanUpload(f.getName(), Base64.getEncoder().encodeToString(Files.readAllBytes(f.toPath())));
+                        // read on this PC (free, offline); the server builds the lines from it
+                        List<OcrPage> words = BillText.read(f);
+                        if (!words.isEmpty()) u.ocr = words;
+                        up.add(u);
+                    }
+                    BillDraft d = new PurchaseScanService().scan(up);
+                    sent++;
+                    if (sent == 1) Platform.runLater(() -> open(owner, d, bill, onSaved));
+                    else if (anchor != null) {
+                        int n = sent;
+                        Platform.runLater(() -> Toast.info(anchor, "Sent " + n + " of " + bills.size() + " bills"));
+                    }
+                } catch (Exception e) {
+                    log.warn("Bill scan upload failed ({}): {}", bill.get(0).getName(), e.getMessage());
+                    failed.add(bill.get(0).getName() + " — " + message(e));
+                }
+            }
+            int ok = sent;
+            Platform.runLater(() -> {
+                if (!failed.isEmpty()) {
+                    AlertUtil.error(ok == 0 ? "Bill not sent" : failed.size() + " bill(s) not sent",
+                            String.join("\n", failed.subList(0, Math.min(10, failed.size())))
+                            + "\n\nSend them again, or enter them by hand on the Purchase screen.");
+                } else if (ok > 1 && anchor != null) {
+                    Toast.success(anchor, "All " + ok + " bills sent. Each one opens after you save the one before "
+                            + "(also under Scan bill → Unfinished scanned bills).");
+                }
+            });
         }, "bill-scan-upload");
         t.setDaemon(true);
         t.start();
@@ -211,7 +412,34 @@ public class BillReviewController {
         t.start();
     }
 
+    /** A bill waiting for the review screen being opened in the main window to pick it up. */
+    private record Pending(BillDraft draft, List<File> local, Runnable onSaved) {}
+    private static Pending pending;
+
+    /**
+     * Opens a scanned bill. Once it is read its lines go straight onto the Purchase screen, where they are
+     * checked, changed and saved like any purchase; while it is being read, or to type it in beside the
+     * photo, the bill's own screen opens.
+     */
     static void open(Window owner, BillDraft d, List<File> local, Runnable onSaved) {
+        if (readyForPurchase(d) && owner != null && owner.getScene() != null
+                && PurchaseController.startScan(com.medstore.util.Shell.of(owner.getScene().getRoot()), d)) return;
+        openReview(owner, d, local, onSaved);
+    }
+
+    private static boolean readyForPurchase(BillDraft d) {
+        return BillDraft.STATUS_DRAFT.equals(d.status) && !d.lines.isEmpty();
+    }
+
+    /** Opens the bill beside its photo: in the main window (as every screen), or a window of its own when there is none. */
+    static void openReview(Window owner, BillDraft d, List<File> local, Runnable onSaved) {
+        com.medstore.util.Shell shell = owner != null && owner.getScene() != null
+                ? com.medstore.util.Shell.of(owner.getScene().getRoot()) : null;
+        if (shell != null) {
+            pending = new Pending(d, local, onSaved);
+            if (shell.openFresh("bill_review.fxml", "Scanned bill #" + d.scanId) == null) pending = null;
+            return;
+        }
         try {
             FXMLLoader loader = FxmlLoader.load("/fxml/bill_review.fxml");
             Parent rootNode = loader.load();
@@ -261,6 +489,8 @@ public class BillReviewController {
         paidField.textProperty().addListener((o, a, b) -> { if (!loading) { draft.amountPaid = parse(b); changed(); } });
         salePriceField.setOnAction(e -> commitSalePrice());
         salePriceField.focusedProperty().addListener((o, a, f) -> { if (!f) commitSalePrice(); });
+        setupMedicineSearch();
+        addingDone();
         candidateBox.setOnAction(e -> {
             Line l = selected();
             Choice c = candidateBox.getValue();
@@ -268,7 +498,11 @@ public class BillReviewController {
             pickMedicine(l, c.id, c.name, c.detail);
         });
 
-        zoomSlider.valueProperty().addListener((o, a, b) -> layoutPhoto());
+        zoomSlider.valueProperty().addListener((o, a, b) -> {
+            zoomLabel.setText(Math.round(b.doubleValue() * 100) + "%");
+            layoutPhoto();
+        });
+        zoomLabel.setText(Math.round(zoomSlider.getValue() * 100) + "%");
         photoScroll.addEventFilter(javafx.scene.input.ScrollEvent.SCROLL, e -> {
             if (!e.isControlDown()) return;
             zoomSlider.setValue(zoomSlider.getValue() * (e.getDeltaY() > 0 ? 1.1 : 0.9));
@@ -286,7 +520,7 @@ public class BillReviewController {
         root.setCenter(stack);
         readingLabel = new Label("Reading the bill…");
         readingLabel.getStyleClass().add("text-lg");
-        readingDetail = new Label("This takes about a minute. You can close this window: the bill waits under\n"
+        readingDetail = new Label("This takes about a minute. You can go to another screen: the bill waits under\n"
                 + "Purchase → Scan bill → Unfinished scanned bills.");
         readingDetail.setWrapText(true);
         readingDetail.setMaxWidth(520);
@@ -318,6 +552,19 @@ public class BillReviewController {
         }, "bill-review-suppliers");
         t.setDaemon(true);
         t.start();
+
+        // Opened in the main window: pick up the bill, Ctrl+S saves, and leaving the screen keeps the corrections
+        Pending p = pending;
+        pending = null;
+        if (p != null) {
+            onSaved = p.onSaved() != null ? p.onSaved() : () -> { };
+            for (int i = 0; i < p.local().size(); i++) localFiles.put(i + 1, p.local().get(i));
+            com.medstore.util.Shell.onKeys(root, false, e -> {
+                if (e.isShortcutDown() && e.getCode() == KeyCode.S) { handleSave(); e.consume(); }
+            });
+            root.sceneProperty().addListener((o, was, now) -> { if (was != null && now == null) beforeClose(); });
+            Platform.runLater(() -> start(p.draft()));
+        }
     }
 
     private void start(BillDraft d) {
@@ -356,7 +603,7 @@ public class BillReviewController {
         } else {
             long secs = (System.currentTimeMillis() - readingStarted) / 1000;
             readingLabel.setText(String.format("Reading the bill… %d:%02d", secs / 60, secs % 60));
-            readingDetail.setText("This takes about a minute. You can close this window: the bill waits under\n"
+            readingDetail.setText("This takes about a minute. You can go to another screen: the bill waits under\n"
                     + "Purchase → Scan bill → Unfinished scanned bills.");
         }
     }
@@ -414,9 +661,11 @@ public class BillReviewController {
                         AlertUtil.error("The bill could not be read", (d.readerNotes != null ? d.readerNotes : "Reading failed.")
                                 + "\n\nEnter this bill by hand on the Purchase screen.");
                         background(() -> service.deleteDraft(id));
-                        stage().close();
+                        leave();
                         return;
                     }
+                    draft = d;
+                    if (readyForPurchase(d) && toPurchase()) return;
                     setDraft(d);
                 });
             } catch (Exception e) {
@@ -451,6 +700,10 @@ public class BillReviewController {
             boolean notes = d.readerNotes != null && !d.readerNotes.isBlank();
             readerNotesLabel.setText(notes ? (d.manual ? "Enter by hand: " : "Reader's note: ") + d.readerNotes
                     + (d.manual && d.lines.isEmpty() ? "  Start with the distributor, invoice no. and the bill's net total, then \"Add line\" for each item." : "") : "");
+            Tooltip whole = new Tooltip(readerNotesLabel.getText());
+            whole.setWrapText(true);
+            whole.setMaxWidth(420);
+            readerNotesLabel.setTooltip(notes ? whole : null);
             readerNotesLabel.setVisible(notes);
             readerNotesLabel.setManaged(notes);
             linesTable.setItems(FXCollections.observableArrayList(d.lines));
@@ -487,18 +740,18 @@ public class BillReviewController {
     // ── the table ────────────────────────────────────────────────────────────
 
     private void buildTable() {
-        linesTable.getColumns().add(column("#", 40, l -> String.valueOf(l.no), null, null));
-        TableColumn<Line, String> med = column("Medicine", 230, this::medicineText, Field.MEDICINE, null);
+        linesTable.getColumns().add(column("#", 30, l -> String.valueOf(l.no), null, null));
+        TableColumn<Line, String> med = column("Medicine", 190, this::medicineText, Field.MEDICINE, null);
         linesTable.getColumns().add(med);
-        TableColumn<Line, String> bill = column("On bill", 200,
+        TableColumn<Line, String> bill = column("On bill", 150,
                 l -> nz(l.nameOnBill, "") + (l.pack != null ? "  [" + l.pack + "]" : ""), Field.NAME, null);
         linesTable.getColumns().add(bill);
-        linesTable.getColumns().add(column("Batch", 90, l -> nz(l.batch, ""), Field.BATCH, (l, v) -> {
+        linesTable.getColumns().add(column("Batch", 72, l -> nz(l.batch, ""), Field.BATCH, (l, v) -> {
             l.batch = BatchRules.normaliseBatchNo(v);
             l.correctExpiry = false;
             return true;
         }));
-        linesTable.getColumns().add(column("Expiry", 80, l -> l.expiry == null ? "" : BatchRules.formatMonthYear(l.expiry), Field.EXPIRY, (l, v) -> {
+        linesTable.getColumns().add(column("Expiry", 72, l -> l.expiry == null ? "" : BatchRules.formatMonthYear(l.expiry), Field.EXPIRY, (l, v) -> {
             if (v.isBlank()) { l.expiry = null; return true; }
             LocalDate d = BatchRules.parseMonthYear(v);
             if (d == null) { Toast.error(linesTable, "Write the expiry as MM/YYYY, e.g. 05/2027"); return false; }
@@ -506,17 +759,30 @@ public class BillReviewController {
             l.correctExpiry = false;
             return true;
         }));
-        linesTable.getColumns().add(number("Qty", 60, l -> l.qty, Field.QTY, (l, v) -> l.qty = v));
-        linesTable.getColumns().add(number("Bonus", 60, l -> l.bonus, Field.BONUS, (l, v) -> l.bonus = v));
-        linesTable.getColumns().add(number("Rate", 80, l -> l.tradePrice, Field.TRADE_PRICE, (l, v) -> l.tradePrice = v));
-        linesTable.getColumns().add(number("Disc %", 60, l -> l.discountPct, Field.DISCOUNT, (l, v) -> l.discountPct = v));
-        linesTable.getColumns().add(number("Tax %", 60, l -> l.taxPct, Field.TAX, (l, v) -> l.taxPct = v));
-        linesTable.getColumns().add(number("MRP", 80, l -> l.mrp, Field.MRP, (l, v) -> {
+        linesTable.getColumns().add(number("Qty", 48, l -> l.qty, Field.QTY, (l, v) -> l.qty = v));
+        linesTable.getColumns().add(number("Bonus", 50, l -> l.bonus, Field.BONUS, (l, v) -> l.bonus = v));
+        linesTable.getColumns().add(number("Rate", 66, l -> l.tradePrice, Field.TRADE_PRICE, (l, v) -> l.tradePrice = v));
+        // Gross − Discount + taxes = Net, worked out again on every change: compare with the printed bill
+        TableColumn<Line, String> gross = column("Gross", 76, l -> BillChecks.money(l.gross()), Field.GROSS, null);
+        gross.getStyleClass().add("col-amount");
+        linesTable.getColumns().add(gross);
+        discountCol = amount("Disc", 72, Field.DISCOUNT, Line::discount, l -> l.discountPct, l -> l.discountAmt,
+                (l, v) -> l.discountPct = v, (l, v) -> l.discountAmt = v, Line::gross);
+        salesTaxCol = amount("S.Tax", 54, Field.TAX, Line::salesTax, l -> l.taxPct, l -> l.salesTaxAmt,
+                (l, v) -> l.taxPct = v, (l, v) -> l.salesTaxAmt = v, BillReviewController::afterDiscount);
+        furtherTaxCol = amount("F.Tax", 52, null, l -> l.furtherTaxAmt, l -> null, l -> l.furtherTaxAmt,
+                null, (l, v) -> l.furtherTaxAmt = v, BillReviewController::afterDiscount);
+        advanceTaxCol = amount("Adv.Tax", 54, null, l -> l.advanceTaxAmt, l -> null, l -> l.advanceTaxAmt,
+                null, (l, v) -> l.advanceTaxAmt = v, l -> afterDiscount(l).add(l.salesTax()).add(nz(l.furtherTaxAmt)));
+        linesTable.getColumns().addAll(List.of(discountCol, salesTaxCol, furtherTaxCol, advanceTaxCol));
+        linesTable.getColumns().add(number("MRP", 58, l -> l.mrp, Field.MRP, (l, v) -> {
             boolean sameAsSale = l.salePrice == null || l.mrp == null || l.salePrice.compareTo(l.mrp) == 0;
             l.mrp = v;
             if (sameAsSale) l.salePrice = v;
         }));
-        linesTable.getColumns().add(column("Net", 90, l -> BillChecks.money(l.net()), Field.NET, null));
+        TableColumn<Line, String> net = column("Net", 80, l -> BillChecks.money(l.net()), Field.NET, null);
+        net.getStyleClass().add("col-amount");
+        linesTable.getColumns().add(net);
 
         linesTable.setRowFactory(tv -> new TableRow<>() {
             @Override protected void updateItem(Line l, boolean empty) {
@@ -530,7 +796,48 @@ public class BillReviewController {
         linesTable.setOnKeyPressed(e -> {
             if (e.getCode() == KeyCode.ENTER && linesTable.getEditingCell() == null) { nextFlagged(); e.consume(); }
         });
-        linesTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        linesTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
+    }
+
+    private static BigDecimal afterDiscount(Line l) { return l.gross().subtract(l.discount()); }
+
+    private static BigDecimal nz(BigDecimal v) { return v == null ? BigDecimal.ZERO : v; }
+
+    /**
+     * A discount or tax. Shown in rupees when this bill prints rupees, else in %; typed the same way, or with
+     * a "%" or "Rs" to say which. {@code setPct} null: kept in rupees only.
+     */
+    private TableColumn<Line, String> amount(String title, double w, String field, Function<Line, BigDecimal> rupees,
+                                            Function<Line, BigDecimal> pct, Function<Line, BigDecimal> amt,
+                                            NumberSetter setPct, NumberSetter setAmt, Function<Line, BigDecimal> of) {
+        Function<Line, Boolean> asRupees = l -> setPct == null || amt.apply(l) != null
+                || draft != null && draft.lines.stream().anyMatch(x -> amt.apply(x) != null);
+        TableColumn<Line, String> c = column(title, w, l -> plain(asRupees.apply(l) ? rupees.apply(l) : pct.apply(l)), field, (l, v) -> {
+            String t = v.replaceAll("(?i)rs\\.?|%|\\s", "");
+            boolean percent = v.contains("%") || !v.toLowerCase(Locale.ROOT).contains("rs") && !asRupees.apply(l);
+            BigDecimal n = parse(t);
+            if (!t.isBlank() && n == null) { Toast.error(linesTable, title + ": enter an amount, or a percent like 5%"); return false; }
+            if (n != null && (n.signum() < 0 || percent && n.compareTo(BigDecimal.valueOf(100)) > 0)) {
+                Toast.error(linesTable, title + ": 0 to 100 %"); return false;
+            }
+            if (percent && setPct != null) { setPct.set(l, n); setAmt.set(l, null); }
+            else if (percent) setAmt.set(l, n == null ? null : of.apply(l).multiply(n).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP));
+            else { setAmt.set(l, n); if (setPct != null) setPct.set(l, null); }
+            return true;
+        });
+        c.getStyleClass().add("col-amount");
+        return c;
+    }
+
+    /** Headings say Rs or %, and a tax no line of the bill has takes no room. */
+    private void refreshTaxColumns() {
+        boolean disc = draft.lines.stream().anyMatch(l -> l.discountAmt != null), tax = draft.lines.stream().anyMatch(l -> l.salesTaxAmt != null);
+        discountCol.setText(disc ? "Disc Rs" : "Disc %");
+        salesTaxCol.setText(tax ? "S.Tax Rs" : "S.Tax %");
+        boolean others = draft.lines.stream().anyMatch(l -> nz(l.furtherTaxAmt).add(nz(l.advanceTaxAmt)).signum() != 0);
+        salesTaxCol.setVisible(!others || draft.lines.stream().anyMatch(l -> l.salesTax().signum() != 0));
+        furtherTaxCol.setVisible(draft.lines.stream().anyMatch(l -> nz(l.furtherTaxAmt).signum() != 0));
+        advanceTaxCol.setVisible(draft.lines.stream().anyMatch(l -> nz(l.advanceTaxAmt).signum() != 0));
     }
 
     private interface NumberSetter { void set(Line l, BigDecimal v); }
@@ -551,6 +858,7 @@ public class BillReviewController {
                                             BiPredicate<Line, String> set) {
         TableColumn<Line, String> c = new TableColumn<>(title);
         c.setPrefWidth(w);
+        c.setMinWidth(w > 100 ? 90 : Math.round(w * 0.92));   // fits a laptop screen: the names give way most
         c.setSortable(false);
         c.setCellValueFactory(cd -> new ReadOnlyStringWrapper(get.apply(cd.getValue())));
         c.setCellFactory(col -> new CheckCell(field, set));
@@ -617,6 +925,8 @@ public class BillReviewController {
             Styles.set(this, when(w == Level.RED ? "scan-cell-red" : w == Level.YELLOW ? "scan-cell-yellow" : ok ? "scan-cell-ok" : null));
             String tip = l == null || field == null ? null : issues.stream()
                     .filter(i -> i.line == l.no && field.equals(i.field)).map(i -> i.text).reduce((a, b) -> a + "\n" + b).orElse(null);
+            // a name can be longer than its column: the whole of it on hover
+            if (tip == null && (Field.MEDICINE.equals(field) || Field.NAME.equals(field)) && item != null && !item.isBlank()) tip = item;
             setTooltip(tip == null ? null : new Tooltip(tip));
         }
     }
@@ -642,6 +952,7 @@ public class BillReviewController {
     private void recheck() {
         if (draft == null) return;
         issues = BillChecks.check(draft, LocalDate.now());
+        refreshTaxColumns();
         linesTable.refresh();
 
         BigDecimal adj = BillChecks.adjustment(draft);
@@ -649,10 +960,13 @@ public class BillReviewController {
                 + (adj.signum() != 0 ? (adj.signum() > 0 ? " + invoice tax/charges Rs " : " − invoice discount Rs ") + BillChecks.money(adj.abs()) : "");
         boolean match = BillChecks.totalsMatch(draft);
         if (draft.billNet == null) {
-            totalsLabel.setText(lines + " · bill total not entered");
+            totalsLabel.setText("Lines Rs " + BillChecks.money(BillChecks.linesTotal(draft).add(adj)) + " · enter the bill net");
+            totalsLabel.setTooltip(new Tooltip(lines + " · bill total not entered"));
         } else {
-            totalsLabel.setText(lines + " · Bill Rs " + BillChecks.money(draft.billNet) + " · "
-                    + (match ? "matches" : "difference Rs " + BillChecks.money(BillChecks.difference(draft).abs())));
+            String diff = BillChecks.money(BillChecks.difference(draft).abs());
+            totalsLabel.setText(match ? "✔ Lines match the bill" : "✖ Rs " + diff + " difference");
+            totalsLabel.setTooltip(new Tooltip(lines + " · Bill Rs " + BillChecks.money(draft.billNet) + " · "
+                    + (match ? "matches" : "difference Rs " + diff)));
         }
         Styles.set(totalsLabel, match ? "scan-totals-ok" : "scan-totals-bad");
         boolean needNote = draft.billNet != null && !match;
@@ -662,10 +976,11 @@ public class BillReviewController {
         StringBuilder head = new StringBuilder();
         for (Issue i : issues) {
             if (i.line == 0 && i.level == Level.RED && !(Field.TOTALS.equals(i.field))) {
-                head.append(head.length() > 0 ? "\n" : "").append("• ").append(i.text);
+                head.append(head.length() > 0 ? "  ·  " : "").append(i.text);
             }
         }
         headerIssuesLabel.setText(head.toString());
+        headerIssuesLabel.setTooltip(head.length() == 0 ? null : new Tooltip(head.toString().replace("  ·  ", "\n")));
         headerIssuesLabel.setVisible(head.length() > 0);
         headerIssuesLabel.setManaged(head.length() > 0);
         Styles.set(invoiceField, when(BillChecks.worst(issues, 0, Field.INVOICE_NO) == Level.RED ? "bd-danger" : null));
@@ -673,14 +988,37 @@ public class BillReviewController {
         long red = issues.stream().filter(i -> i.level == Level.RED).count();
         long yellow = issues.stream().filter(i -> i.level == Level.YELLOW).count();
         long okLines = draft.lines.stream().filter(l -> BillChecks.worst(issues, l.no) == null).count();
-        linesLabel.setText(draft.lines.size() + " lines · " + okLines + " sure");
+        linesLabel.setText(draft.lines.size() + (draft.lines.size() == 1 ? " line" : " lines"));
+        pill(redPill, red, " to fix");
+        pill(yellowPill, yellow, " to look at");
+        pill(okPill, okLines, " sure");
         boolean canSave = BillChecks.canSave(draft, issues) && !saving;
-        summaryLabel.setText(red == 0 && yellow == 0 ? "All checks passed"
-                : red + " to fix · " + yellow + " to look at" + (canSave ? " (can be saved)" : ""));
+        String total = "Rs " + BillChecks.money(BillChecks.linesTotal(draft).add(BillChecks.adjustment(draft)));
+        summaryLabel.setText(canSave
+                ? (red == 0 && yellow == 0 ? "✔ All checks passed" : "✔ Ready to save") + "  ·  " + draft.lines.size() + " lines  ·  " + total
+                : "✖ Fix the red items to save  ·  " + red + " left");
+        BigDecimal gross = BigDecimal.ZERO, disc = BigDecimal.ZERO, tax = BigDecimal.ZERO;
+        for (Line l : draft.lines) { gross = gross.add(l.gross()); disc = disc.add(l.discount()); tax = tax.add(l.taxes()); }
+        sumsLabel.setText("Gross " + BillChecks.money(gross) + "  −  Disc " + BillChecks.money(disc) + "  +  Tax "
+                + BillChecks.money(tax.add(BillChecks.adjustment(draft))) + "  =  " + total);
         Styles.set(summaryLabel, red > 0 && !canSave ? "fg-danger" : "fg-success");
         saveBtn.setDisable(!canSave);
+        refreshPageTabs();
         showDetail(selected());
     }
+
+    /** A count in the title row; faded when there is nothing of that kind. */
+    private static void pill(Label p, long n, String what) {
+        p.setText(n + what);
+        if (n == 0) { if (!p.getStyleClass().contains("pill-zero")) p.getStyleClass().add("pill-zero"); }
+        else p.getStyleClass().remove("pill-zero");
+    }
+
+    @FXML private void handleNextToCheck() { linesTable.requestFocus(); nextFlagged(); }
+
+    @FXML private void handleZoomIn()  { zoomSlider.setValue(Math.min(zoomSlider.getMax(), zoomSlider.getValue() * 1.2)); }
+
+    @FXML private void handleZoomOut() { zoomSlider.setValue(Math.max(zoomSlider.getMin(), zoomSlider.getValue() / 1.2)); }
 
     private void nextFlagged() {
         if (draft == null || draft.lines.isEmpty()) return;
@@ -704,14 +1042,14 @@ public class BillReviewController {
     }
 
     private TableColumn<Line, ?> columnFor(String field) {
+        if (Field.DISCOUNT.equals(field)) return discountCol;
+        if (Field.TAX.equals(field)) return salesTaxCol;
         String title = switch (field) {
             case Field.BATCH -> "Batch";
             case Field.EXPIRY -> "Expiry";
             case Field.QTY -> "Qty";
             case Field.BONUS -> "Bonus";
             case Field.TRADE_PRICE -> "Rate";
-            case Field.DISCOUNT -> "Disc %";
-            case Field.TAX -> "Tax %";
             case Field.MRP -> "MRP";
             default -> null;
         };
@@ -788,11 +1126,21 @@ public class BillReviewController {
         changed();
     }
 
-    @FXML private void handleSearchMedicine() {
-        Line l = selected();
-        if (l == null) return;
-        MedicinePicker.pick(stage(), nz(l.nameOnBill, "").split("\\s+")[0]).ifPresent(m ->
-                pickMedicine(l, m.getId(), m.getName(), nz(m.getManufacturer(), "")));
+    /** Type-to-find over every medicine of the branch, right on the line: for names the scan misread. */
+    private void setupMedicineSearch() {
+        medicineSearch = com.medstore.util.MedicineSearchBox.attach(medicineSearchField, q -> {
+            try { return new MedicineDAO().search(q); } catch (Exception e) { throw new RuntimeException(e); }
+        }, m -> {
+            Line l = selected();
+            medicineSearch.clear();
+            if (l == null) return;
+            pickMedicine(l, m.getId(), m.getName(), nz(m.getManufacturer(), ""));
+            Toast.info(linesTable, "Line " + l.no + ": " + m.getName());
+        }).text(m -> com.medstore.util.MedicineSearchBox.defaultText(m)
+                + (m.getPackSize() > 1 ? "   ·   pack " + m.getPackSize() : ""))
+          .onResults(n -> {
+            if (n == 0) Toast.info(medicineSearchField, "No medicine found: try fewer letters, or press New to add it");
+        });
     }
 
     @FXML private void handleNewMedicine() {
@@ -808,20 +1156,70 @@ public class BillReviewController {
         newNameField.requestFocus();
     }
 
+    /** Added only when the bill is saved. */
     @FXML private void handleConfirmNewMedicine() {
         Line l = selected();
-        if (l == null) return;
+        if (l != null && readNewMedicine(l)) changed();
+    }
+
+    /** Puts the medicine in the inventory now, and on every line of this bill that prints the same name. */
+    @FXML private void handleAddToInventory() {
+        Line l = selected();
+        if (l == null || adding || draft == null || !readNewMedicine(l)) return;
+        changed();                       // an answer already on its way must not replace the draft
+        adding = true;
+        addToInventoryBtn.setDisable(true);
+        BillDraft of = draft;
+        Line copy = GSON.fromJson(GSON.toJson(l), Line.class);
+        Thread t = new Thread(() -> {
+            try {
+                Line added = service.addMedicine(of.scanId, of.supplierId, copy);
+                Platform.runLater(() -> {
+                    addingDone();
+                    if (draft != of) return;
+                    int others = 0;
+                    for (Line x : draft.lines) {
+                        if (x != l && !(x.medicineId <= 0 && l.nameOnBill != null && l.nameOnBill.equalsIgnoreCase(x.nameOnBill))) continue;
+                        x.packSize = added.packSize;
+                        x.stripsPerPack = added.stripsPerPack;
+                        pickMedicine(x, added.medicineId, added.medicineName, added.medicineCompany);
+                        if (x != l) others++;
+                    }
+                    Toast.success(linesTable, added.medicineName + " added to the inventory"
+                            + (others > 0 ? " (also set on " + others + " more line" + (others > 1 ? "s)" : ")") : ""));
+                });
+            } catch (Exception e) {
+                Platform.runLater(() -> {
+                    addingDone();
+                    if (draft != of) return;
+                    l.confirmed.remove(Field.NEW_MEDICINE);
+                    changed();
+                    AlertUtil.error("Not added to the inventory", message(e));
+                });
+            }
+        }, "bill-review-add-medicine");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    private void addingDone() {
+        adding = false;
+        addToInventoryBtn.setDisable(!SessionManager.can(Permission.INVENTORY_EDIT));
+    }
+
+    /** The new-medicine form onto the line; false (with a message) when something is missing. */
+    private boolean readNewMedicine(Line l) {
         int pack, strips;
         try {
             pack = Integer.parseInt(newPackField.getText().trim());
             strips = Integer.parseInt(newStripsField.getText().trim());
         } catch (NumberFormatException e) {
             Toast.error(newPackField, "Units per pack and strips per pack must be whole numbers");
-            return;
+            return false;
         }
         if (newNameField.getText().isBlank() || pack <= 0 || strips <= 0) {
             Toast.error(newNameField, "Fill the name, units per pack and strips per pack");
-            return;
+            return false;
         }
         l.newName = newNameField.getText().trim().toUpperCase();
         l.newCompany = newCompanyField.getText().trim();
@@ -830,7 +1228,7 @@ public class BillReviewController {
         l.medicineId = 0;
         l.match = BillDraft.NEW;
         l.confirm(Field.NEW_MEDICINE);
-        changed();
+        return true;
     }
 
     @FXML private void handleCorrectExpiry() {
@@ -882,7 +1280,7 @@ public class BillReviewController {
         linesTable.getItems().add(l);
         linesTable.getSelectionModel().select(l);
         changed();
-        handleSearchMedicine();
+        medicineSearchField.requestFocus();
     }
 
     @FXML private void handleRemoveLine() {
@@ -927,6 +1325,7 @@ public class BillReviewController {
         currentPage = Math.max(1, Math.min(n, draft.pages.size()));
         BillDraft.Page p = draft.pages.get(currentPage - 1);
         pageLabel.setText("Page " + currentPage + " of " + draft.pages.size());
+        refreshPageTabs();
         prevPageBtn.setDisable(currentPage <= 1);
         nextPageBtn.setDisable(currentPage >= draft.pages.size());
         boolean pdf = "application/pdf".equals(p.mediaType);
@@ -990,6 +1389,45 @@ public class BillReviewController {
         if (contentH > viewH) photoScroll.setVvalue(Math.max(0, Math.min(1, (y - viewH / 3) / (contentH - viewH))));
     }
 
+
+    /** Pages that fit in the photo bar as numbered buttons; a longer bill uses the ‹ › arrows. */
+    private static final int PAGE_TABS = 5;
+
+    /** A bill of several pages: one numbered button per page, with a red or yellow edge when something on it needs a look. */
+    private void refreshPageTabs() {
+        if (draft == null) return;
+        int n = draft.pages.size();
+        boolean tabs = n > 1 && n <= PAGE_TABS;
+        for (Node x : List.of(prevPageBtn, nextPageBtn, pageLabel)) { x.setVisible(n > PAGE_TABS); x.setManaged(n > PAGE_TABS); }
+        pageTabs.setVisible(tabs);
+        pageTabs.setManaged(tabs);
+        photoTitle.setText(tabs ? "Page" : "Photo");
+        if (!tabs) return;
+        if (pageTabs.getChildren().size() != n) {
+            pageTabs.getChildren().clear();
+            for (int i = 1; i <= n; i++) {
+                int page = i;
+                ToggleButton b = new ToggleButton(String.valueOf(page));
+                b.getStyleClass().add("scan-page-tab");
+                b.setFocusTraversable(false);
+                b.setOnAction(e -> { showPage(page); b.setSelected(true); });
+                pageTabs.getChildren().add(b);
+            }
+        }
+        for (int i = 1; i <= n; i++) {
+            int page = i;
+            ToggleButton b = (ToggleButton) pageTabs.getChildren().get(i - 1);
+            List<Line> on = draft.lines.stream().filter(l -> l.page == page).toList();
+            boolean red = on.stream().anyMatch(l -> BillChecks.worst(issues, l.no) == Level.RED);
+            boolean yellow = !red && on.stream().anyMatch(l -> BillChecks.worst(issues, l.no) == Level.YELLOW);
+            b.setSelected(page == currentPage);
+            b.getStyleClass().removeAll("scan-page-tab-red", "scan-page-tab-warn");
+            if (red) b.getStyleClass().add("scan-page-tab-red");
+            else if (yellow) b.getStyleClass().add("scan-page-tab-warn");
+            b.setTooltip(new Tooltip("Page " + page + " of " + n + " · " + (on.isEmpty() ? "no lines read from it" : on.size() + " lines")
+                    + (red ? " · something to fix" : yellow ? " · something to look at" : "")));
+        }
+    }
     @FXML private void handlePrevPage() { showPage(currentPage - 1); }
     @FXML private void handleNextPage() { showPage(currentPage + 1); }
 
@@ -1041,7 +1479,7 @@ public class BillReviewController {
     /** Sends the draft to the server: facts are updated (last price, batch on shelf, duplicate bill) and corrections kept. */
     private void doRefresh() {
         if (draft == null || saving || !BillDraft.STATUS_DRAFT.equals(draft.status)) return;
-        if (refreshing) { refreshTimer.playFromStart(); return; }
+        if (refreshing || adding) { refreshTimer.playFromStart(); return; }
         refreshing = true;
         int version = editVersion;
         BillDraft copy = GSON.fromJson(GSON.toJson(draft), BillDraft.class);
@@ -1066,7 +1504,7 @@ public class BillReviewController {
     }
 
     @FXML private void handleSave() {
-        if (draft == null || saving || saveBtn.isDisabled()) return;
+        if (draft == null || saving || adding || saveBtn.isDisabled()) return;
         if (linesTable.getEditingCell() != null) linesTable.edit(-1, null);
         commitSalePrice();
         issues = BillChecks.check(draft, LocalDate.now());
@@ -1084,10 +1522,8 @@ public class BillReviewController {
                 Platform.runLater(() -> {
                     saving = false;
                     draft.status = BillDraft.STATUS_SAVED;
-                    AlertUtil.info("Purchase saved", "Saved as purchase " + done.purchaseNumber
-                            + ". Stock, batches, prices and the distributor's balance are updated.");
                     onSaved.run();
-                    stage().close();
+                    afterSave(done);
                 });
             } catch (Exception e) {
                 Platform.runLater(() -> {
@@ -1112,7 +1548,7 @@ public class BillReviewController {
         Thread t = new Thread(() -> {
             try {
                 service.deleteDraft(id);
-                Platform.runLater(() -> { draft.status = "DELETED"; stage().close(); });
+                Platform.runLater(() -> { draft.status = "DELETED"; leave(); });
             } catch (Exception e) {
                 Platform.runLater(() -> AlertUtil.error("Not deleted", message(e)));
             }
@@ -1121,22 +1557,90 @@ public class BillReviewController {
         t.start();
     }
 
+    /** The bill's lines on the Purchase screen (changes made here go with it). */
+    @FXML private void handleEditOnPurchase() {
+        if (draft == null || saving || adding) return;
+        if (linesTable.getEditingCell() != null) linesTable.edit(-1, null);
+        commitSalePrice();
+        toPurchase();
+    }
+
+    private boolean toPurchase() {
+        com.medstore.util.Shell shell = com.medstore.util.Shell.of(root);
+        if (shell == null) return false;
+        beforeClose();
+        if (PurchaseController.startScan(shell, draft)) return true;
+        closed = false;
+        return false;
+    }
+
     @FXML private void handleClose() {
         beforeClose();
-        stage().close();
+        leave();
     }
 
     /** Keeps the person's corrections: the draft waits under "Unfinished scanned bills". */
     private void beforeClose() {
+        if (closed) return;
+        closed = true;
         if (poll != null) poll.stop();
         refreshTimer.stop();
         if (draft != null && BillDraft.STATUS_DRAFT.equals(draft.status) && editVersion > savedVersion && !saving) {
             BillDraft copy = GSON.fromJson(GSON.toJson(draft), BillDraft.class);
             background(() -> service.refresh(copy));
         }
+        if (draft != null) PurchaseController.scanLeft(draft);   // the same bill open on the Purchase screen follows
     }
 
     // ── helpers ──────────────────────────────────────────────────────────────
+
+    private boolean closed;
+
+    /**
+     * After a bill is saved the next unfinished one opens straight away (read bills first, then those still
+     * being read), so a day's bills are checked one after another. With none left, back to Purchase.
+     */
+    private void afterSave(BillDraft done) {
+        Node anchor = root.getScene() != null ? root.getScene().getRoot() : root;
+        Window window = root.getScene() != null ? root.getScene().getWindow() : null;
+        String saved = "Saved as purchase " + done.purchaseNumber + " — stock, prices and the distributor's balance are updated.";
+        long current = draft.scanId;
+        boolean inShell = com.medstore.util.Shell.of(root) != null;
+        Thread t = new Thread(() -> {
+            BillDraft next = null;
+            int left = 0;
+            if (inShell) {
+                try {
+                    List<BillDraft> open = new ArrayList<>(service.findOpenDrafts());
+                    open.removeIf(x -> x.scanId == current);
+                    left = open.size();
+                    next = open.stream().filter(x -> BillDraft.STATUS_DRAFT.equals(x.status)).findFirst()
+                            .orElse(open.isEmpty() ? null : open.get(0));
+                } catch (Exception e) {
+                    log.debug("Next scanned bill not found: {}", e.getMessage());
+                }
+            }
+            BillDraft n = next;
+            int remaining = left;
+            Platform.runLater(() -> {
+                if (n != null && window != null) {
+                    Toast.success(anchor, saved + "  Next bill (" + remaining + " left).");
+                    open(window, n, List.of(), onSaved);
+                } else {
+                    Toast.success(anchor, saved);
+                    leave();
+                }
+            });
+        }, "bill-review-next");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    /** Off this screen: back to where it was opened from (or its window closes when it has one of its own). */
+    private void leave() {
+        beforeClose();
+        com.medstore.util.Shell.goBack(root);
+    }
 
     private Stage stage() { return (Stage) root.getScene().getWindow(); }
 
@@ -1168,59 +1672,5 @@ public class BillReviewController {
     private static BigDecimal parse(String s) {
         if (s == null || s.isBlank()) return null;
         try { return new BigDecimal(s.trim().replace(",", "")); } catch (NumberFormatException e) { return null; }
-    }
-
-    // ── medicine search dialog ───────────────────────────────────────────────
-
-    /** Search this branch's medicines by name, company or barcode. */
-    static final class MedicinePicker {
-        static Optional<Medicine> pick(Window owner, String initial) {
-            Dialog<Medicine> dlg = new Dialog<>();
-            dlg.setTitle("Pick the medicine");
-            dlg.initOwner(owner);
-            TextField search = new TextField(initial);
-            search.setPromptText("Name, company or barcode");
-            ListView<Medicine> list = new ListView<>();
-            list.setPrefSize(560, 360);
-            list.setCellFactory(lv -> new ListCell<>() {
-                @Override protected void updateItem(Medicine m, boolean empty) {
-                    super.updateItem(m, empty);
-                    setText(empty || m == null ? null : m.getName()
-                            + (m.getManufacturer() != null && !m.getManufacturer().isBlank() ? "  ·  " + m.getManufacturer() : "")
-                            + (m.getPackSize() > 1 ? "  ·  pack " + m.getPackSize() : "")
-                            + "  ·  stock " + m.stockText());
-                }
-            });
-            PauseTransition wait = new PauseTransition(Duration.millis(300));
-            wait.setOnFinished(e -> {
-                String term = search.getText().trim();
-                if (term.length() < 2) return;
-                Thread t = new Thread(() -> {
-                    try {
-                        List<Medicine> found = new MedicineDAO().search(term);
-                        Platform.runLater(() -> { list.getItems().setAll(found); if (!found.isEmpty()) list.getSelectionModel().select(0); });
-                    } catch (Exception ex) {
-                        log.warn("Medicine search failed: {}", ex.getMessage());
-                    }
-                }, "bill-review-search");
-                t.setDaemon(true);
-                t.start();
-            });
-            search.textProperty().addListener((o, a, b) -> wait.playFromStart());
-            search.setOnKeyPressed(e -> { if (e.getCode() == KeyCode.DOWN) { list.requestFocus(); e.consume(); } });
-            list.setOnMouseClicked(e -> {
-                if (e.getClickCount() == 2 && list.getSelectionModel().getSelectedItem() != null) {
-                    dlg.setResult(list.getSelectionModel().getSelectedItem());
-                    dlg.close();
-                }
-            });
-            VBox box = new VBox(8, search, list);
-            dlg.getDialogPane().setContent(box);
-            dlg.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
-            dlg.setResultConverter(bt -> bt == ButtonType.OK ? list.getSelectionModel().getSelectedItem() : null);
-            Platform.runLater(search::requestFocus);
-            wait.playFromStart();
-            return dlg.showAndWait();
-        }
     }
 }

@@ -90,6 +90,8 @@ public class BillDraft {
     /** Why a difference between the lines and the bill total is accepted (Branch Head PIN). */
     public String totalsNote;
     public String notes;
+    /** The purchase's date as chosen on the Purchase screen; null = the day it is saved. */
+    public LocalDate purchaseDate;
 
     // ── after saving ──────────────────────────────────────────────────────────
     public long purchaseId;
@@ -132,6 +134,8 @@ public class BillDraft {
         public String itemCode;
         public String batch;
         public LocalDate expiry;
+        /** Typed by a person (bills hardly print it). */
+        public String mfgDate;
         public BigDecimal qty;
         public BigDecimal bonus;
         public BigDecimal tradePrice;
@@ -140,6 +144,13 @@ public class BillDraft {
         public boolean mrpFromRecord;
         public BigDecimal discountPct;
         public BigDecimal taxPct;
+        /** Amounts in rupees as printed on the line; null = not printed (then the % above counts). */
+        public BigDecimal discountAmt;
+        public BigDecimal salesTaxAmt;
+        public BigDecimal furtherTaxAmt;
+        public BigDecimal advanceTaxAmt;
+        /** Qty × price as printed on the bill (compared with the worked out one). */
+        public BigDecimal printedGross;
         /** Line net as printed on the bill (compared with qty × price − discount + tax). */
         public BigDecimal printedNet;
         /** high / medium / low, from the reader. */
@@ -184,12 +195,26 @@ public class BillDraft {
         public boolean isConfirmed(String field) { return confirmed.contains(field); }
         public void confirm(String field) { if (!confirmed.contains(field)) confirmed.add(field); }
 
-        /** qty × trade price − discount + tax, as the purchase will record it. */
+        /** qty × trade price − discount + taxes, as the purchase will record it. */
         public BigDecimal net() {
-            BigDecimal tp = z(qty).multiply(z(tradePrice)).setScale(2, RoundingMode.HALF_UP);
-            BigDecimal disc = tp.multiply(z(discountPct)).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
-            BigDecimal tax = tp.subtract(disc).multiply(z(taxPct)).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
-            return tp.subtract(disc).add(tax).setScale(2, RoundingMode.HALF_UP);
+            return gross().subtract(discount()).add(taxes()).setScale(2, RoundingMode.HALF_UP);
+        }
+
+        /** Discount in rupees: the amount on the bill, or the % of the gross. */
+        public BigDecimal discount() {
+            if (discountAmt != null) return discountAmt.setScale(2, RoundingMode.HALF_UP);
+            return gross().multiply(z(discountPct)).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+        }
+
+        /** Sales tax in rupees: the amount on the bill, or the % of the value after discount. */
+        public BigDecimal salesTax() {
+            if (salesTaxAmt != null) return salesTaxAmt.setScale(2, RoundingMode.HALF_UP);
+            return gross().subtract(discount()).multiply(z(taxPct)).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+        }
+
+        /** Sales tax, further tax and advance tax of the line, in rupees. */
+        public BigDecimal taxes() {
+            return salesTax().add(z(furtherTaxAmt)).add(z(advanceTaxAmt)).setScale(2, RoundingMode.HALF_UP);
         }
 
         /** qty × trade price (before discount and tax). */
@@ -223,6 +248,7 @@ public class BillDraft {
         public static final String BONUS = "bonus";
         public static final String TRADE_PRICE = "tradePrice";
         public static final String MRP = "mrp";
+        public static final String GROSS = "gross";
         public static final String DISCOUNT = "discountPct";
         public static final String TAX = "taxPct";
         public static final String NET = "net";

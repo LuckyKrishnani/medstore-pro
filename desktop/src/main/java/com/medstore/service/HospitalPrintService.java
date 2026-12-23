@@ -62,13 +62,13 @@ public class HospitalPrintService {
         }
     }
 
-    private String buildHtml(HospitalInvoice inv) {
+    String buildHtml(HospitalInvoice inv) {
 
         boolean letterhead = Boolean.parseBoolean(AppConfig.get("print_on_letterhead", "false"));
 
         String name = AppConfig.get("store_name", "DARSHAN DRUG AGENCY");
         String address = AppConfig.get("store_address", "");
-        String ntn = AppConfig.get("store_ntn", "");
+        String ntn = inv.getStoreNtn() != null ? inv.getStoreNtn() : AppConfig.get("store_ntn", "");
         String phone = AppConfig.get("store_phone", "");
         String email = AppConfig.get("store_email", "");
 
@@ -167,14 +167,7 @@ public class HospitalPrintService {
             sb.append("<div class='lh'>");
             if (!logoUri.isEmpty()) sb.append("<img src='").append(logoUri).append("' alt=''>");
             sb.append("<div class='lh-txt'><div class='lh-name'>").append(esc(name)).append("</div>");
-            StringBuilder c = new StringBuilder();
-            for (String[] p : new String[][] {{"NTN: ", ntn}}) {   // phone, email and address are in the footer
-                if (p[1] == null || p[1].isBlank()) continue;
-                if (c.length() > 0) c.append(" &nbsp;·&nbsp; ");
-                c.append(p[0]).append(esc(p[1]));
-            }
-            if (c.length() > 0) sb.append("<div class='lh-contact'>").append(c).append("</div>");
-            sb.append("</div></div>");
+            sb.append("</div></div>");   // phone, email and address are in the footer, the NTN with the invoice details
         }
 
         // BILL + INVOICE
@@ -185,6 +178,8 @@ public class HospitalPrintService {
         sb.append("<div class='meta-body'>");
         sb.append(esc(inv.getCustomerName())).append("<br>");
         sb.append(esc(inv.getCustomerAddress()));
+        if (inv.getCustomerNtn() != null && !inv.getCustomerNtn().isBlank())
+            sb.append("<br>NTN: ").append(esc(inv.getCustomerNtn()));
         sb.append("</div>");
         sb.append("</div>");
 
@@ -196,6 +191,8 @@ public class HospitalPrintService {
             .append(inv.getInvoiceDate() == null ? "" : inv.getInvoiceDate().format(DATE_FMT)).append("</span></div>");
         sb.append("<div class='row'><span class='k'>Ref #</span><span class='v'>")
             .append(esc(nvl(inv.getRefNumber()))).append("</span></div>");
+        if (ntn != null && !ntn.isBlank())      // on letterhead paper too
+            sb.append("<div class='row'><span class='k'>NTN #</span><span class='v'>").append(esc(ntn)).append("</span></div>");
         if (inv.getChallanNo() != null && !inv.getChallanNo().isBlank())
             sb.append("<div class='row'><span class='k'>Challan #</span><span class='v'>").append(esc(inv.getChallanNo())).append("</span></div>");
         if (inv.getGrnNo() != null && !inv.getGrnNo().isBlank())

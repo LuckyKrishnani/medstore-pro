@@ -125,6 +125,22 @@ public final class BillMatcher {
                 }
             }
         }
+        // 1b. distributor not known (no name on the bill): the same printed name settled on any distributor's
+        // bill, when every one of them pointed at the same medicine. Known, but new to this name: only what was
+        // remembered before a distributor was chosen (supplier 0)
+        if (l.nameOnBill != null && !aliasKey(l.nameOnBill).isEmpty()) {
+            try (PreparedStatement ps = c.prepareStatement(
+                    "SELECT DISTINCT a.medicine_id FROM supplier_item_alias a JOIN medicines m ON m.id = a.medicine_id " +
+                    "WHERE a.branch_code = ? AND a.name_on_bill = ? AND m.is_active = TRUE AND m.branch_code = ?" +
+                    (supplierId > 0 ? " AND a.supplier_id = 0" : "") + " LIMIT 2")) {
+                ps.setString(1, branch);
+                ps.setString(2, aliasKey(l.nameOnBill));
+                ps.setString(3, branch);
+                List<Long> ids = new ArrayList<>();
+                try (ResultSet rs = ps.executeQuery()) { while (rs.next()) ids.add(rs.getLong(1)); }
+                if (ids.size() == 1) { choose(l, med(ids.get(0)), "ALIAS"); return; }
+            }
+        }
         // 2. barcode / item code printed on the bill
         if (l.itemCode != null && l.itemCode.replaceAll("\\s", "").length() >= 6) {
             String code = l.itemCode.replaceAll("\\s", "");
@@ -268,15 +284,24 @@ public final class BillMatcher {
     /** Remembers what this distributor printed for each medicine the person settled on. */
     public void remember(BillDraft d) throws SQLException {
         if (d.supplierId <= 0) return;
+        rememberNames(d.supplierId, d.lines);
+    }
+
+    /** Remembers one line's printed name; supplier 0 while the distributor is not chosen yet. */
+    public void rememberName(long supplierId, Line l) throws SQLException {
+        rememberNames(Math.max(0, supplierId), List.of(l));
+    }
+
+    private void rememberNames(long supplierId, List<Line> lines) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement(
                 "INSERT INTO supplier_item_alias (branch_code, supplier_id, name_on_bill, medicine_id, times_used) " +
                 "VALUES (?, ?, ?, ?, 1) ON DUPLICATE KEY UPDATE " +
                 "times_used = IF(medicine_id = VALUES(medicine_id), times_used + 1, 1), medicine_id = VALUES(medicine_id)")) {
-            for (Line l : d.lines) {
+            for (Line l : lines) {
                 String key = aliasKey(l.nameOnBill);
                 if (key.isEmpty() || l.medicineId <= 0) continue;
                 ps.setString(1, branch);
-                ps.setLong(2, d.supplierId);
+                ps.setLong(2, supplierId);
                 ps.setString(3, key);
                 ps.setLong(4, l.medicineId);
                 ps.addBatch();

@@ -25,11 +25,16 @@ public class SettingsDAO {
         "hospital_wht_rate", "hospital_max_due_days",   // hospital receipts (Settings → Hospital)
         "quotation.valid_days", "quotation.terms", "quotation.signatory", "quotation.footer",
         "pos_default_discount",        // POS: discount % filled in on every new line (the cashier can change it)
+        "purchase_default_advance_tax", // Purchase: Advance Tax % filled in on every new line
         SettingsDAO.MAX_DISCOUNT_KEY   // qualified: declared below
     );
     /** Highest line discount (%) a salesman may give without a manager PIN. */
     public static final String MAX_DISCOUNT_KEY = "max_discount_percent";
     public static final java.math.BigDecimal DEFAULT_MAX_DISCOUNT = new java.math.BigDecimal("10");
+    /** Purchase → Scan bill reading service, set in Settings (when the server has no BILL_SCAN_API_KEY). Never sent to PCs. */
+    public static final String BILL_SCAN_PREFIX = "bill_scan_";
+    public static final String BILL_SCAN_KEY = "bill_scan_api_key", BILL_SCAN_PROVIDER = "bill_scan_provider",
+            BILL_SCAN_MODEL = "bill_scan_model", BILL_SCAN_BASE_URL = "bill_scan_base_url";
     private static final String REMINDER_KEY = "udhar_reminder_last_sent";
 
     private static final String UPSERT =
@@ -43,6 +48,7 @@ public class SettingsDAO {
              ResultSet rs = ps.executeQuery()) {
             while (rs.next()) map.put(rs.getString(1), rs.getString(2));
         }
+        map.keySet().removeIf(k -> k.startsWith(BILL_SCAN_PREFIX));   // the reading service key never leaves the server
         return map;
     }
 
@@ -52,7 +58,8 @@ public class SettingsDAO {
              PreparedStatement ps = c.prepareStatement(UPSERT)) {
             for (Map.Entry<String, String> e : values.entrySet()) {
                 if (!WRITABLE.contains(e.getKey())) throw new IllegalArgumentException("Setting not editable: " + e.getKey());
-                if (MAX_DISCOUNT_KEY.equals(e.getKey()) || "pos_default_discount".equals(e.getKey())) validatePercent(e.getValue());
+                if (MAX_DISCOUNT_KEY.equals(e.getKey()) || "pos_default_discount".equals(e.getKey())
+                        || "purchase_default_advance_tax".equals(e.getKey())) validatePercent(e.getValue());
                 if ("return.days".equals(e.getKey())) validateDays(e.getValue());
                 validateOther(e.getKey(), e.getValue());
                 ps.setString(1, e.getKey());
@@ -129,6 +136,38 @@ public class SettingsDAO {
             if (p.signum() < 0 || p.compareTo(java.math.BigDecimal.valueOf(100)) > 0) throw new NumberFormatException();
         } catch (NumberFormatException e) {
             throw new IllegalArgumentException("Discount limit must be a number from 0 to 100.");
+        }
+    }
+
+    /** A bill-reading setting (provider, key, model, base URL) saved in Settings, or null. Server side only. */
+    public static String storedBillScan(String key) {
+        try (Connection c = DatabaseConfig.getConnection();
+             PreparedStatement ps = c.prepareStatement("SELECT setting_value FROM app_settings WHERE setting_key = ?")) {
+            ps.setString(1, key);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next() && rs.getString(1) != null && !rs.getString(1).isBlank()) return rs.getString(1).trim();
+            }
+        } catch (Exception ignored) { }
+        return null;
+    }
+
+    /** Saves bill-reading settings; a null or blank value removes that setting. Server side only. */
+    public static void storeBillScan(Map<String, String> values) throws SQLException {
+        try (Connection c = DatabaseConfig.getConnection();
+             PreparedStatement del = c.prepareStatement("DELETE FROM app_settings WHERE setting_key = ?");
+             PreparedStatement put = c.prepareStatement(UPSERT)) {
+            for (Map.Entry<String, String> e : values.entrySet()) {
+                if (!e.getKey().startsWith(BILL_SCAN_PREFIX)) throw new IllegalArgumentException("Not a bill scan setting: " + e.getKey());
+                if (e.getValue() == null || e.getValue().isBlank()) {
+                    del.setString(1, e.getKey());
+                    del.executeUpdate();
+                } else {
+                    put.setString(1, e.getKey());
+                    put.setString(2, e.getValue().trim());
+                    put.setString(3, "Purchase → Scan bill reading service");
+                    put.executeUpdate();
+                }
+            }
         }
     }
 

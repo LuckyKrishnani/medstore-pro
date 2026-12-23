@@ -100,8 +100,10 @@ public final class AccessPolicy {
                 "findByCompanyName", "search");
         write(PURCHASE_RECEIVE, "PurchaseDAO", "save", "revise", "updateHeader", "updateItem");
         // ── scanned distributor bills (drafts until Save) ──────────────────────
-        read(PURCHASE_SCAN, "PurchaseScanService", "findDraft", "findOpenDrafts", "pageImage");
-        write(PURCHASE_SCAN, "PurchaseScanService", "scan", "refresh", "confirm", "deleteDraft", "enterByHand", "retryNow", "rotatePage");
+        read(PURCHASE_SCAN, "PurchaseScanService", "findDraft", "findOpenDrafts", "pageImage", "readerStatus");
+        write(SETTINGS_STORE, "PurchaseScanService", "saveReader", "switchReaderOff");   // Settings → Bill scan (head office)
+        read(SETTINGS_STORE, "PurchaseScanService", "readerModels");
+        write(PURCHASE_SCAN, "PurchaseScanService", "scan", "refresh", "confirm", "addMedicine", "deleteDraft", "enterByHand", "retryNow", "rotatePage");
         read(REPORTS_PURCHASE, "PurchaseDAO", "getDistributorTotals", "getExpiringItems", "getMedicineTotals",
                 "getMonthlyTrends", "getSummary", "searchAdvanced", "searchByCompany", "searchByDistributor",
                 "searchByProduct");

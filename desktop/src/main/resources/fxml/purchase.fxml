@@ -10,11 +10,11 @@
 
     <!-- ── HEADER ── -->
     <top>
-        <HBox styleClass="screen-header-blue" alignment="CENTER_LEFT" spacing="14">
-            <Label styleClass="screen-header-icon, text-xl"><graphic><FontIcon iconLiteral="mdi2p-package-variant-closed"/></graphic></Label>
+        <HBox fx:id="headerBox" styleClass="screen-header-blue" alignment="CENTER_LEFT" spacing="14">
+            <Label fx:id="headerIcon" styleClass="screen-header-icon, text-xl"><graphic><FontIcon iconLiteral="mdi2p-package-variant-closed"/></graphic></Label>
             <VBox spacing="2">
                 <Label text="Purchase Invoice" styleClass="screen-header-title"/>
-                <Label text="Record supplier purchases — all calculations are automatic"
+                <Label fx:id="headerSub" text="Record supplier purchases — all calculations are automatic"
                        styleClass="screen-header-sub"/>
             </VBox>
             <Region HBox.hgrow="ALWAYS"/>
@@ -58,6 +58,38 @@
                             <MenuItem text="Unfinished scanned bills…" onAction="#handleScanDrafts"/>
                         </items>
                     </SplitMenuButton>
+                </HBox>
+
+                <!-- A scanned bill is open: what is left to check, its total against the lines, its photo -->
+                <HBox fx:id="scanBar" managed="false" visible="false" spacing="8" alignment="CENTER_LEFT" styleClass="scan-fields">
+                    <Label fx:id="scanTitle" styleClass="scan-panel-title" minWidth="60">
+                        <graphic><FontIcon iconLiteral="mdi2f-file-check-outline"/></graphic>
+                    </Label>
+                    <Label fx:id="scanRedPill" styleClass="pill, pill-danger" minWidth="-Infinity">
+                        <tooltip><Tooltip text="Red lines must be fixed before saving"/></tooltip>
+                    </Label>
+                    <Label fx:id="scanYellowPill" styleClass="pill, pill-warn" minWidth="-Infinity">
+                        <tooltip><Tooltip text="Yellow lines: compare them with the bill"/></tooltip>
+                    </Label>
+                    <Button fx:id="scanNextBtn" text="Next to fix" onAction="#handleNextScanLine" styleClass="btn-primary" minWidth="-Infinity">
+                        <graphic><FontIcon iconLiteral="mdi2s-skip-next"/></graphic>
+                    </Button>
+                    <Region HBox.hgrow="ALWAYS"/>
+                    <Button fx:id="scanNewSupplierBtn" text="New distributor" onAction="#handleScanNewSupplier" styleClass="btn-secondary"
+                            minWidth="-Infinity" managed="false" visible="false"/>
+                    <Label text="BILL TOTAL" styleClass="scan-field-label" minWidth="-Infinity"/>
+                    <TextField fx:id="scanBillNetField" prefWidth="86" minWidth="70" styleClass="scan-money">
+                        <tooltip><Tooltip text="Net total printed on the bill"/></tooltip>
+                    </TextField>
+                    <Label text="+ TAX / CHARGES" styleClass="scan-field-label" minWidth="-Infinity"/>
+                    <TextField fx:id="scanChargesField" prefWidth="70" minWidth="60" styleClass="scan-money" promptText="236H">
+                        <tooltip><Tooltip text="Tax or charges on the whole bill (Rs), not on a line"/></tooltip>
+                    </TextField>
+                    <Label fx:id="scanTotalsLabel" styleClass="scan-totals" minWidth="-Infinity"/>
+                    <Button text="Bill photo" onAction="#handleScanPhoto" styleClass="btn-secondary" minWidth="-Infinity">
+                        <graphic><FontIcon iconLiteral="mdi2i-image-outline"/></graphic>
+                        <tooltip><Tooltip text="Check the lines beside the photo of the bill"/></tooltip>
+                    </Button>
                 </HBox>
 
                 <!-- ── One search bar (as on Quotation): matches drop down under it; a scanned barcode + Enter also works ── -->
@@ -110,11 +142,14 @@
                         <Label text="Rate (TP)" styleClass="form-label"/>
                         <TextField fx:id="purchasePriceField" promptText="0.00" prefWidth="78" styleClass="input-field"/>
                     </VBox>
+                    <!-- Discount and each tax: type the % or the amount, the other one is worked out -->
                     <VBox spacing="2">
-                        <Label text="Disc %" styleClass="form-label"/>
-                        <TextField fx:id="discountField" promptText="0" prefWidth="56" styleClass="input-field"/>
+                        <Label text="Discount  % | Rs" styleClass="form-label"/>
+                        <HBox spacing="2">
+                            <TextField fx:id="discountField" promptText="\%" prefWidth="48" styleClass="input-field"/>
+                            <TextField fx:id="discountAmtField" promptText="Rs" prefWidth="66" styleClass="input-field"/>
+                        </HBox>
                     </VBox>
-                    <!-- Sales Tax and Further Tax: type the % or the amount, the other one is worked out -->
                     <VBox spacing="2">
                         <Label text="Sales Tax  % | Rs" styleClass="form-label"/>
                         <HBox spacing="2">
@@ -130,51 +165,70 @@
                         </HBox>
                     </VBox>
                     <VBox spacing="2">
+                        <Label text="Advance Tax  % | Rs" styleClass="form-label"/>
+                        <HBox spacing="2">
+                            <TextField fx:id="advanceTaxField" promptText="\%" prefWidth="48" styleClass="input-field"/>
+                            <TextField fx:id="advanceTaxAmtField" promptText="Rs" prefWidth="66" styleClass="input-field"/>
+                        </HBox>
+                    </VBox>
+                    <VBox spacing="2">
                         <Label text="MRP (auto)" styleClass="form-label"/>
                         <TextField fx:id="mrpField" promptText="auto" prefWidth="78" styleClass="input-field"/>
                     </VBox>
-                    <Button text="Add" onAction="#handleAddItem"
+                    <Button fx:id="addItemBtn" text="Add" onAction="#handleAddItem" minWidth="-Infinity"
                             styleClass="btn-primary, pad-8-14-8-14"><graphic><FontIcon iconLiteral="mdi2p-plus"/></graphic></Button>
                 </HBox>
 
                 <!-- Auto-calculation live preview strip -->
-                <HBox styleClass="bg-primary-soft, pad-6-12-6-12, bgr-8, bd-border, bw-1, bdr-8" spacing="12" alignment="CENTER_LEFT">
+                <HBox fx:id="calcStrip" styleClass="bg-primary-soft, pad-6-12-6-12, bgr-8, bd-border, bw-1, bdr-8" spacing="12" alignment="CENTER_LEFT">
                     <Label styleClass="text-sm, text-primary" text="MRP (auto):"/>
                     <Label styleClass="bold, text-primary, text-sm" fx:id="calcMrp" text="—"/>
                     <Separator orientation="VERTICAL"/>
                     <Label styleClass="text-sm, text-success" text="Total QTY:"/>
                     <Label styleClass="bold, text-success, text-sm" fx:id="calcTotalQty" text="—"/>
                     <Separator orientation="VERTICAL"/>
-                    <Label styleClass="text-sm, text-warning" text="Amount:"/>
+                    <!-- Gross − Discount + Taxes = Net, live while typing: compare with the printed bill -->
+                    <Label styleClass="text-sm, text-primary" text="Gross:"/>
+                    <Label styleClass="bold, text-primary, text-sm" fx:id="calcGross" text="—"/>
+                    <Label styleClass="text-sm, text-danger" fx:id="calcDiscount" text="− Discount 0.00"/>
+                    <Label styleClass="text-sm, text-muted" fx:id="calcTax" text="+ Tax 0.00"/>
+                    <Separator orientation="VERTICAL"/>
+                    <Label styleClass="text-sm, text-warning" text="Net Amount:"/>
                     <Label styleClass="bold, text-warning, text-sm" fx:id="calcAmount" text="—"/>
                 </HBox>
 
                 <!-- Items table -->
                 <TableView minHeight="160" fx:id="itemsTable" VBox.vgrow="ALWAYS" styleClass="data-table">
                     <columns>
-                        <TableColumn fx:id="iColSr"        text="S.NO"        prefWidth="40"/>
-                        <TableColumn fx:id="iColName"      text="Description" prefWidth="170"/>
-                        <TableColumn fx:id="iColPack"      text="Pak Size"    prefWidth="60"/>
-                        <TableColumn fx:id="iColCompany"   text="MFG COMP"    prefWidth="110"/>
-                        <TableColumn fx:id="iColBatch"     text="Batch No"    prefWidth="78"/>
-                        <TableColumn fx:id="iColMfgDate"   text="MFG Date"    prefWidth="70"/>
-                        <TableColumn fx:id="iColExpiry"    text="Exp Date"    prefWidth="66"/>
-                        <TableColumn fx:id="iColQty"       text="QTY"         prefWidth="46"/>
-                        <TableColumn fx:id="iColBonus"     text="Bonus"       prefWidth="46"/>
-                        <TableColumn fx:id="iColTotalQty"  text="Total QTY"   prefWidth="66"/>
-                        <TableColumn fx:id="iColRate"      text="Rate (TP)"   prefWidth="70"/>
-                        <TableColumn fx:id="iColDisc"      text="Disc %"      prefWidth="54"/>
-                        <TableColumn fx:id="iColTax"       text="Sales Tax"   prefWidth="84"/>
-                        <TableColumn fx:id="iColFurtherTax" text="Further Tax" prefWidth="84"/>
-                        <TableColumn fx:id="iColAmount"    text="Amount"      prefWidth="84"/>
+                        <TableColumn fx:id="iColSr"        text="#"           prefWidth="38"/>
+                        <TableColumn fx:id="iColName"      text="Description" prefWidth="126"/>
+                        <TableColumn fx:id="iColPack"      text="Pak Size"    prefWidth="64"/>
+                        <TableColumn fx:id="iColCompany"   text="MFG COMP"    prefWidth="84"/>
+                        <TableColumn fx:id="iColBatch"     text="Batch No"    prefWidth="72"/>
+                        <TableColumn fx:id="iColMfgDate"   text="MFG Date"    prefWidth="74"/>
+                        <TableColumn fx:id="iColExpiry"    text="Exp Date"    prefWidth="68"/>
+                        <TableColumn fx:id="iColQty"       text="QTY"         prefWidth="44"/>
+                        <TableColumn fx:id="iColBonus"     text="Bonus"       prefWidth="50"/>
+                        <TableColumn fx:id="iColTotalQty"  text="Total"       prefWidth="50"/>
+                        <TableColumn fx:id="iColRate"      text="Rate (TP)"   prefWidth="66"/>
+                        <TableColumn fx:id="iColGross"     text="Gross Amount" prefWidth="92"/>
+                        <TableColumn fx:id="iColDisc"      text="Discount"    prefWidth="118"/>
+                        <TableColumn fx:id="iColTax"       text="Sales Tax"   prefWidth="78"/>
+                        <TableColumn fx:id="iColFurtherTax" text="Further Tax" prefWidth="78"/>
+                        <TableColumn fx:id="iColAdvanceTax" text="Advance Tax" prefWidth="96"/>
+                        <TableColumn fx:id="iColAmount"    text="Net Amount"  prefWidth="84"/>
                     </columns>
                     <placeholder>
                         <Label styleClass="text-muted" text="No items added."/>
                     </placeholder>
                 </TableView>
 
-                <HBox alignment="CENTER_RIGHT">
-                    <Button text="Remove Selected" onAction="#handleRemoveItem"
+                <HBox alignment="CENTER_RIGHT" spacing="8">
+                    <Label fx:id="lineNoteLabel" styleClass="text-sm" minWidth="0" maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
+                    <Button text="Edit Selected" onAction="#handleEditItem" minWidth="-Infinity"
+                            styleClass="btn-secondary"><graphic><FontIcon iconLiteral="mdi2p-pencil-outline"/></graphic>
+                        <tooltip><Tooltip text="Opens the line in the boxes above (or double-click it, or Enter)"/></tooltip></Button>
+                    <Button text="Remove Selected" minWidth="-Infinity" onAction="#handleRemoveItem"
                             styleClass="btn-danger-sm"><graphic><FontIcon iconLiteral="mdi2c-close"/></graphic></Button>
                 </HBox>
                 </VBox></ScrollPane>
@@ -182,7 +236,7 @@
                 <!-- Totals summary row -->
                 <HBox styleClass="bg-app, pad-9-12-9-12, bgr-8, bd-border, bw-1, bdr-8" spacing="8" alignment="CENTER_LEFT">
                     <VBox spacing="1" HBox.hgrow="ALWAYS">
-                        <Label styleClass="text-sm, text-muted" text="TP Total"/>
+                        <Label styleClass="text-sm, text-muted" text="Gross Amount"/>
                         <Label styleClass="bold, text-md" fx:id="subtotalLabel" text="Rs. 0.00"/>
                     </VBox>
                     <Separator orientation="VERTICAL"/>
@@ -201,15 +255,9 @@
                         <Label styleClass="bold, text-md" fx:id="furtherTaxTotalLabel" text="Rs. 0.00"/>
                     </VBox>
                     <Separator orientation="VERTICAL"/>
-                    <!-- Advance Tax on the whole bill: type the % or the Rs, the other one is worked out -->
-                    <VBox spacing="1">
-                        <Label styleClass="text-sm, text-muted" text="Advance Tax  % | Rs"/>
-                        <HBox spacing="2">
-                            <TextField fx:id="billTaxRateField" promptText="\%" prefWidth="52"
-                                       styleClass="input-field, pad-4-8-4-8"/>
-                            <TextField fx:id="billTaxAmtField" promptText="Rs" prefWidth="72"
-                                       styleClass="input-field, pad-4-8-4-8"/>
-                        </HBox>
+                    <VBox spacing="1" HBox.hgrow="ALWAYS">
+                        <Label styleClass="text-sm, text-muted" text="Advance Tax"/>
+                        <Label styleClass="bold, text-md" fx:id="advanceTaxTotalLabel" text="Rs. 0.00"/>
                     </VBox>
                     <Separator orientation="VERTICAL"/>
                     <VBox spacing="1" HBox.hgrow="ALWAYS">

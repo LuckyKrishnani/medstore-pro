@@ -185,6 +185,26 @@ public final class Shell {
     /** Opens a screen in the main area. Returns its root (or null if it could not be loaded). */
     public Parent open(String fxml, String title) { return open(fxml, title, false); }
 
+    /**
+     * Opens a new copy of a screen even when that screen is the one showing (e.g. the next scanned bill
+     * after one is saved). The screen being replaced is not added to Back.
+     */
+    public Parent openFresh(String fxml, String title) {
+        alive.remove(fxml);
+        if (fxml.equals(current)) current = null;   // replaced, not stacked: Back still goes where it went before
+        return open(fxml, title, false);
+    }
+
+    /** Opens a screen in place of the one showing, which is not added to Back. */
+    public Parent openInstead(String fxml, String title) {
+        String was = current;
+        if (fxml.equals(was)) return open(fxml, title);
+        current = null;
+        Parent p = open(fxml, title, false);
+        if (p == null) current = was;
+        return p;
+    }
+
     private Parent open(String fxml, String title, boolean fromBack) {
         if (fxml.equals(current)) return (Parent) frame.getCenter();
         try {

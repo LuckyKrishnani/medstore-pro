@@ -154,6 +154,25 @@ class BillScanRulesTest {
     }
 
     @Test
+    void discountAndTaxesInRupeesAsOnTheBill() {   // RISEK INJ 120 × 495.55, discount 14,866.50, advance tax 223.00
+        Line l = goodLine();
+        l.qty = new BigDecimal("120");
+        l.tradePrice = new BigDecimal("495.55");
+        l.discountPct = null;
+        l.discountAmt = new BigDecimal("14866.50");
+        l.advanceTaxAmt = new BigDecimal("223");
+        assertEquals(new BigDecimal("59466.00"), l.gross());
+        assertEquals(new BigDecimal("44822.50"), l.net());
+        l.salesTaxAmt = new BigDecimal("100");
+        l.furtherTaxAmt = new BigDecimal("10.25");
+        assertEquals(new BigDecimal("333.25"), l.taxes());
+        assertEquals(new BigDecimal("44932.75"), l.net());
+        BillDraft d = goodDraft();
+        d.lines.get(0).printedGross = new BigDecimal("1200");       // the bill says 12 packs were charged, 10 were read
+        assertTrue(BillChecks.check(d, TODAY).stream().anyMatch(i -> BillDraft.Field.GROSS.equals(i.field)));
+    }
+
+    @Test
     void advanceTaxOnTheInvoiceIsPartOfTheTotal() {   // real bill INV# 15902: lines 10,075.88 + 0.5% 236H = 10,126
         BillDraft d = goodDraft();                     // lines 950
         d.billNet = new BigDecimal("954.75");          // + 0.5% advance tax 4.75
@@ -308,5 +327,21 @@ class BillScanRulesTest {
         d.createDistributor = true;
         d.distributorName = "New Distributors";
         assertNull(BillChecks.worst(BillChecks.check(d, TODAY), 0, Field.DISTRIBUTOR));
+    }
+
+    /** Names as a camera reads them: the right medicine is offered, and never a different strength. */
+    @Test void misreadNamesStillFindTheMedicine() {
+        assertTrue(like("CIPE5TA TABLETS", "CIPESTA TABLETS") >= 0.86, "5 for S");
+        assertTrue(like("NEXUMIV 40MG", "NEXUM IV 40MG") >= 0.55);
+        assertTrue(like("NEXUM40MG INJ", "NEXUM 40MG INJ") >= 0.86, "space lost");
+        assertTrue(like("PANADOL 5OOMG TAB", "PANADOL 500MG TAB") >= 0.86, "O for 0");
+        double guessed = like("PANADQL 500MG TAB", "PANADOL 500MG TAB");
+        assertTrue(guessed >= 0.55 && guessed < 0.86, "a guessed letter is offered, not chosen: " + guessed);
+        assertEquals(0, like("PANADQL 500MG TAB", "PANADOL 650MG TAB"));
+        assertTrue(like("FLAGYL 400MG TAB", "PANADOL 400MG TAB") < 0.55);
+    }
+
+    private static double like(String bill, String record) {
+        return BillNames.score(BillNames.parse(bill), 0, BillNames.parse(record), 0);
     }
 }

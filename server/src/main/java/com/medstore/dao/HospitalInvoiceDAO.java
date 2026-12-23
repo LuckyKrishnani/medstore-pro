@@ -28,7 +28,7 @@ import java.util.Optional;
 public class HospitalInvoiceDAO {
 
     private static final String SELECT =
-        "SELECT hi.*, hc.phone AS cust_phone FROM hospital_invoices hi " +
+        "SELECT hi.*, hc.phone AS cust_phone, COALESCE(hi.customer_ntn, hc.ntn) AS bill_customer_ntn FROM hospital_invoices hi " +
         "LEFT JOIN hospital_customers hc ON hc.id = hi.customer_id ";
 
     private static final String SQL_ALL = SELECT + BranchFilter.viewWhere("hi.branch_code") + " ORDER BY hi.created_at DESC";
@@ -45,7 +45,7 @@ public class HospitalInvoiceDAO {
         "INSERT INTO hospital_invoices " +
         "(invoice_number,invoice_date,ref_number,customer_id,customer_name,customer_address," +
         "sub_total,discount_rate,discount_amount,tax_rate,tax_amount,total_amount,amount_paid," +
-        "status,stage,challan_no,grn_no,due_date,notes,branch_code,created_by,hidden_columns) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,0,?,?,?,?,?,?,?,?,?)";
+        "status,stage,challan_no,grn_no,due_date,notes,branch_code,created_by,hidden_columns,store_ntn,customer_ntn) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,0,?,?,?,?,?,?,?,?,?,?,?)";
 
     private static final String SQL_ITEMS =
         "SELECT * FROM hospital_invoice_items WHERE invoice_id=? ORDER BY sort_order,id";
@@ -164,6 +164,8 @@ public class HospitalInvoiceDAO {
                     ps.setString(19,     branch);
                     ps.setString(20,     userId());
                     ps.setString(21,     inv.getHiddenColumns());
+                    ps.setString(22,     inv.getStoreNtn());
+                    ps.setString(23,     inv.getCustomerNtn());
                     ps.executeUpdate();
                     try (ResultSet gk = ps.getGeneratedKeys()) {
                         id = gk.next() ? gk.getLong(1) : -1;
@@ -243,7 +245,7 @@ public class HospitalInvoiceDAO {
                 }
                 try (PreparedStatement ps = c.prepareStatement(
                         "UPDATE hospital_invoices SET ref_number=?, sub_total=?, discount_rate=?, discount_amount=?, tax_rate=?, " +
-                        "tax_amount=?, total_amount=?, notes=?, hidden_columns=?, updated_at=NOW() WHERE id=?")) {
+                        "tax_amount=?, total_amount=?, notes=?, hidden_columns=?, store_ntn=?, customer_ntn=?, updated_at=NOW() WHERE id=?")) {
                     ps.setString(1, inv.getRefNumber());
                     ps.setBigDecimal(2, inv.getSubTotal());
                     ps.setBigDecimal(3, inv.getDiscountRate());
@@ -253,7 +255,9 @@ public class HospitalInvoiceDAO {
                     ps.setBigDecimal(7, inv.getTotalAmount());
                     ps.setString(8, inv.getNotes());
                     ps.setString(9, inv.getHiddenColumns());
-                    ps.setLong(10, inv.getId());
+                    ps.setString(10, inv.getStoreNtn());
+                    ps.setString(11, inv.getCustomerNtn());
+                    ps.setLong(12, inv.getId());
                     ps.executeUpdate();
                 }
                 String change = before.size() + " line(s), Rs " + (oldTotal == null ? "0" : oldTotal.toPlainString())
@@ -621,6 +625,8 @@ public class HospitalInvoiceDAO {
         inv.setChallanNo(rs.getString("challan_no"));
         inv.setGrnNo(rs.getString("grn_no"));
         inv.setHiddenColumns(rs.getString("hidden_columns"));
+        inv.setStoreNtn(rs.getString("store_ntn"));
+        inv.setCustomerNtn(rs.getString("bill_customer_ntn"));
         Date so = rs.getDate("submitted_on");
         if (so != null) inv.setSubmittedOn(so.toLocalDate());
         Date dd = rs.getDate("due_date");

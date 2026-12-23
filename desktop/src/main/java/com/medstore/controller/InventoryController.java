@@ -161,6 +161,9 @@ public class InventoryController {
         distFilterCombo.valueProperty().addListener((obs, old, val) -> applyFilter());
         nameField.textProperty().addListener((o, a, b) -> showError(nameField, nameError, false));
         manufacturerCombo.getEditor().textProperty().addListener((o, a, b) -> showError(manufacturerCombo, companyError, false));
+        // Company: type and the matching companies drop down ("ge" → GETZ PHARMA), ↓ ↑ Enter takes one
+        com.medstore.util.SuggestBox.attach(manufacturerCombo.getEditor(), manufacturerCombo::getItems,
+                manufacturerCombo::setValue);
 
         // Esc closes the drawer, Ctrl+S saves it (only while this screen is showing)
         Shell.onKeys(medicineTable, true, e -> {

@@ -33,7 +33,10 @@ public class PurchaseDAO {
         // Sales Tax stays in tax_percent; Further Tax %, and both taxes in rupees as on the bill
         for (String col : new String[]{"further_tax_percent DECIMAL(7,4) NULL",
                                        "sales_tax_amount DECIMAL(12,2) NULL",
-                                       "further_tax_amount DECIMAL(12,2) NULL"}) {
+                                       "further_tax_amount DECIMAL(12,2) NULL",
+                                       "discount_amount DECIMAL(12,2) NULL",
+                                       "advance_tax_percent DECIMAL(7,4) NULL",
+                                       "advance_tax_amount DECIMAL(12,2) NULL"}) {
             try (java.sql.Connection c = com.medstore.config.DatabaseConfig.getConnection();
                  java.sql.Statement st = c.createStatement()) {
                 st.executeUpdate("ALTER TABLE purchase_items ADD COLUMN " + col);
@@ -277,8 +280,8 @@ public class PurchaseDAO {
     private void insertItem(Connection c, PurchaseItem item) throws SQLException {
         String sql = "INSERT INTO purchase_items (purchase_id,medicine_id,medicine_name,batch_number," +
                      "expiry_date,quantity,bonus_quantity,purchase_price,discount_percent,tax_percent,total_amount,sale_price,mrp,mfg_date," +
-                     "further_tax_percent,sales_tax_amount,further_tax_amount) " +
-                     "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
+                     "further_tax_percent,sales_tax_amount,further_tax_amount,discount_amount,advance_tax_percent,advance_tax_amount) " +
+                     "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
         try (PreparedStatement ps = c.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             ps.setLong(1, item.getPurchaseId());
             ps.setLong(2, item.getMedicineId());
@@ -297,6 +300,9 @@ public class PurchaseDAO {
             ps.setBigDecimal(15, item.getFurtherTaxPercent());
             ps.setBigDecimal(16, item.getSalesTaxAmount());
             ps.setBigDecimal(17, item.getFurtherTaxAmount());
+            ps.setBigDecimal(18, item.getDiscountAmount());
+            ps.setBigDecimal(19, item.getAdvanceTaxPercent());
+            ps.setBigDecimal(20, item.getAdvanceTaxAmount());
             ps.executeUpdate();
             try (ResultSet gk = ps.getGeneratedKeys()) {
                 if (gk.next()) item.setId(gk.getLong(1));
@@ -430,6 +436,9 @@ public class PurchaseDAO {
             item.setFurtherTaxPercent(rs.getBigDecimal("further_tax_percent"));
             item.setSalesTaxAmount(rs.getBigDecimal("sales_tax_amount"));
             item.setFurtherTaxAmount(rs.getBigDecimal("further_tax_amount"));
+            item.setDiscountAmount(rs.getBigDecimal("discount_amount"));
+            item.setAdvanceTaxPercent(rs.getBigDecimal("advance_tax_percent"));
+            item.setAdvanceTaxAmount(rs.getBigDecimal("advance_tax_amount"));
         } catch (SQLException ignored) {}
         return item;
     }
@@ -709,7 +718,7 @@ public class PurchaseDAO {
     public void updateItem(PurchaseItem item) throws SQLException {
         String sql = "UPDATE purchase_items SET medicine_name=?, batch_number=?, expiry_date=?, " +
                      "quantity=?, bonus_quantity=?, purchase_price=?, sale_price=?, mrp=?, " +
-                     "discount_percent=?, tax_percent=?, further_tax_percent=?, sales_tax_amount=?, further_tax_amount=? WHERE id=? " +
+                     "discount_percent=?, tax_percent=?, further_tax_percent=?, sales_tax_amount=?, further_tax_amount=?, discount_amount=?, advance_tax_percent=?, advance_tax_amount=? WHERE id=? " +
                      "AND purchase_id IN (SELECT id FROM purchases WHERE branch_code = @write_branch)";
         try (Connection c = DatabaseConfig.getConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {
@@ -726,7 +735,10 @@ public class PurchaseDAO {
             ps.setBigDecimal(11, item.getFurtherTaxPercent());
             ps.setBigDecimal(12, item.getSalesTaxAmount());
             ps.setBigDecimal(13, item.getFurtherTaxAmount());
-            ps.setLong(14, item.getId());
+            ps.setBigDecimal(14, item.getDiscountAmount());
+            ps.setBigDecimal(15, item.getAdvanceTaxPercent());
+            ps.setBigDecimal(16, item.getAdvanceTaxAmount());
+            ps.setLong(17, item.getId());
             ps.executeUpdate();
         }
     }

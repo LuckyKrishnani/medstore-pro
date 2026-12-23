@@ -44,6 +44,7 @@ public class HospitalBillingController {
 
     @FXML private ComboBox<HospitalCustomer> customerCombo;
     @FXML private TextField   custAddressField;
+    @FXML private TextField   custNtnField, storeNtnField;
     @FXML private Label       invNumberLabel;
     @FXML private DatePicker  invDatePicker;
     @FXML private TextField   refField;
@@ -135,6 +136,8 @@ public class HospitalBillingController {
         grnField.setText(inv.getGrnNo() != null ? inv.getGrnNo() : "");
         notesField.setText(inv.getNotes() != null ? inv.getNotes() : "");
         setPrintColumns(inv);
+        custNtnField.setText(inv.getCustomerNtn() != null ? inv.getCustomerNtn() : "");
+        storeNtnField.setText(inv.getStoreNtn() != null ? inv.getStoreNtn() : settingsNtn());
         discRateField.setText(inv.getDiscountRate() != null ? inv.getDiscountRate().stripTrailingZeros().toPlainString() : "0");
         taxRateField.setText(inv.getTaxRate() != null ? inv.getTaxRate().stripTrailingZeros().toPlainString() : "0");
         if (inv.getInvoiceDate() != null) invDatePicker.setValue(inv.getInvoiceDate());
@@ -198,6 +201,10 @@ public class HospitalBillingController {
         if (pendingEdit != null) Platform.runLater(this::applyPendingEdit);
         // The screen stays open between visits: an edit asked for on Hospital Invoices is loaded when shown again
         com.medstore.util.ScreenRefresh.whenShownAgain(itemsTable, () -> { if (pendingEdit != null) Platform.runLater(this::applyPendingEdit); });
+
+        fillStoreNtn(true);
+        // An NTN just changed in Settings shows here without logging out, unless another was typed
+        com.medstore.util.ScreenRefresh.whenShownAgain(storeNtnField, () -> fillStoreNtn(false));
 
         loadCustomersAsync();
         // Hospitals added on the Hospital Customers screen (or another PC) appear without logging out
@@ -405,7 +412,11 @@ public class HospitalBillingController {
     @FXML
     private void handleCustomerSelect() {
         HospitalCustomer c = customerCombo.getValue();
-        if (c != null) custAddressField.setText(c.getAddress() != null ? c.getAddress() : "");
+        if (c == null) return;
+        custAddressField.setText(c.getAddress() != null ? c.getAddress() : "");
+        // A saved invoice being changed keeps the NTN it was printed with
+        String ntn = editing != null ? editing.getCustomerNtn() : c.getNtn();
+        custNtnField.setText(ntn != null ? ntn : "");
     }
 
     @FXML
@@ -465,6 +476,8 @@ public class HospitalBillingController {
         quotedCustomer = null;
         customerCombo.setValue(null);
         custAddressField.clear();
+        custNtnField.clear();
+        fillStoreNtn(true);
         refField.clear();
         challanField.clear();
         grnField.clear();
@@ -496,6 +509,7 @@ public class HospitalBillingController {
         inv.setCustomerId(editing.getCustomerId());
         inv.setCustomerName(editing.getCustomerName());
         inv.setCustomerAddress(custAddressField.getText().trim());
+        readNtn(inv);
         inv.setRefNumber(refField.getText().trim());
         inv.setChallanNo(challanField.getText().trim());
         inv.setGrnNo(grnField.getText().trim());
@@ -548,6 +562,26 @@ public class HospitalBillingController {
         printColumnChecks().forEach((col, box) -> inv.setShown(col, box.isSelected()));
     }
 
+    private String filledNtn = "";
+
+    private static String settingsNtn() { return AppConfig.get("store_ntn", "").trim(); }
+
+    /** Puts the store's NTN (Settings) in its box; without {@code always}, only if nobody changed the box. */
+    private void fillStoreNtn(boolean always) {
+        if (!always && (editing != null || !filledNtn.equals(storeNtnField.getText()))) return;
+        filledNtn = settingsNtn();
+        storeNtnField.setText(filledNtn);
+    }
+
+    /** The NTN numbers as shown; one that is not known yet stays open, so a reprint picks it up later. */
+    private void readNtn(HospitalInvoice inv) {
+        String ours = storeNtnField.getText().trim(), theirs = custNtnField.getText().trim();
+        HospitalCustomer c = customerCombo.getValue();
+        boolean customerHasNone = c == null || c.getNtn() == null || c.getNtn().isBlank();
+        inv.setStoreNtn(ours.isEmpty() && settingsNtn().isEmpty() ? null : ours);
+        inv.setCustomerNtn(theirs.isEmpty() && customerHasNone ? null : theirs);
+    }
+
     private HospitalInvoice buildInvoice() {
         HospitalCustomer cust = customerCombo.getValue();
         HospitalInvoice inv = new HospitalInvoice();
@@ -559,6 +593,7 @@ public class HospitalBillingController {
         inv.setCustomerId(cust.getId());
         inv.setCustomerName(cust.getName());
         inv.setCustomerAddress(custAddressField.getText().trim());
+        readNtn(inv);
         inv.setNotes(notesField.getText().trim());
         readPrintColumns(inv);
         inv.setBranchCode(AppConfig.getActiveBranchCode().trim());

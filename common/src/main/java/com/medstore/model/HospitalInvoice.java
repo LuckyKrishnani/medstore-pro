@@ -121,6 +121,16 @@ public class HospitalInvoice {
                                MFG_DATE = "MFG_DATE", EXP_DATE = "EXP_DATE";
     public static final java.util.List<String> OPTIONAL_COLUMNS = java.util.List.of(PAK_SIZE, MFG_COMP, BATCH_NO, MFG_DATE, EXP_DATE);
 
+    /** Our NTN as printed on this bill. null (older invoices) = the one in Settings; empty = left off. */
+    private String storeNtn;
+    public String getStoreNtn() { return storeNtn; }
+    public void setStoreNtn(String v) { storeNtn = v == null ? null : v.trim(); }
+
+    /** The hospital's NTN as printed on this bill (from Hospital Customers); empty = left off. */
+    private String customerNtn;
+    public String getCustomerNtn() { return customerNtn; }
+    public void setCustomerNtn(String v) { customerNtn = v == null ? null : v.trim(); }
+
     private String hiddenColumns;
     public String getHiddenColumns() { return hiddenColumns; }
     public void setHiddenColumns(String v) { hiddenColumns = v == null || v.isBlank() ? null : v; }
