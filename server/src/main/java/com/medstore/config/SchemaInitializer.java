@@ -47,6 +47,7 @@ public final class SchemaInitializer {
         executeScript("/sql/migrate_bill_scans.sql");
         executeScript("/sql/migrate_quotations.sql");
         executeScript("/sql/migrate_revisions.sql");
+        executeScript("/sql/migrate_lists.sql");
         runInlineAlters();
         try { com.medstore.dao.HospitalLedger.recalcAll(); }
         catch (Exception e) { log.warn("Hospital ledger recalculation failed: {}", e.getMessage()); }

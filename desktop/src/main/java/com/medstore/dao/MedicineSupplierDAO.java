@@ -81,6 +81,14 @@ public class MedicineSupplierDAO {
         }
     }
 
+    public java.util.List<com.medstore.model.MedicineSupplier> search(java.lang.String text, int limit) throws java.sql.SQLException {
+        try {
+            return Remote.<java.util.List<com.medstore.model.MedicineSupplier>>call("MedicineSupplierDAO", "search", new TypeToken<java.util.List<com.medstore.model.MedicineSupplier>>(){}.getType(), text, limit);
+        } catch (RemoteError e) {
+            throw e.asSqlException();
+        }
+    }
+
     public void setPreferred(long medicineId, long supplierId) throws java.sql.SQLException {
         try {
             Remote.call("MedicineSupplierDAO", "setPreferred", void.class, medicineId, supplierId);

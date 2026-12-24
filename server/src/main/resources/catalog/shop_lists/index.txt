@@ -39,3 +39,14 @@ shop_2026_12 2026-12/cam-7.txt
 shop_2026_12 2026-12/sami.txt
 shop_2026_12 2026-12/shah.txt
 muller_2026_12 2026-12-muller/muller.txt
+mithi_2026_12 2026-12-mithi/marvi-martin-dow.txt
+mithi_2026_12 2026-12-mithi/marvi-tabros.txt
+mithi_2026_12 2026-12-mithi/marvi-abbott-werrick.txt
+mithi_2026_12 2026-12-mithi/marvi-barrett-neutro.txt
+mithi_2026_12 2026-12-mithi/mohan-1.txt
+mithi_2026_12 2026-12-mithi/mohan-2.txt
+mithi_2026_12 2026-12-mithi/memon.txt
+soni_2026_12 2026-12-soni/soni-atco.txt
+soni_2026_12 2026-12-soni/soni-indus-efroze-conti.txt
+soni_2026_12 2026-12-soni/soni-macter-adamjee.txt
+soni_2026_12 2026-12-soni/soni-sjg-matrix-kair-nutrico.txt

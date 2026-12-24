@@ -1,0 +1,47 @@
+name: Check
+
+# The checks themselves (tools/check.sh), shared by the Build and Release workflows.
+on:
+  workflow_call:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: check
+          MYSQL_DATABASE: medstore_test
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -pcheck"
+          --health-interval=5s --health-timeout=5s --health-retries=30
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_NAME: medstore_test
+      DB_USER: root
+      DB_PASSWORD: check
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      # Same collation as every real install (docker-compose.yml, LocalServer); MySQL's own default differs
+      - name: Give the test database the collation MedStore uses
+        run: mysql -h 127.0.0.1 -uroot -pcheck -e "ALTER DATABASE medstore_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+      - name: Build, test against MySQL, start the server and measure the lists
+        run: bash tools/check.sh
+      - name: Keep the built server and desktop jars
+        uses: actions/upload-artifact@v4
+        with:
+          name: medstore-jars
+          path: |
+            server/target/medstore-server.jar
+            desktop/target/medstore-desktop.jar
+            launcher/target/*.jar
+          if-no-files-found: error

@@ -33,14 +33,6 @@ public class HospitalInvoiceDAO {
         }
     }
 
-    public void revise(com.medstore.model.HospitalInvoice inv) throws java.sql.SQLException {
-        try {
-            Remote.call("HospitalInvoiceDAO", "revise", void.class, inv);
-        } catch (RemoteError e) {
-            throw e.asSqlException();
-        }
-    }
-
     public void delete(long id) throws java.sql.SQLException {
         try {
             Remote.call("HospitalInvoiceDAO", "delete", void.class, id);
@@ -108,6 +100,14 @@ public class HospitalInvoiceDAO {
     public java.util.List<com.medstore.model.HospitalDocument> listDocuments(long invoiceId) throws java.sql.SQLException {
         try {
             return Remote.<java.util.List<com.medstore.model.HospitalDocument>>call("HospitalInvoiceDAO", "listDocuments", new TypeToken<java.util.List<com.medstore.model.HospitalDocument>>(){}.getType(), invoiceId);
+        } catch (RemoteError e) {
+            throw e.asSqlException();
+        }
+    }
+
+    public void revise(com.medstore.model.HospitalInvoice inv) throws java.sql.SQLException {
+        try {
+            Remote.call("HospitalInvoiceDAO", "revise", void.class, inv);
         } catch (RemoteError e) {
             throw e.asSqlException();
         }

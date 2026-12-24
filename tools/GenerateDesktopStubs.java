@@ -85,7 +85,7 @@ public class GenerateDesktopStubs {
         }
 
         List<Method> methods = new ArrayList<>(Arrays.asList(cls.getDeclaredMethods()));
-        methods.sort(Comparator.comparing(Method::getName).thenComparingInt(Method::getParameterCount));
+        methods.sort(Comparator.comparing(Method::getName).thenComparingInt(Method::getParameterCount).thenComparing(Method::toGenericString));
         for (Method m : methods) {
             int mod = m.getModifiers();
             if (!Modifier.isPublic(mod) || Modifier.isStatic(mod) || m.isSynthetic() || m.isBridge()) continue;

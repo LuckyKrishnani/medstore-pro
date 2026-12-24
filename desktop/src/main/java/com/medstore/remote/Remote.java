@@ -159,9 +159,12 @@ public final class Remote {
             if (approval != null) b.header(RpcProtocol.APPROVAL_HEADER, approval);
         }
 
-        HttpResponse<String> r;
+        if (!isLocal(baseUrl)) b.header("Accept-Encoding", "gzip");   // lists shrink to a tenth on the way
+        HttpResponse<byte[]> r;
+        String text;
         try {
-            r = HTTP.send(b.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            r = HTTP.send(b.build(), HttpResponse.BodyHandlers.ofByteArray());
+            text = text(r.body(), r.headers().firstValue("Content-Encoding").orElse(""));
         } catch (IOException e) {
             log.warn("Cloud API unreachable ({}): {}", path, e.toString());
             throw new RemoteError("Network",
@@ -173,7 +176,7 @@ public final class Remote {
 
         JsonObject obj;
         try {
-            obj = JsonParser.parseString(r.body()).getAsJsonObject();
+            obj = JsonParser.parseString(text).getAsJsonObject();
         } catch (Exception e) {
             throw new RemoteError("BadResponse",
                 "Unexpected response from the server (HTTP " + r.statusCode() + "). Is the server address correct?",
@@ -196,6 +199,19 @@ public final class Remote {
             try { onSessionExpired.run(); } catch (Exception ignored) {}
         }
         throw new RemoteError(type, message, r.statusCode());
+    }
+
+    /** The server on this same PC: compressing would only cost time. */
+    static boolean isLocal(String url) {
+        String h = URI.create(url).getHost();
+        return "127.0.0.1".equals(h) || "localhost".equalsIgnoreCase(h);
+    }
+
+    static String text(byte[] body, String encoding) throws IOException {
+        if (!"gzip".equalsIgnoreCase(encoding)) return new String(body, StandardCharsets.UTF_8);
+        try (var in = new java.util.zip.GZIPInputStream(new java.io.ByteArrayInputStream(body))) {
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        }
     }
 
     /** Adds the app version and PC id to a request (the server records them and checks the minimum). */

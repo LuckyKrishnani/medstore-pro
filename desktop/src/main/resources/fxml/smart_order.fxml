@@ -129,7 +129,7 @@
             <Tab text="Supplier Mappings"><graphic><FontIcon iconLiteral="mdi2l-link-variant"/></graphic>
                 <VBox spacing="0">
                     <HBox styleClass="align-left, pad-10-14-10-14, bg-surface-alt, bd-border, bw-0-0-1-0, gap-10">
-                        <TextField fx:id="mappingSearch" promptText="Search medicine or supplier…"
+                        <TextField fx:id="mappingSearch" promptText="Search all links by medicine or supplier…"
                                    prefWidth="260" onKeyReleased="#handleMappingSearch"/>
                         <Region HBox.hgrow="ALWAYS"/>
                         <Button text="Bulk Assign" onAction="#handleBulkAssign" styleClass="btn-dark-green"><graphic><FontIcon iconLiteral="mdi2p-package-variant-closed"/></graphic></Button>

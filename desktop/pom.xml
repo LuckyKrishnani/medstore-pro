@@ -8,13 +8,22 @@
     <parent>
         <groupId>com.medstore</groupId>
         <artifactId>medstore-parent</artifactId>
-        <version>2.3.3</version>
+        <version>2.3.4</version>
     </parent>
 
     <artifactId>medstore-desktop</artifactId>
     <name>MedStore Pro Desktop (cloud client)</name>
 
     <dependencies>
+        <!-- Nothing on the classpath: only makes Maven finish the server jar first, also with -T, so it can be embedded below -->
+        <dependency>
+            <groupId>com.medstore</groupId>
+            <artifactId>medstore-server</artifactId>
+            <version>${project.version}</version>
+            <type>pom</type>
+            <scope>provided</scope>
+            <exclusions><exclusion><groupId>*</groupId><artifactId>*</artifactId></exclusion></exclusions>
+        </dependency>
         <dependency>
             <groupId>com.medstore</groupId>
             <artifactId>medstore-common</artifactId>

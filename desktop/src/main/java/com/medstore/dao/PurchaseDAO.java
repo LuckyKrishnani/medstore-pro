@@ -149,6 +149,14 @@ public class PurchaseDAO {
         }
     }
 
+    public void revise(com.medstore.model.Purchase p) throws java.sql.SQLException {
+        try {
+            Remote.call("PurchaseDAO", "revise", void.class, p);
+        } catch (RemoteError e) {
+            throw e.asSqlException();
+        }
+    }
+
     public long save(com.medstore.model.Purchase purchase) throws java.sql.SQLException {
         try {
             return Remote.<Long>call("PurchaseDAO", "save", Long.class, purchase);
@@ -192,14 +200,6 @@ public class PurchaseDAO {
     public java.util.List<com.medstore.model.Purchase> searchByProduct(java.lang.String term) throws java.sql.SQLException {
         try {
             return Remote.<java.util.List<com.medstore.model.Purchase>>call("PurchaseDAO", "searchByProduct", new TypeToken<java.util.List<com.medstore.model.Purchase>>(){}.getType(), term);
-        } catch (RemoteError e) {
-            throw e.asSqlException();
-        }
-    }
-
-    public void revise(com.medstore.model.Purchase p) throws java.sql.SQLException {
-        try {
-            Remote.call("PurchaseDAO", "revise", void.class, p);
         } catch (RemoteError e) {
             throw e.asSqlException();
         }

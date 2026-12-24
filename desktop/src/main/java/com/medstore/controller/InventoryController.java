@@ -5,6 +5,8 @@ import com.medstore.dao.MedicineDAO;
 import com.medstore.dao.SupplierDAO;
 import com.medstore.model.Medicine;
 import com.medstore.model.MedicineBatch;
+import com.medstore.model.MedicinePage;
+import com.medstore.model.MedicineQuery;
 import com.medstore.model.SaleUnits;
 import com.medstore.model.Supplier;
 import com.medstore.service.ExportService;
@@ -12,12 +14,12 @@ import com.medstore.util.AlertUtil;
 import com.medstore.util.Shell;
 import com.medstore.util.Tables;
 import com.medstore.util.Toast;
+import javafx.animation.PauseTransition;
 import javafx.animation.TranslateTransition;
 import javafx.application.Platform;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
-import javafx.collections.transformation.FilteredList;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.control.*;
@@ -37,11 +39,11 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Predicate;
 
 /**
  * Inventory list page. The table fills the screen; filter chips narrow it to low stock,
- * expiring or expired items. Clicking a row opens a drawer on the right with the medicine's
+ * expiring or expired items. The server filters, sorts and counts; the table holds only the rows
+ * scrolled to so far, so the screen stays fast however many medicines the branch has. Clicking a row opens a drawer on the right with the medicine's
  * facts, its batches and the edit form; "Add medicine" opens the same drawer empty.
  */
 public class InventoryController {
@@ -52,7 +54,6 @@ public class InventoryController {
 
     @FXML private BorderPane  root;
     @FXML private TextField   searchField;
-    @FXML private CheckBox    showCatalogCheck;
     @FXML private ComboBox<String>   companyFilterCombo;
     @FXML private ComboBox<Supplier> distFilterCombo;
     @FXML private ToggleButton chipAll, chipLow, chipExpiring, chipExpired;
@@ -116,7 +117,13 @@ public class InventoryController {
     @FXML private Button newBtn;
 
     private final ObservableList<Medicine> medicines = FXCollections.observableArrayList();
-    private final FilteredList<Medicine> shown = new FilteredList<>(medicines, m -> true);
+    /** Rows fetched at a time; the next ones come when the list is scrolled near its end. */
+    private static final int PAGE = 100;
+    private final PauseTransition searchDebounce = new PauseTransition(Duration.millis(250));
+    private int     listSeq;            // number of the latest request: answers to older ones are dropped
+    private int     total;              // medicines matching the filters, on the server
+    private boolean loadingMore;
+    private String  shownSort = "";     // the column order the rows on screen were fetched in
     private final ToggleGroup chips = new ToggleGroup();
     private boolean canEdit;
 
@@ -156,7 +163,8 @@ public class InventoryController {
             (obs, old, med) -> { if (med != null) openDrawerFor(med); }
         );
 
-        searchField.textProperty().addListener((obs, old, val) -> applyFilter());
+        searchDebounce.setOnFinished(e -> applyFilter());
+        searchField.textProperty().addListener((obs, old, val) -> searchDebounce.playFromStart());
         companyFilterCombo.valueProperty().addListener((obs, old, val) -> applyFilter());
         distFilterCombo.valueProperty().addListener((obs, old, val) -> applyFilter());
         nameField.textProperty().addListener((o, a, b) -> showError(nameField, nameError, false));
@@ -183,26 +191,19 @@ public class InventoryController {
         });
     }
 
-    private Predicate<Medicine> chipFilter() {
+    private String chipStatus() {
         Toggle t = chips.getSelectedToggle();
-        if (t == chipLow)      return Medicine::isLowStock;
-        if (t == chipExpiring) return m -> inStock(m) && m.isExpiringSoon(EXPIRING_DAYS);
-        if (t == chipExpired)  return m -> inStock(m) && m.isExpired();
-        return m -> true;
+        if (t == chipLow)      return MedicineQuery.LOW;
+        if (t == chipExpiring) return MedicineQuery.EXPIRING;
+        if (t == chipExpired)  return MedicineQuery.EXPIRED;
+        return MedicineQuery.ALL;
     }
 
-    private static boolean inStock(Medicine m) {
-        return m.getStockQuantity() != null && m.getStockQuantity().signum() > 0;
-    }
-
-    private void updateChipCounts() {
-        long low = medicines.stream().filter(Medicine::isLowStock).count();
-        long soon = medicines.stream().filter(m -> inStock(m) && m.isExpiringSoon(EXPIRING_DAYS)).count();
-        long gone = medicines.stream().filter(m -> inStock(m) && m.isExpired()).count();
-        chipAll.setText("All  " + medicines.size());
-        chipLow.setText("Low stock  " + low);
-        chipExpiring.setText("Expiring ≤ " + EXPIRING_DAYS + " days  " + soon);
-        chipExpired.setText("Expired  " + gone);
+    private void showCounts(MedicinePage.Counts n) {
+        chipAll.setText("All  " + n.all);
+        chipLow.setText("Low stock  " + n.low);
+        chipExpiring.setText("Expiring ≤ " + EXPIRING_DAYS + " days  " + n.expiring);
+        chipExpired.setText("Expired  " + n.expired);
     }
 
     // ── Table ──────────────────────────────────────────────────────────────────
@@ -260,17 +261,23 @@ public class InventoryController {
             }
         });
 
-        SortedListHolder.bind(medicineTable, shown);
+        medicineTable.setItems(medicines);
+        colName.setId("name"); colGeneric.setId("generic"); colCompany.setId("company");
+        colDistributor.setId("distributor"); colStock.setId("stock"); colSalePrice.setId("price");
+        colExpiry.setId("expiry"); colBatch.setId("batch"); colBarcode.setId("barcode");
+        // A click on a column header sorts the whole list, not just the rows fetched so far
+        medicineTable.setSortPolicy(t -> {
+            if (!sortKey().equals(shownSort)) applyFilter();
+            return true;
+        });
+        // Fetch the next rows as soon as one near the end comes into view
+        medicineTable.setRowFactory(t -> new TableRow<>() {
+            @Override protected void updateItem(Medicine m, boolean empty) {
+                super.updateItem(m, empty);
+                if (!empty && getIndex() >= medicines.size() - 25) Platform.runLater(InventoryController.this::loadMore);
+            }
+        });
         medicineTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
-    }
-
-    /** Keeps column sorting working on top of the filtered list. */
-    private static final class SortedListHolder {
-        static void bind(TableView<Medicine> t, FilteredList<Medicine> f) {
-            javafx.collections.transformation.SortedList<Medicine> s = new javafx.collections.transformation.SortedList<>(f);
-            s.comparatorProperty().bind(t.comparatorProperty());
-            t.setItems(s);
-        }
     }
 
     private void setupBatchTable() {
@@ -456,17 +463,95 @@ public class InventoryController {
         }, "reload-batches").start();
     }
 
-    private void loadMedicines() {
+    /** Fetches the list again (after a change), with the counts on the filter chips. */
+    private void loadMedicines() { fetch(true, Math.max(PAGE, Math.min(medicines.size(), 500))); }
+
+    /** The filters or the order changed: start again from the first rows. */
+    private void applyFilter() { fetch(false, PAGE); }
+
+    private String sortKey() {
+        if (medicineTable.getSortOrder().isEmpty()) return "";
+        TableColumn<Medicine, ?> c = medicineTable.getSortOrder().get(0);
+        return c.getId() + (c.getSortType() == TableColumn.SortType.DESCENDING ? " desc" : "");
+    }
+
+    private MedicineQuery query(int offset, int limit) {
+        MedicineQuery q = new MedicineQuery();
+        q.text = searchField.getText() == null ? "" : searchField.getText().trim();
+        q.company = companyFilterCombo.getValue();
+        q.supplierId = distFilterCombo.getValue() == null ? 0 : distFilterCombo.getValue().getId();
+        q.status = chipStatus();
+        q.expiringDays = EXPIRING_DAYS;
+        String sort = sortKey();
+        q.descending = sort.endsWith(" desc");
+        q.sort = sort.isEmpty() ? null : sort.replace(" desc", "");
+        q.offset = offset;
+        q.limit = limit;
+        return q;
+    }
+
+    private void fetch(boolean withCounts, int limit) {
+        searchDebounce.stop();
+        int seq = ++listSeq;
+        loadingMore = false;
+        shownSort = sortKey();
+        MedicineQuery q = query(0, limit);
+        q.withCounts = withCounts;
         statusLabel.setText("Loading…");
         new Thread(() -> {
             try {
-                List<Medicine> list = showCatalogCheck != null && showCatalogCheck.isSelected()
-                    ? medicineDAO.findAll() : medicineDAO.findInUse();
-                Platform.runLater(() -> { medicines.setAll(list); updateChipCounts(); applyFilter(); });
+                MedicinePage page = medicineDAO.findPage(q);
+                Platform.runLater(() -> {
+                    if (page.counts != null) showCounts(page.counts);
+                    if (seq != listSeq) return;
+                    total = page.total;
+                    medicines.setAll(page.rows);
+                    showStatus();
+                });
             } catch (Exception e) {
-                Platform.runLater(() -> { statusLabel.setText(""); AlertUtil.error("Load Error", e.getMessage()); });
+                Platform.runLater(() -> {
+                    if (seq != listSeq) return;
+                    statusLabel.setText("");
+                    AlertUtil.error("Load Error", e.getMessage());
+                });
             }
         }, "load-medicines").start();
+    }
+
+    /** Appends the next rows (called while scrolling). */
+    private void loadMore() {
+        if (loadingMore || medicines.size() >= total) return;
+        loadingMore = true;
+        int seq = listSeq;
+        MedicineQuery q = query(medicines.size(), PAGE);
+        new Thread(() -> {
+            try {
+                MedicinePage page = medicineDAO.findPage(q);
+                Platform.runLater(() -> {
+                    if (seq != listSeq) return;                       // the filters changed meanwhile
+                    // rows added or removed on another PC shift the parts: never show one twice
+                    java.util.Set<Long> have = new java.util.HashSet<>();
+                    for (Medicine m : medicines) have.add(m.getId());
+                    page.rows.removeIf(m -> have.contains(m.getId()));
+                    total = page.rows.isEmpty() ? medicines.size() : page.total;
+                    medicines.addAll(page.rows);
+                    loadingMore = false;
+                    showStatus();
+                });
+            } catch (Exception e) {
+                log.warn("Could not load more medicines: {}", e.getMessage());
+                Platform.runLater(() -> { if (seq == listSeq) loadingMore = false; });   // scrolling tries again
+            }
+        }, "load-more-medicines").start();
+    }
+
+    private void showStatus() {
+        statusLabel.setText(medicines.size() >= total ? String.format("%,d medicines", total)
+                : String.format("Showing %,d of %,d (scroll for more)", medicines.size(), total));
+        boolean filtered = !query(0, 1).text.isEmpty() || companyFilterCombo.getValue() != null
+                || distFilterCombo.getValue() != null || chips.getSelectedToggle() != chipAll;
+        emptyLabel.setText(filtered ? "No medicines match these filters."
+                : "No medicines yet. Use “Add medicine” or Import CSV.");
     }
 
     private void loadCategories() {
@@ -529,28 +614,6 @@ public class InventoryController {
                 log.warn("Could not load company names", e);
             }
         }, "load-companies").start();
-    }
-
-    private void applyFilter() {
-        String lower = searchField.getText() != null ? searchField.getText().toLowerCase().trim() : "";
-        String companyFilter = companyFilterCombo.getValue();
-        Supplier distFilter  = distFilterCombo.getValue();
-        Predicate<Medicine> chip = chipFilter();
-        shown.setPredicate(m -> {
-            boolean textOk = lower.isBlank() ||
-                (m.getName()         != null && m.getName().toLowerCase().contains(lower)) ||
-                (m.getBarcode()      != null && m.getBarcode().toLowerCase().contains(lower)) ||
-                (m.getGenericName()  != null && m.getGenericName().toLowerCase().contains(lower)) ||
-                (m.getManufacturer() != null && m.getManufacturer().toLowerCase().contains(lower)) ||
-                (m.getSupplierName() != null && m.getSupplierName().toLowerCase().contains(lower));
-            boolean companyOk = companyFilter == null || companyFilter.equalsIgnoreCase(m.getManufacturer());
-            boolean distOk = distFilter == null || distFilter.getId() == m.getSupplierId();
-            return textOk && companyOk && distOk && chip.test(m);
-        });
-        statusLabel.setText(shown.size() == medicines.size() ? medicines.size() + " medicines"
-                : shown.size() + " of " + medicines.size() + " medicines");
-        emptyLabel.setText(medicines.isEmpty() ? "No medicines yet. Use “Add medicine” or Import CSV."
-                : "No medicines match these filters.");
     }
 
     // ── Drawer ─────────────────────────────────────────────────────────────────
@@ -746,10 +809,27 @@ public class InventoryController {
 
     @FXML
     private void handlePrint() {
-        List<Medicine> items = medicineTable.getItems();
-        if (items == null || items.isEmpty()) {
-            AlertUtil.warn("No Data", "No medicines to print."); return;
-        }
+        if (medicines.isEmpty()) { AlertUtil.warn("No Data", "No medicines to print."); return; }
+        // The paper lists every match, not only the rows scrolled to
+        MedicineQuery first = query(0, MedicineQuery.MAX_LIMIT);
+        statusLabel.setText("Preparing the print…");
+        new Thread(() -> {
+            try {
+                List<Medicine> items = new ArrayList<>();
+                MedicinePage page;
+                do {
+                    first.offset = items.size();
+                    page = medicineDAO.findPage(first);
+                    items.addAll(page.rows);
+                } while (!page.rows.isEmpty() && items.size() < page.total);
+                Platform.runLater(() -> { showStatus(); printPreview(items); });
+            } catch (Exception e) {
+                Platform.runLater(() -> { showStatus(); AlertUtil.error("Print Error", e.getMessage()); });
+            }
+        }, "print-medicines").start();
+    }
+
+    private void printPreview(List<Medicine> items) {
         String[] headers = {"Barcode", "Name", "Category", "Stock", "Sale Price", "Expiry", "Batch"};
         List<String[]> rows = new ArrayList<>();
         for (Medicine m : items) {

@@ -10,7 +10,12 @@ permissions:
   contents: write
 
 jobs:
+  # No release is made unless every check passes
+  check:
+    uses: ./.github/workflows/check.yml
+
   release:
+    needs: check
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -32,6 +37,12 @@ jobs:
       - name: Build and test
         shell: bash
         run: mvn -B install
+
+      - name: The app must hold this build's server
+        shell: bash
+        run: |
+          jar tf desktop/target/medstore-desktop.jar | grep -qx "local-server/medstore-server.jar" \
+            || { echo "medstore-desktop.jar has no built-in server"; exit 1; }
 
       - name: Get WiX Toolset 3 (used by jpackage for the setup program)
         shell: pwsh

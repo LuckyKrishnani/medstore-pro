@@ -1022,7 +1022,7 @@ public class PurchaseDAO {
              PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setDate(1, Date.valueOf(from));
             ps.setDate(2, Date.valueOf(to));
-            for (int i = 3; i <= 11; i++) ps.setString(i, q);
+            for (int i = 3; i <= 9; i++) ps.setString(i, q);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) list.add(mapHeader(rs));
             }

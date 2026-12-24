@@ -88,6 +88,28 @@ public class MedicineSupplierDAO {
         return list;
     }
 
+    /** Links whose medicine or distributor name contains the text, by medicine name; at most {@code limit}. */
+    public List<MedicineSupplier> search(String text, int limit) throws SQLException {
+        String q = "%" + MedicineDAO.likeEscape(text == null ? "" : text.trim()) + "%";
+        List<MedicineSupplier> list = new ArrayList<>();
+        try (Connection c = DatabaseConfig.getConnection();
+             PreparedStatement ps = c.prepareStatement(
+                 "SELECT ms.*, m.name AS medicine_name, s.name AS supplier_name, s.phone AS supplier_phone " +
+                 "FROM medicine_suppliers ms JOIN medicines m ON m.id = ms.medicine_id " +
+                 "JOIN suppliers s ON s.id = ms.supplier_id " +
+                 "WHERE m.is_active = TRUE AND (m.name LIKE ? OR s.name LIKE ?)" + BranchFilter.and("m.branch_code") +
+                 " ORDER BY m.name, ms.is_preferred DESC, ms.id LIMIT ?")) {
+            ps.setString(1, q);
+            ps.setString(2, q);
+            int i = BranchFilter.bind(ps, 3);
+            ps.setInt(i, Math.max(1, Math.min(limit, 1000)));
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) list.add(map(rs, true, true));
+            }
+        }
+        return list;
+    }
+
     /** Returns the preferred supplier for a medicine, or the cheapest if none is marked preferred. */
     public Optional<MedicineSupplier> findPreferredForMedicine(long medicineId) throws SQLException {
         List<MedicineSupplier> list = findByMedicineId(medicineId);

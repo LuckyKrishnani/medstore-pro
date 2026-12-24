@@ -5,7 +5,6 @@ import com.medstore.dao.MedicineDAO;
 import com.medstore.dao.QuotationDAO;
 import com.medstore.dao.SettingsDAO;
 import com.medstore.model.HospitalCustomer;
-import com.medstore.model.Medicine;
 import com.medstore.model.Quotation;
 import com.medstore.service.QuotationPrintService;
 import com.medstore.util.AlertUtil;
@@ -333,11 +332,11 @@ public class QuotationController {
         background("quotation-catalogue", () -> {
             TreeSet<String> names = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
             Map<String, String> paks = new HashMap<>();
-            for (Medicine m : new MedicineDAO().findAll()) {
-                if (m.getName() == null || m.getName().isBlank()) continue;
-                String n = m.getName().trim();
+            for (com.medstore.model.MedicineName m : new MedicineDAO().findNames()) {
+                if (m.name == null || m.name.isBlank()) continue;
+                String n = m.name.trim();
                 names.add(n);
-                if (m.getPackSize() > 1) paks.putIfAbsent(n, "1x" + m.getPackSize());
+                if (m.packSize > 1) paks.putIfAbsent(n, "1x" + m.packSize);
             }
             cataloguePak = paks;
             catalogue = List.copyOf(names);

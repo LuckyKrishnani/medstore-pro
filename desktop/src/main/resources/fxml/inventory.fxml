@@ -42,9 +42,6 @@
                 <ToggleButton fx:id="chipExpired" text="Expired" styleClass="chip"/>
                 <ComboBox fx:id="companyFilterCombo" prefWidth="150" minWidth="90" promptText="All companies"/>
                 <ComboBox fx:id="distFilterCombo" prefWidth="150" minWidth="90" promptText="All distributors"/>
-                <CheckBox fx:id="showCatalogCheck" text="Show catalogue" onAction="#handleRefresh" minWidth="-Infinity">
-                    <tooltip><Tooltip text="Also list catalogue medicines this branch has never stocked"/></tooltip>
-                </CheckBox>
                 <Label fx:id="statusLabel" styleClass="muted" minWidth="-Infinity"/>
                 <Button onAction="#handleRefresh" styleClass="btn-icon">
                     <graphic><FontIcon iconLiteral="mdi2r-refresh"/></graphic>

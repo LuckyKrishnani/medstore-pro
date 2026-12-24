@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class AccessPolicyTest {
 
     /** Remote targets as registered in ServerMain (class names; loaded without running static blocks). */
-    private static final Map<String, String> TARGETS = Map.ofEntries(
+    static final Map<String, String> TARGETS = Map.ofEntries(
         Map.entry("BranchDAO", "com.medstore.dao.BranchDAO"),
         Map.entry("BillDAO", "com.medstore.dao.BillDAO"),
         Map.entry("CashFlowDAO", "com.medstore.dao.CashFlowDAO"),

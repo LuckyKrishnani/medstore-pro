@@ -24,7 +24,7 @@ import java.util.regex.Pattern;
  * already has (same name) is left as it is; only the distributor link is added.
  *
  * The old built-in online catalogue (pk_medicines) is retired once per branch: its entries that
- * never had stock are switched off. Set CATALOG_SEED=false to switch all of this off.
+ * never had stock are switched off, then deleted together with the companies that came only with them. Set CATALOG_SEED=false to switch all of this off.
  *
  * To add a new list: put its file in a new folder under catalog/shop_lists/ and add its lines to
  * index.txt under a NEW batch name; every branch then gets it on the next server start.
@@ -63,6 +63,7 @@ public final class CatalogSeeder {
                     seed(c, branch, batch, batches.get(batch));
                 }
             }
+            deleteOldCatalogue(c);
         } catch (Exception e) {
             log.error("Catalogue seeding failed (the server keeps running): {}", e.getMessage(), e);
         }
@@ -130,6 +131,72 @@ public final class CatalogSeeder {
         } finally {
             c.setAutoCommit(auto);
         }
+    }
+
+    /**
+     * Deletes the old online catalogue for good: its medicines that were switched off, never stocked and
+     * are named on no bill, purchase, order or any other record, and then the companies that came only
+     * with them. A company with a medicine left, or with a description someone typed, stays.
+     * Runs at every start; once there is nothing left it only costs one quick query.
+     *
+     * @return {medicines deleted, companies deleted}
+     */
+    static synchronized int[] deleteOldCatalogue(Connection c) throws SQLException {
+        // every table that points at a medicine, whatever a later version adds
+        StringBuilder unused = new StringBuilder();
+        try (PreparedStatement ps = c.prepareStatement(
+                "SELECT k.table_name, k.column_name FROM information_schema.columns k " +
+                "JOIN information_schema.tables t ON t.table_schema = k.table_schema AND t.table_name = k.table_name " +
+                "WHERE k.table_schema = DATABASE() AND t.table_type = 'BASE TABLE' AND k.column_name LIKE '%medicine\\_id'");
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                unused.append(" AND NOT EXISTS (SELECT 1 FROM `").append(rs.getString(1)).append("` x WHERE x.`")
+                      .append(rs.getString(2)).append("` = m.id)");
+            }
+        }
+        boolean auto = c.getAutoCommit();
+        c.setAutoCommit(false);
+        try {
+            List<Long> ids = new ArrayList<>();
+            Set<String> companies = new HashSet<>();
+            try (Statement st = c.createStatement(); ResultSet rs = st.executeQuery(
+                    "SELECT m.id, m.manufacturer FROM medicines m WHERE m.from_catalog = 1 AND m.is_active = 0 " +
+                    "AND m.stock_quantity = 0 AND m.expired_quantity = 0" + unused)) {
+                while (rs.next()) {
+                    ids.add(rs.getLong(1));
+                    if (rs.getString(2) != null) companies.add(rs.getString(2).trim().toLowerCase(Locale.ROOT));
+                }
+            }
+            if (ids.isEmpty()) { c.rollback(); return new int[]{0, 0}; }
+
+            int medicines = deleteByIds(c, "medicines", ids);
+            List<Long> gone = new ArrayList<>();
+            try (Statement st = c.createStatement(); ResultSet rs = st.executeQuery(
+                    "SELECT c.id, c.name FROM companies c LEFT JOIN (SELECT DISTINCT manufacturer FROM medicines) m " +
+                    "ON m.manufacturer = c.name WHERE m.manufacturer IS NULL AND COALESCE(c.description, '') = ''")) {
+                while (rs.next()) if (companies.contains(rs.getString(2).trim().toLowerCase(Locale.ROOT))) gone.add(rs.getLong(1));
+            }
+            int removed = deleteByIds(c, "companies", gone);
+            c.commit();
+            log.info("Old online catalogue: deleted {} unused medicines and {} unused companies", medicines, removed);
+            return new int[]{medicines, removed};
+        } catch (SQLException | RuntimeException e) {
+            c.rollback();
+            throw e;
+        } finally {
+            c.setAutoCommit(auto);
+        }
+    }
+
+    private static int deleteByIds(Connection c, String table, List<Long> ids) throws SQLException {
+        int n = 0;
+        try (Statement st = c.createStatement()) {
+            for (int i = 0; i < ids.size(); i += 1000) {
+                String in = ids.subList(i, Math.min(i + 1000, ids.size())).toString();   // [1, 2, 3]
+                n += st.executeUpdate("DELETE FROM " + table + " WHERE id IN (" + in.substring(1, in.length() - 1) + ")");
+            }
+        }
+        return n;
     }
 
     // ── loading the lists ─────────────────────────────────────────────────────

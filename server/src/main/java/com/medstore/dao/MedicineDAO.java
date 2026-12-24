@@ -4,6 +4,9 @@ import com.medstore.config.DatabaseConfig;
 import com.medstore.model.BatchRules;
 import com.medstore.model.Medicine;
 import com.medstore.model.MedicineBatch;
+import com.medstore.model.MedicineName;
+import com.medstore.model.MedicinePage;
+import com.medstore.model.MedicineQuery;
 import com.medstore.stock.BatchAllocator;
 import com.medstore.stock.StockLedger;
 import com.medstore.util.SessionManager;
@@ -72,6 +75,100 @@ public class MedicineDAO {
     public List<Medicine> findInUse() throws SQLException {
         return list(SQL_BASE + "WHERE m.is_active = TRUE AND m.from_catalog <> 1" + BranchFilter.and("m.branch_code")
                     + " ORDER BY m.name, m.branch_code", null);
+    }
+
+    /** Columns the Inventory list can be ordered by. */
+    private static final java.util.Map<String, String> SORTS = java.util.Map.of(
+        "name", "m.name", "generic", "m.generic_name", "company", "m.manufacturer", "distributor", "s.name",
+        "stock", "m.stock_quantity", "price", "m.sale_price", "expiry", "COALESCE(m.expiry_date,'9999-12-31')",
+        "batch", "m.batch_number", "barcode", "m.barcode");
+
+    private static final String LOW_COND = "(m.from_catalog = 0 AND m.stock_quantity <= m.minimum_stock)";
+    private static final String EXPIRING_COND =
+        "(m.stock_quantity > 0 AND m.expiry_date >= CURDATE() AND m.expiry_date < DATE_ADD(CURDATE(), INTERVAL ? DAY))";
+    /** Also medicines whose whole stock has expired: their usable stock is 0. */
+    private static final String EXPIRED_COND =
+        "(m.expired_quantity > 0 OR (m.stock_quantity > 0 AND m.expiry_date < CURDATE()))";
+
+    /**
+     * One part of the Inventory list. The branch may hold ten thousand medicines; the screen shows a
+     * few dozen, so filtering and ordering happen here and only the asked-for rows travel.
+     */
+    public MedicinePage findPage(MedicineQuery q) throws SQLException {
+        if (q == null) q = new MedicineQuery();
+        int days = Math.max(0, Math.min(q.expiringDays, 3650));
+        StringBuilder where = new StringBuilder("WHERE m.is_active = TRUE AND m.from_catalog <> 1");
+        List<Object> params = new ArrayList<>();
+        if (BranchFilter.current() != null) { where.append(" AND m.branch_code = ?"); params.add(BranchFilter.current()); }
+        String t = q.text == null ? "" : likeEscape(q.text.trim());
+        if (!t.isEmpty()) {
+            where.append(" AND (m.name LIKE ? OR m.generic_name LIKE ? OR m.barcode LIKE ? OR m.manufacturer LIKE ? OR s.name LIKE ?)");
+            for (int i = 0; i < 5; i++) params.add("%" + t + "%");
+        }
+        if (q.company != null && !q.company.isBlank()) { where.append(" AND m.manufacturer = ?"); params.add(q.company); }
+        if (q.supplierId > 0) { where.append(" AND m.supplier_id = ?"); params.add(q.supplierId); }
+        if (MedicineQuery.LOW.equals(q.status)) where.append(" AND ").append(LOW_COND);
+        else if (MedicineQuery.EXPIRED.equals(q.status)) where.append(" AND ").append(EXPIRED_COND);
+        else if (MedicineQuery.EXPIRING.equals(q.status)) { where.append(" AND ").append(EXPIRING_COND); params.add(days); }
+
+        // m.id last: rows with equal values must not move between one part and the next
+        String column = q.sort == null ? null : SORTS.get(q.sort);
+        List<Object> orderParams = List.of();
+        String order;
+        if (column != null) order = column + (q.descending ? " DESC" : " ASC") + ", m.name, m.id";
+        else if (!t.isEmpty()) { order = SQL_RANK + ", m.name, m.id"; orderParams = rankParams(t); }
+        else order = "m.name, m.id";
+
+        String from = "FROM medicines m LEFT JOIN suppliers s ON s.id = m.supplier_id ";
+        MedicinePage page = new MedicinePage();
+        try (Connection c = DatabaseConfig.getConnection()) {
+            page.total = count(c, "SELECT COUNT(*) " + from + where, params)[0];
+            if (q.withCounts) {
+                List<Object> cp = new ArrayList<>(List.of(days));
+                if (BranchFilter.current() != null) cp.add(BranchFilter.current());
+                int[] n = count(c, "SELECT COUNT(*), COALESCE(SUM(" + LOW_COND + "),0), COALESCE(SUM(" + EXPIRING_COND
+                        + "),0), COALESCE(SUM(" + EXPIRED_COND + "),0) FROM medicines m "
+                        + "WHERE m.is_active = TRUE AND m.from_catalog <> 1" + BranchFilter.and("m.branch_code"), cp);
+                page.counts = new MedicinePage.Counts();
+                page.counts.all = n[0]; page.counts.low = n[1]; page.counts.expiring = n[2]; page.counts.expired = n[3];
+            }
+        }
+        // Pick the rows first, then work out batch figures for those rows only
+        List<Object> all = new ArrayList<>(params);
+        all.addAll(orderParams);
+        all.add(Math.max(1, Math.min(q.limit, MedicineQuery.MAX_LIMIT)));
+        all.add(Math.max(0, q.offset));
+        all.addAll(orderParams);
+        page.rows = list(SQL_BASE + "JOIN (SELECT m.id " + from + where + " ORDER BY " + order + " LIMIT ? OFFSET ?) p ON p.id = m.id "
+                         + "ORDER BY " + order, all);
+        return page;
+    }
+
+    private static int[] count(Connection c, String sql, List<Object> params) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement(sql)) {
+            for (int i = 0; i < params.size(); i++) ps.setObject(i + 1, params.get(i));
+            try (ResultSet rs = ps.executeQuery()) {
+                rs.next();
+                int[] n = new int[rs.getMetaData().getColumnCount()];
+                for (int i = 0; i < n.length; i++) n[i] = rs.getInt(i + 1);
+                return n;
+            }
+        }
+    }
+
+    /** Names and pack sizes only, for name suggestions (the full rows are twenty times larger). */
+    public List<MedicineName> findNames() throws SQLException {
+        List<MedicineName> out = new ArrayList<>();
+        try (Connection c = DatabaseConfig.getConnection();
+             PreparedStatement ps = c.prepareStatement("SELECT m.name, MAX(m.pack_size) FROM medicines m " +
+                     "WHERE m.is_active = TRUE AND m.from_catalog <> 1" + BranchFilter.and("m.branch_code") +
+                     " GROUP BY m.name ORDER BY m.name")) {
+            BranchFilter.bind(ps, 1);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) out.add(new MedicineName(rs.getString(1), rs.getInt(2)));
+            }
+        }
+        return out;
     }
 
     /** Returns active medicines that have no entry in medicine_suppliers. */
@@ -708,9 +805,7 @@ public class MedicineDAO {
                 BranchFilter.bind(ps, 1);
             } else {
                 for (int i = 0; i < params.size(); i++) {
-                    Object p = params.get(i);
-                    if (p instanceof Long l) ps.setLong(i + 1, l);
-                    else ps.setString(i + 1, (String) p);
+                    ps.setObject(i + 1, params.get(i));
                 }
             }
             try (ResultSet rs = ps.executeQuery()) {

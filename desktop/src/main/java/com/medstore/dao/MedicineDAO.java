@@ -97,6 +97,22 @@ public class MedicineDAO {
         }
     }
 
+    public java.util.List<com.medstore.model.MedicineName> findNames() throws java.sql.SQLException {
+        try {
+            return Remote.<java.util.List<com.medstore.model.MedicineName>>call("MedicineDAO", "findNames", new TypeToken<java.util.List<com.medstore.model.MedicineName>>(){}.getType());
+        } catch (RemoteError e) {
+            throw e.asSqlException();
+        }
+    }
+
+    public com.medstore.model.MedicinePage findPage(com.medstore.model.MedicineQuery q) throws java.sql.SQLException {
+        try {
+            return Remote.<com.medstore.model.MedicinePage>call("MedicineDAO", "findPage", new TypeToken<com.medstore.model.MedicinePage>(){}.getType(), q);
+        } catch (RemoteError e) {
+            throw e.asSqlException();
+        }
+    }
+
     public java.util.List<com.medstore.model.MedicineBatch> findRecountList() throws java.sql.SQLException {
         try {
             return Remote.<java.util.List<com.medstore.model.MedicineBatch>>call("MedicineDAO", "findRecountList", new TypeToken<java.util.List<com.medstore.model.MedicineBatch>>(){}.getType());

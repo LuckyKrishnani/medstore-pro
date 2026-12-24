@@ -105,7 +105,11 @@ public class SmartOrderController {
     private final ObservableList<ResolvedItem>    resolvedData  = FXCollections.observableArrayList();
     private final ObservableList<PurchaseOrder>   ordersData    = FXCollections.observableArrayList();
     private final ObservableList<MedicineSupplier> mappingsData = FXCollections.observableArrayList();
-    private       List<MedicineSupplier>           allMappings  = new ArrayList<>();
+    /** Links shown at once; type in the search box to find the others. */
+    private static final int MAPPING_ROWS = 200;
+    private final javafx.animation.PauseTransition mappingDebounce =
+        new javafx.animation.PauseTransition(javafx.util.Duration.millis(250));
+    private int mappingSeq;
 
     // ── Initialise ─────────────────────────────────────────────────────────────
 
@@ -463,15 +467,8 @@ public class SmartOrderController {
 
     @FXML
     private void handleMappingSearch() {
-        String q = mappingSearch.getText().toLowerCase().trim();
-        if (q.isEmpty()) {
-            mappingsData.setAll(allMappings);
-        } else {
-            mappingsData.setAll(allMappings.stream().filter(ms ->
-                (ms.getMedicineName()  != null && ms.getMedicineName().toLowerCase().contains(q))  ||
-                (ms.getSupplierName()  != null && ms.getSupplierName().toLowerCase().contains(q))
-            ).collect(Collectors.toList()));
-        }
+        mappingDebounce.setOnFinished(e -> loadMappingsAsync());
+        mappingDebounce.playFromStart();
     }
 
     @FXML
@@ -627,18 +624,12 @@ public class SmartOrderController {
     }
 
     private void loadMappingsAsync() {
+        String q = mappingSearch == null || mappingSearch.getText() == null ? "" : mappingSearch.getText().trim();
+        int seq = ++mappingSeq;
         new Thread(() -> {
             try {
-                List<MedicineSupplier> list = msDAO.findAll();
-                Platform.runLater(() -> {
-                    allMappings = list;
-                    String q = mappingSearch != null ? mappingSearch.getText() : "";
-                    if (q.isEmpty()) {
-                        mappingsData.setAll(list);
-                    } else {
-                        handleMappingSearch();
-                    }
-                });
+                List<MedicineSupplier> list = msDAO.search(q, MAPPING_ROWS);
+                Platform.runLater(() -> { if (seq == mappingSeq) mappingsData.setAll(list); });   // only the latest search
             } catch (Exception e) {
                 log.error("Load mappings failed", e);
             }

@@ -171,7 +171,7 @@ Entpro Cap|14's|1044.00
 Proflor Susp|8's|1582.00
 Prepro -GG|10's|557.00
 Slix Sachet|12's|1220.00
-Ostibon Sachet|125|440.00
+Ostibon Sachet|12s|440.00
 Femax Sachet|10's|517.00
 Limol Sachet|10's|292.00
 Ucibon Cap|21's|414.00

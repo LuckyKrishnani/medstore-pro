@@ -57,6 +57,46 @@ class CatalogSeederTest {
     }
 
     @Test
+    void mithiAndMirpurkhasDistributorsAreTheirOwnBatch() throws Exception {
+        List<CatalogSeeder.Item> mithi = CatalogSeeder.load().get("mithi_2026_12");
+        assertNotNull(mithi, "Marvi, Mohan and Memon lists are missing from index.txt");
+        assertTrue(mithi.size() > 2_000, "expected all three distributors' forms, got " + mithi.size());
+        Set<String> keys = new HashSet<>();
+        Set<String> suppliers = new HashSet<>();
+        for (CatalogSeeder.Item e : mithi) {
+            assertTrue(keys.add(CatalogSeeder.key(e.name())), "duplicate name " + e.name());
+            suppliers.addAll(e.suppliers().keySet());
+        }
+        assertEquals(Set.of("MARVI MEDICOSE MITHI", "MOHAN PHARMA", "MEMON PHARMA MIRPURKHAS"), suppliers);
+        assertEquals("ABBOTT LABORATORIES", find(mithi, "BRUFEN 400MG TAB").company());
+        assertEquals(25, find(mithi, "BRUFEN 400MG TAB").packSize());
+        assertEquals(28, find(mithi, "NORPLAT TAB 75MG").packSize());
+        assertEquals(new BigDecimal("1096.50"), find(mithi, "MUSCALM TABLET BOTTLE").tp());
+        assertNotNull(find(mithi, "DUPHALAC SYP 120ML"));
+        assertNotNull(find(mithi, "DUPHALAC SYP 240ML"));
+        assertTrue(mithi.stream().noneMatch(e -> e.name().startsWith("OMEZYN")), "crossed out on the form");
+    }
+
+    @Test
+    void soniMedicosUmerkotIsItsOwnBatch() throws Exception {
+        List<CatalogSeeder.Item> soni = CatalogSeeder.load().get("soni_2026_12");
+        assertNotNull(soni, "Soni Medicos lists are missing from index.txt");
+        assertEquals(1_023, soni.size(), "every line of the four forms is its own medicine");
+        Set<String> keys = new HashSet<>();
+        for (CatalogSeeder.Item e : soni) {
+            assertTrue(keys.add(CatalogSeeder.key(e.name())), "duplicate name " + e.name());
+            assertEquals(Set.of("SONI MEDICOS & DISTRIBUTORS UMERKOT"), e.suppliers().keySet(), e.name());
+            assertNotNull(e.company(), e.name());
+        }
+        assertEquals("ATCO LABORATORIES LTD", find(soni, "ASCARD 75MG TAB").company());
+        assertEquals(30, find(soni, "ASCARD 75MG TAB").packSize());
+        assertEquals(28, find(soni, "DIOPLUS 5/160MG").packSize());
+        assertEquals(20, find(soni, "CORBIS 5MG TAB 20S").packSize());
+        assertEquals(30, find(soni, "CORBIS 5MG TAB 30S").packSize());
+        assertEquals("MEIJI", find(soni, "MEIJI FU 400GM").company());
+    }
+
+    @Test
     void sameNameWithDifferentPacksGetsThePackInItsName() {
         List<CatalogSeeder.Raw> rows = List.of(
                 new CatalogSeeder.Raw("A", "X", "Inventive Syp:", "120ml", new BigDecimal("591.60"), null, null, null),

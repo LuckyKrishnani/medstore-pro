@@ -73,14 +73,14 @@ public final class AccessPolicy {
         read(CONTROLLED_DISPENSE, "ControlledDrugDAO", "findByDateRange");
 
         // ── inventory ─────────────────────────────────────────────────────────
-        read(INVENTORY_VIEW, "MedicineDAO", "findAll", "findBatches", "findRecountList", "findByBarcode", "findById",
+        read(INVENTORY_VIEW, "MedicineDAO", "findAll", "findPage", "findNames", "findBatches", "findRecountList", "findByBarcode", "findById",
                 "findExpiringBatches", "findExpiringSoon", "findInUse", "findLowStock", "findUnmapped",
                 "search", "searchFiltered", "findBatchesByNumber");
         write(INVENTORY_EDIT,   "MedicineDAO", "insert", "update");     // price / stock changes checked inside
         write(INVENTORY_ADJUST, "MedicineDAO", "deleteAll", "writeOffExpired", "recountBatch");
         write(INVENTORY_EDIT,   "MedicineDAO", "updateBatch");   // expiry / price changes checked inside
         read(INVENTORY_VIEW, "ExportDAO", "getInventoryRows");
-        read(INVENTORY_VIEW, "MedicineSupplierDAO", "findAll", "findByMedicineId", "findBySupplierId",
+        read(INVENTORY_VIEW, "MedicineSupplierDAO", "findAll", "search", "findByMedicineId", "findBySupplierId",
                 "findCheapestForMedicine", "findPreferredForMedicine");
         write(MASTER_SUPPLIERS, "MedicineSupplierDAO", "save", "delete", "deleteByMedicineAndSupplier", "setPreferred");
 

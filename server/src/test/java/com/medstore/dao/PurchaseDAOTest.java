@@ -43,6 +43,15 @@ class PurchaseDAOTest {
             dbAvailable = false;
             System.out.println("[PurchaseDAOTest] Database not available — all tests will be SKIPPED. (" + e.getMessage() + ")");
         }
+        // A throw-away database starts empty: give it one purchase to find
+        String name = System.getenv("DB_NAME");
+        if (dbAvailable && System.getenv("DB_HOST") != null && name != null && name.endsWith("_test")) {
+            com.medstore.config.SchemaInitializer.run();
+            try (Connection c = DatabaseConfig.getConnection(); java.sql.Statement st = c.createStatement()) {
+                st.executeUpdate("INSERT IGNORE INTO purchases (purchase_number, purchase_date, supplier_name, total_amount, branch_code) "
+                        + "VALUES ('PUR-T00001', '2026-01-15 10:00:00', 'Test Traders', 100, '" + com.medstore.config.AppConfig.getMainBranchCode() + "')");
+            } catch (java.sql.SQLException e) { throw new IllegalStateException(e); }
+        }
         dao = new PurchaseDAO();
     }
 
