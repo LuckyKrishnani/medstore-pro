@@ -46,6 +46,9 @@ class StockLedgerReconciliationTest {
             db = false;
             System.out.println("[StockLedgerReconciliationTest] Database not available — SKIPPED (" + e.getMessage() + ")");
         }
+        // A throw-away database starts empty, and this test may be the first to use it
+        String name = System.getenv("DB_NAME");
+        if (db && name != null && name.endsWith("_test")) com.medstore.config.SchemaInitializer.run();
     }
 
     private static List<String> rows(String sql) throws Exception {
